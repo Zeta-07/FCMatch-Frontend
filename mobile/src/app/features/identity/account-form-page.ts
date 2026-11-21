@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   disabled,
@@ -43,20 +43,26 @@ import { Session } from '../../core/session/session';
               type="file"
               accept="image/jpeg,image/png,image/webp"
               hidden
+              [disabled]="formDisabled()"
               (change)="upload($event)"
             />
-            <ion-button fill="outline" (click)="file.click()" [disabled]="busy()"
+            <ion-button fill="outline" (click)="file.click()" [disabled]="formDisabled()"
               >Cambiar foto</ion-button
             >
             @if (own.profile.avatar) {
-              <ion-button fill="outline" (click)="removePhoto()" [disabled]="busy()"
+              <ion-button fill="outline" (click)="removePhoto()" [disabled]="formDisabled()"
                 >Quitar foto</ion-button
               >
             }
             <p class="muted">JPG, PNG o WebP · Máx. 5 MiB</p>
           </div>
         }
-        <form (submit)="save($event)" novalidate [attr.aria-busy]="busy()">
+        <form
+          (submit)="save($event)"
+          (input)="message.set('')"
+          novalidate
+          [attr.aria-busy]="loading() || busy()"
+        >
           @if (mode === 'profile') {
             <fc-text-field
               label="Usuario"
@@ -104,7 +110,7 @@ import { Session } from '../../core/session/session';
             }
           }
           <fc-feedback [busy]="busy()" [error]="error()" [message]="message()" />
-          <ion-button type="submit" expand="block" [disabled]="busy()">{{
+          <ion-button type="submit" expand="block" [disabled]="formDisabled()">{{
             mode === 'profile'
               ? 'Guardar cambios'
               : mode === 'password'
@@ -136,6 +142,10 @@ export class AccountFormPage extends AccessiblePage {
         : 'Cambiar correo';
   readonly busy = signal(false);
   readonly loading = signal(false);
+  private readonly ready = signal(false);
+  readonly formDisabled = computed(() => this.busy() || this.loading() || !this.ready());
+  private active = false;
+  private version = 0;
   readonly loadError = signal('');
   readonly error = signal('');
   readonly message = signal('');
@@ -148,7 +158,7 @@ export class AccountFormPage extends AccessiblePage {
     repeat: '',
   });
   readonly fields = form(this.model, (p) => {
-    disabled(p, () => this.busy());
+    disabled(p, () => this.formDisabled());
     if (this.mode === 'profile') {
       validate(p.username, ({ value }) =>
         /^[A-Za-z0-9_]{3,30}$/.test(value())
@@ -180,11 +190,15 @@ export class AccountFormPage extends AccessiblePage {
     }
   });
   async load() {
-    if (this.loading()) return;
+    // Initialize once per visit. A second load must never replace an editable draft.
+    if (!this.active || this.ready() || this.busy() || this.loading()) return;
+    const version = ++this.version;
+    const revision = this.session.revision();
     this.loading.set(true);
     this.loadError.set('');
     try {
       const own = await this.api.own();
+      if (!this.current(version, revision)) return;
       this.session.profile.set(own);
       this.model.set({
         username: own.profile.username,
@@ -194,49 +208,75 @@ export class AccountFormPage extends AccessiblePage {
         password: '',
         repeat: '',
       });
+      this.ready.set(true);
     } catch (error) {
-      this.loadError.set(identityError(error));
+      if (this.current(version, revision)) this.loadError.set(identityError(error));
     } finally {
-      this.loading.set(false);
+      if (this.current(version, revision)) this.loading.set(false);
     }
   }
   ionViewWillEnter() {
+    if (this.active) return;
+    this.active = true;
     void this.load();
   }
-  private async run(work: () => Promise<unknown>, message: string) {
-    if (this.busy()) return;
+  private current(version: number, revision: number) {
+    return this.active && version === this.version && revision === this.session.revision();
+  }
+  private async run(work: (current: () => boolean) => Promise<unknown>, message: string) {
+    if (this.formDisabled()) return;
+    const version = this.version;
+    const revision = this.session.revision();
+    const current = () => this.current(version, revision);
     this.busy.set(true);
     this.error.set('');
     this.message.set('');
     try {
-      await work();
-      this.message.set(message);
+      const confirmed = await work(current);
+      if (current() && confirmed !== false) this.message.set(message);
     } catch (error) {
-      this.error.set(identityError(error));
+      if (current())
+        this.error.set(
+          error instanceof Error && error.message === 'PROFILE_SAVE_MISMATCH'
+            ? 'El servidor no confirmó los cambios enviados. Revisa los datos antes de reintentar.'
+            : identityError(error),
+        );
     } finally {
-      this.busy.set(false);
+      if (current()) this.busy.set(false);
     }
   }
   save(event: Event) {
     event.preventDefault();
-    if (this.busy()) return;
+    if (this.formDisabled()) return;
+    const version = this.version;
+    const revision = this.session.revision();
     this.fields().markAsTouched();
     void submit(this.fields, async () => {
-      const v = this.model();
+      if (!this.current(version, revision) || this.formDisabled()) return;
+      const v = { ...this.model() };
       await this.run(
-        async () => {
-          if (this.mode === 'profile')
-            this.session.profile.set(
-              await this.api.patch({ username: v.username, leagueName: v.league.trim() || null }),
-            );
-          else if (this.mode === 'email')
+        async (current) => {
+          if (this.mode === 'profile') {
+            const edit = { username: v.username, leagueName: v.league.trim() || null };
+            const saved = await this.api.patch(edit);
+            if (!current()) return false;
+            if (
+              saved.profile.username !== edit.username ||
+              saved.profile.leagueName !== edit.leagueName
+            )
+              throw new Error('PROFILE_SAVE_MISMATCH');
+            this.session.profile.set(saved);
+            return this.model().username === v.username && this.model().league === v.league;
+          } else if (this.mode === 'email')
             await this.api.requestEmail({ newEmail: v.email.trim(), currentPassword: v.current });
           else {
             await this.api.changePassword({ currentPassword: v.current, newPassword: v.password });
+            if (!current()) return false;
             this.session.closed();
             this.session.notice.set('Contraseña actualizada.');
             await this.router.navigateByUrl('/iniciar-sesion', { replaceUrl: true });
           }
+          return true;
         },
         this.mode === 'email'
           ? MAIL_ACCEPTED
@@ -244,6 +284,7 @@ export class AccountFormPage extends AccessiblePage {
             ? 'Contraseña actualizada.'
             : 'Cambios guardados.',
       );
+      if (!this.current(version, revision)) return;
       this.fields.current().reset('');
       this.fields.password().reset('');
       this.fields.repeat().reset('');
@@ -253,7 +294,7 @@ export class AccountFormPage extends AccessiblePage {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (!file || this.busy()) return;
+    if (!file || this.formDisabled()) return;
     if (file.size > 5242880) {
       this.error.set('La foto supera los 5 MiB.');
       return;
@@ -262,18 +303,28 @@ export class AccountFormPage extends AccessiblePage {
       this.error.set('Selecciona una imagen JPG, PNG o WebP.');
       return;
     }
-    await this.run(async () => {
+    await this.run(async (current) => {
       await this.api.avatar(file);
-      this.session.profile.set(await this.api.own());
+      if (!current()) return;
+      const own = await this.api.own();
+      if (current()) this.session.profile.set(own);
     }, 'Foto actualizada.');
   }
   removePhoto() {
-    void this.run(async () => {
+    void this.run(async (current) => {
       await this.api.removeAvatar();
-      this.session.profile.set(await this.api.own());
+      if (!current()) return;
+      const own = await this.api.own();
+      if (current()) this.session.profile.set(own);
     }, 'Foto eliminada.');
   }
-  ionViewDidLeave() {
+  ionViewWillLeave() {
+    this.active = false;
+    ++this.version;
+    this.ready.set(false);
+    this.loading.set(false);
+    this.busy.set(false);
+    this.loadError.set('');
     this.model.set({ username: '', league: '', email: '', current: '', password: '', repeat: '' });
     this.error.set('');
     this.message.set('');

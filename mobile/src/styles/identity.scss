@@ -78,6 +78,10 @@ ion-button {
   white-space: normal;
   height: auto;
 }
+ion-button::part(native):enabled:focus-visible {
+  outline: 2px solid var(--focus-color);
+  outline-offset: 3px;
+}
 ion-button[fill='outline'],
 ion-button[fill='clear'] {
   --background: var(--bg-surface);

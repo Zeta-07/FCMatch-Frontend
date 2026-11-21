@@ -81,6 +81,251 @@ test.beforeEach(async ({ context }) => {
 async function field(page: Page, name: string, value: string) {
   await page.getByLabel(name, { exact: true }).fill(value);
 }
+
+test.beforeEach(async ({ context }, info) => {
+  if (!/^(S7-D final:|S7-D-002:|S7-B-001:)/.test(info.title)) return;
+  await context.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    return ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+      ? route.fallback()
+      : route.abort('blockedbyclient');
+  });
+});
+
+function barrier() {
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { wait, release };
+}
+
+async function callEditor(page: Page, method: 'save' | 'load' | 'ionViewWillEnter') {
+  await page.locator('app-account-form-page:visible').evaluate(async (host, action) => {
+    type Editor = { save(event: Event): void; load(): Promise<void>; ionViewWillEnter(): void };
+    const debug = (window as unknown as { ng: { getComponent(el: Element): Editor } }).ng;
+    const component = debug.getComponent(host);
+    if (action === 'save') component.save(new Event('submit', { cancelable: true }));
+    else await component[action]();
+  }, method);
+}
+
+for (const theme of ['dark', 'light']) {
+  test(`S7-B-001: carga retrasada, guardia programática y borrador protegido ${theme}`, async ({
+    page,
+  }) => {
+    await page.addInitScript((value) => localStorage.setItem('fcmatch-theme', value), theme);
+    await page.goto('/perfil');
+    await expect(page.getByRole('link', { name: 'Editar perfil', exact: true })).toBeVisible();
+    const initial = barrier();
+    const arrived = barrier();
+    const patch = barrier();
+    const patchArrived = barrier();
+    let reads = 0;
+    let writes = 0;
+    await page.route('**/api/v1/users/me', async (route) => {
+      if (route.request().method() === 'GET') {
+        reads++;
+        arrived.release();
+        await initial.wait;
+        return route.fulfill({ json: own });
+      }
+      if (route.request().method() === 'PATCH') {
+        writes++;
+        const edit = route.request().postDataJSON();
+        patchArrived.release();
+        await patch.wait;
+        return route.fulfill({ json: { ...own, profile: { ...profile, ...edit } } });
+      }
+      return route.fallback();
+    });
+    try {
+      await page.getByRole('link', { name: 'Editar perfil', exact: true }).click();
+      await arrived.wait;
+      await expect(page.getByLabel('Usuario', { exact: true })).toBeDisabled();
+      await expect(page.getByLabel('Liga (opcional)', { exact: true })).toBeDisabled();
+      await expect(
+        page.getByRole('button', { name: 'Guardar cambios', exact: true }),
+      ).toBeDisabled();
+      await expect(page.getByRole('button', { name: 'Cambiar foto', exact: true })).toBeDisabled();
+      await callEditor(page, 'save');
+      expect(writes).toBe(0);
+      initial.release();
+      await expect(page.getByLabel('Usuario', { exact: true })).toHaveValue(profile.username);
+      await expect(page.getByLabel('Liga (opcional)', { exact: true })).toBeEnabled();
+      await field(page, 'Liga (opcional)', 'Borrador seguro');
+      await callEditor(page, 'load');
+      await callEditor(page, 'ionViewWillEnter');
+      expect(reads).toBe(1);
+      expect(writes).toBe(0);
+      await expect(page.getByLabel('Liga (opcional)', { exact: true })).toHaveValue(
+        'Borrador seguro',
+      );
+      await page.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
+      await patchArrived.wait;
+      await expect(page.getByText('Cambios guardados.', { exact: true })).toHaveCount(0);
+      await expect(page.getByLabel('Liga (opcional)', { exact: true })).toBeDisabled();
+      patch.release();
+      await expect(page.getByText('Cambios guardados.', { exact: true })).toBeVisible();
+      await field(page, 'Liga (opcional)', 'Otra edición pendiente');
+      await expect(page.getByText('Cambios guardados.', { exact: true })).toHaveCount(0);
+      expect(writes).toBe(1);
+    } finally {
+      initial.release();
+      patch.release();
+    }
+  });
+
+  test(`S7-B-001: carga fallida, reintento y PATCH fallido sin éxito ${theme}`, async ({
+    page,
+  }) => {
+    await page.addInitScript((value) => localStorage.setItem('fcmatch-theme', value), theme);
+    await page.goto('/perfil');
+    await expect(page.getByRole('link', { name: 'Editar perfil', exact: true })).toBeVisible();
+    let reads = 0;
+    let writes = 0;
+    await page.route('**/api/v1/users/me', async (route) => {
+      if (route.request().method() === 'GET') {
+        reads++;
+        return reads === 1 ? route.abort() : route.fulfill({ json: own });
+      }
+      if (route.request().method() === 'PATCH') {
+        writes++;
+        return route.fulfill({
+          status: 503,
+          json: { error: { code: 'UNAVAILABLE', message: 'No disponible.', details: [] } },
+        });
+      }
+      return route.fallback();
+    });
+    await page.getByRole('link', { name: 'Editar perfil', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText('No se pudo conectar.');
+    await expect(page.getByLabel('Usuario', { exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Guardar cambios', exact: true })).toBeDisabled();
+    await callEditor(page, 'save');
+    expect(writes).toBe(0);
+    await page.getByRole('button', { name: 'Reintentar', exact: true }).click();
+    await expect(page.getByLabel('Usuario', { exact: true })).toHaveValue(profile.username);
+    await expect(page.getByLabel('Usuario', { exact: true })).toBeEnabled();
+    await field(page, 'Liga (opcional)', 'No confirmar');
+    await page.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText('El servicio no está disponible.');
+    await expect(page.getByText('Cambios guardados.', { exact: true })).toHaveCount(0);
+    await expect(page.getByLabel('Liga (opcional)', { exact: true })).toHaveValue('No confirmar');
+    expect(writes).toBe(1);
+    expect(reads).toBe(2);
+  });
+
+  test(`S7-B-001: respuesta de carga abandonada no pisa la visita nueva ${theme}`, async ({
+    page,
+  }) => {
+    await page.addInitScript((value) => localStorage.setItem('fcmatch-theme', value), theme);
+    await page.goto('/perfil');
+    await expect(page.getByRole('link', { name: 'Editar perfil', exact: true })).toBeVisible();
+    const old = barrier();
+    const oldArrived = barrier();
+    const oldDone = barrier();
+    let reads = 0;
+    await page.route('**/api/v1/users/me', async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback();
+      reads++;
+      if (reads === 1) {
+        oldArrived.release();
+        await old.wait;
+        await route.fulfill({
+          json: { ...own, profile: { ...profile, leagueName: 'Respuesta antigua' } },
+        });
+        oldDone.release();
+        return;
+      }
+      return route.fulfill({ json: own });
+    });
+    try {
+      await page.getByRole('link', { name: 'Editar perfil', exact: true }).click();
+      await oldArrived.wait;
+      await page.getByRole('link', { name: 'Cancelar', exact: true }).click();
+      await expect(page).toHaveURL(/\/perfil$/);
+      await page.getByRole('link', { name: 'Editar perfil', exact: true }).click();
+      await expect(page.getByLabel('Liga (opcional)', { exact: true })).toBeEnabled();
+      await field(page, 'Liga (opcional)', 'Borrador de nueva visita');
+      old.release();
+      await oldDone.wait;
+      await expect(page.getByLabel('Liga (opcional)', { exact: true })).toHaveValue(
+        'Borrador de nueva visita',
+      );
+      await expect(
+        page.getByRole('button', { name: 'Guardar cambios', exact: true }),
+      ).toBeEnabled();
+      await expect(page.getByRole('alert')).toHaveCount(0);
+    } finally {
+      old.release();
+    }
+  });
+
+  test(`S7-B-001: respuesta PATCH divergente no confirma edición ${theme}`, async ({ page }) => {
+    await page.addInitScript((value) => localStorage.setItem('fcmatch-theme', value), theme);
+    let writes = 0;
+    await page.route('**/api/v1/users/me', (route) => {
+      if (route.request().method() === 'PATCH') {
+        writes++;
+        return route.fulfill({ json: own });
+      }
+      return route.fallback();
+    });
+    await page.goto('/editar-perfil');
+    await expect(page.getByLabel('Liga (opcional)', { exact: true })).toBeEnabled();
+    await field(page, 'Liga (opcional)', 'Edición no confirmada');
+    await page.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText(
+      'El servidor no confirmó los cambios enviados.',
+    );
+    await expect(page.getByText('Cambios guardados.', { exact: true })).toHaveCount(0);
+    await expect(page.getByLabel('Liga (opcional)', { exact: true })).toHaveValue(
+      'Edición no confirmada',
+    );
+    expect(writes).toBe(1);
+  });
+
+  test(`S7-B-001: PATCH de una visita abandonada no confirma ni reemplaza borrador ${theme}`, async ({
+    page,
+  }) => {
+    await page.addInitScript((value) => localStorage.setItem('fcmatch-theme', value), theme);
+    const patch = barrier();
+    const arrived = barrier();
+    const done = barrier();
+    await page.route('**/api/v1/users/me', async (route) => {
+      if (route.request().method() !== 'PATCH') return route.fallback();
+      const edit = route.request().postDataJSON();
+      arrived.release();
+      await patch.wait;
+      await route.fulfill({ json: { ...own, profile: { ...profile, ...edit } } });
+      done.release();
+    });
+    try {
+      await page.goto('/editar-perfil');
+      await expect(page.getByLabel('Liga (opcional)', { exact: true })).toBeEnabled();
+      await field(page, 'Liga (opcional)', 'Edición anterior');
+      await page.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
+      await arrived.wait;
+      const back = page
+        .locator('app-account-form-page ion-header')
+        .getByRole('link', { name: 'Volver', exact: true });
+      await back.click();
+      await expect(page).toHaveURL(/\/perfil$/);
+      await page.getByRole('link', { name: 'Editar perfil', exact: true }).click();
+      await expect(page.getByLabel('Liga (opcional)', { exact: true })).toBeEnabled();
+      await field(page, 'Liga (opcional)', 'Edición nueva');
+      patch.release();
+      await done.wait;
+      await expect(page.getByLabel('Liga (opcional)', { exact: true })).toHaveValue(
+        'Edición nueva',
+      );
+      await expect(page.getByText('Cambios guardados.', { exact: true })).toHaveCount(0);
+    } finally {
+      patch.release();
+    }
+  });
+}
 const flows = [
   ['acceso', '/iniciar-sesion', 'Iniciar sesión'],
   ['registro', '/registro', 'Crear cuenta'],
@@ -137,6 +382,376 @@ for (const theme of ['dark', 'light'])
       expect(errors).toEqual([]);
     });
   }
+
+test('S7-D: todas las rutas privadas rechazan acceso sin sesión; perfil público permanece accesible', async ({
+  page,
+}) => {
+  let privateReads = 0;
+  await page.route('**/api/v1/auth/refresh', (route) =>
+    route.fulfill({
+      status: 401,
+      json: { error: { code: 'UNAUTHENTICATED', message: 'No se pudo autenticar.', details: [] } },
+    }),
+  );
+  await page.route('**/api/v1/users/me', (route) => {
+    privateReads++;
+    return route.fulfill({ json: own });
+  });
+  for (const path of [
+    '/perfil',
+    '/buscar',
+    '/ajustes',
+    '/editar-perfil',
+    '/cambiar-correo',
+    '/cambiar-contrasena',
+  ]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/iniciar-sesion$/);
+    await expect(page.locator('main')).not.toContainText(own.email);
+  }
+  expect(privateReads).toBe(0);
+  await page.goto(`/usuarios/${publicNumber}`);
+  await expect(page.getByRole('heading', { name: 'Perfil', exact: true })).toBeVisible();
+  await expect(page.locator('main')).not.toContainText(own.email);
+});
+
+test('S7-D: cerrar sesión limpia perfil, borrador y retorno de búsqueda antes de reingresar', async ({
+  page,
+}) => {
+  await page.goto('/editar-perfil');
+  await expect(page.getByLabel('Usuario', { exact: true })).toBeEnabled();
+  await field(page, 'Liga (opcional)', 'Borrador privado de prueba');
+  await page.getByRole('link', { name: 'Cancelar', exact: true }).click();
+  await page.goto('/buscar');
+  await field(page, 'Usuario o ID público', 'Ju');
+  await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+  await page.getByRole('link', { name: 'Ver perfil de JugadorDemo' }).click();
+  await page.getByRole('button', { name: 'Volver', exact: true }).click();
+  await expect(page.locator('app-search-page ion-item')).toHaveCount(1);
+  // Client-side navigation retains Ionic's page cache; a full reload would mask stale state.
+  await page
+    .locator(
+      mobile
+        ? 'ion-tab-button[tab="ajustes"]:visible'
+        : 'app-search-page:visible a[href="/ajustes"]',
+    )
+    .click();
+  await expect(page.getByRole('heading', { name: 'Ajustes', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
+  await expect(page).toHaveURL(/\/iniciar-sesion$/);
+  await expect(page.locator('body')).not.toContainText(own.email);
+  await expect(page.locator('body')).not.toContainText('Borrador privado de prueba');
+  const storage = await page.evaluate(() => ({
+    local: Object.keys(localStorage),
+    session: Object.keys(sessionStorage),
+  }));
+  expect(storage.local.filter((key) => key !== 'fcmatch-theme')).toEqual([]);
+  expect(storage.session).toEqual([]);
+  await field(page, 'Correo', own.email);
+  await field(page, 'Contraseña', 'Contraseña sintética válida');
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Editar perfil', exact: true })).toBeVisible();
+});
+
+for (const theme of ['dark', 'light']) {
+  test(`S7-D-002: Tab muestra contorno nativo sin cambiar el estado normal ${theme}`, async ({
+    page,
+  }) => {
+    await page.addInitScript((value) => localStorage.setItem('fcmatch-theme', value), theme);
+    await page.goto('/registro');
+    const title = page.getByRole('heading', { name: 'Crear cuenta', exact: true });
+    const button = page.getByRole('button', { name: 'Crear cuenta', exact: true });
+    await expect(title).toBeFocused();
+    await expect(button).toBeEnabled();
+    await button.screenshot({ path: test.info().outputPath('normal.png'), animations: 'disabled' });
+    const normal = await button.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { background: s.backgroundColor, color: s.color, font: s.font, shadow: s.boxShadow };
+    });
+    for (const label of ['Usuario', 'Correo', 'Contraseña']) {
+      await page.keyboard.press('Tab');
+      await expect(page.getByLabel(label, { exact: true })).toBeFocused();
+    }
+    await page.keyboard.press('Tab');
+    await expect(
+      page.getByRole('button', { name: 'Mostrar contraseña', exact: true }),
+    ).toBeFocused();
+    const before = await button.boundingBox();
+    await page.keyboard.press('Tab');
+    await expect(button).toBeFocused();
+    await expect(button).toBeInViewport();
+    const focused = await button.evaluate((el) => {
+      const s = getComputedStyle(el);
+      const luminance = (color: string) => {
+        const channels = color
+          .match(/[\d.]+/g)!
+          .slice(0, 3)
+          .map(Number)
+          .map((value) => {
+            const c = value / 255;
+            return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+          });
+        return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+      };
+      const surface = getComputedStyle(document.querySelector('.auth-card')!).backgroundColor;
+      const a = luminance(s.outlineColor),
+        b = luminance(surface);
+      return {
+        keyboard: el.matches(':focus-visible'),
+        outlineStyle: s.outlineStyle,
+        outlineWidth: s.outlineWidth,
+        outlineOffset: s.outlineOffset,
+        outlineColor: s.outlineColor,
+        surface,
+        contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
+        normal: {
+          background: s.backgroundColor,
+          color: s.color,
+          font: s.font,
+          shadow: s.boxShadow,
+        },
+      };
+    });
+    await test.info().attach('focus-measurement', {
+      body: JSON.stringify(focused, null, 2),
+      contentType: 'application/json',
+    });
+    await page.screenshot({ path: test.info().outputPath('keyboard.png'), animations: 'disabled' });
+    expect(focused.keyboard).toBe(true);
+    expect(focused.outlineStyle).toBe('solid');
+    expect(parseFloat(focused.outlineWidth)).toBeGreaterThanOrEqual(2);
+    expect(parseFloat(focused.outlineOffset)).toBeGreaterThanOrEqual(3);
+    expect(focused.contrast).toBeGreaterThanOrEqual(3);
+    expect(focused.normal).toEqual(normal);
+    expect(await button.boundingBox()).toEqual(before);
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Iniciar sesión', exact: true })).toBeFocused();
+    expect(await button.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none');
+    await button.click();
+    expect(await button.evaluate((el) => el.matches(':focus-visible'))).toBe(false);
+    expect(await button.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none');
+  });
+
+  test(`S7-D-002: deshabilitado se omite y al rehabilitar recupera foco visible ${theme}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: mobile ? 390 : 1280, height: 900 });
+    await page.addInitScript((value) => localStorage.setItem('fcmatch-theme', value), theme);
+    const arrived = barrier();
+    const response = barrier();
+    await page.route('**/api/v1/auth/register', async (route) => {
+      arrived.release();
+      await response.wait;
+      await route.fulfill({ status: 202, json: { message: 'Solicitud recibida.' } });
+    });
+    try {
+      await page.goto('/registro');
+      await field(page, 'Usuario', 'JugadorFoco');
+      await field(page, 'Correo', 'foco@example.com');
+      await field(page, 'Contraseña', 'Contraseña sintética válida');
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Tab');
+      const button = page.getByRole('button', { name: 'Crear cuenta', exact: true });
+      await expect(button).toBeFocused();
+      await page.keyboard.press('Enter');
+      await arrived.wait;
+      await expect(button).toBeDisabled();
+      await page.keyboard.press('Tab');
+      const link = page.getByRole('link', { name: 'Iniciar sesión', exact: true });
+      await expect(link).toBeFocused();
+      await button.evaluate((el) => (el as HTMLButtonElement).focus());
+      await expect(link).toBeFocused();
+      expect(await button.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none');
+      await page.screenshot({
+        path: test.info().outputPath('disabled.png'),
+        animations: 'disabled',
+      });
+      response.release();
+      await expect(button).toBeEnabled();
+      await page.keyboard.press('Shift+Tab');
+      await expect(button).toBeFocused();
+      expect(await button.evaluate((el) => el.matches(':focus-visible'))).toBe(true);
+      expect(await button.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
+      await page.screenshot({
+        path: test.info().outputPath('reenabled-keyboard.png'),
+        animations: 'disabled',
+      });
+    } finally {
+      response.release();
+    }
+  });
+
+  test(`S7-D final: foco visible de acciones por teclado ${theme}`, async ({ page }) => {
+    await page.addInitScript((value) => localStorage.setItem('fcmatch-theme', value), theme);
+    await page.goto('/registro');
+    await expect(page.getByRole('heading', { name: 'Crear cuenta', exact: true })).toBeFocused();
+    const beforeFocus = await page
+      .getByRole('button', { name: 'Crear cuenta', exact: true })
+      .evaluate((el) => {
+        const root = el.getRootNode();
+        const host = root instanceof ShadowRoot ? root.host : el;
+        const native = el.shadowRoot?.querySelector('button') ?? el;
+        return {
+          nativeShadow: getComputedStyle(native).boxShadow,
+          hostShadow: getComputedStyle(host).boxShadow,
+        };
+      });
+    for (let i = 0; i < 4; i++) await page.keyboard.press('Tab');
+    for (const name of ['Mostrar contraseña', 'Crear cuenta']) {
+      const control = page.getByRole('button', { name, exact: true });
+      await expect(control).toBeFocused();
+      await expect(control).toBeInViewport();
+      const inspect = () =>
+        control.evaluate((el) => {
+          const root = el.getRootNode();
+          const host = root instanceof ShadowRoot ? root.host : el;
+          const native = el.shadowRoot?.querySelector('button') ?? el;
+          const nativeStyle = getComputedStyle(native);
+          const hostStyle = getComputedStyle(host);
+          const overlay = getComputedStyle(native, '::after');
+          const outline = [nativeStyle, hostStyle].some(
+            (style) => style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 1,
+          );
+          return {
+            outline,
+            element: el.tagName,
+            host: host.tagName,
+            hostOutline: hostStyle.outline,
+            nativeOutline: nativeStyle.outline,
+            hostShadow: hostStyle.boxShadow,
+            nativeShadow: nativeStyle.boxShadow,
+            hostClasses: host.className,
+            overlayOpacity: overlay.opacity,
+            overlayColor: overlay.backgroundColor,
+            nativeColor: nativeStyle.backgroundColor,
+            overlay:
+              Number(overlay.opacity) > 0 &&
+              overlay.backgroundColor !== nativeStyle.backgroundColor,
+          };
+        });
+      await expect
+        .poll(async () => {
+          const value = await inspect();
+          return value.outline || value.overlay;
+        })
+        .toBe(true)
+        .catch(async (error) => {
+          console.log(
+            'S7-D focus diagnostic',
+            JSON.stringify({ name, beforeFocus, focused: await inspect() }),
+          );
+          await test.info().attach(`focus-style-${name}`, {
+            body: JSON.stringify(await inspect(), null, 2),
+            contentType: 'application/json',
+          });
+          await page.screenshot({ path: test.info().outputPath(`focus-failure-${theme}.png`) });
+          throw error;
+        });
+      await page.screenshot({
+        path: test
+          .info()
+          .outputPath(`focus-${name === 'Crear cuenta' ? 'submit' : 'password'}-${theme}.png`),
+      });
+      await page.keyboard.press('Tab');
+    }
+  });
+
+  test(`S7-D final: controles alcanzables con teclado al 200 por ciento CSS ${theme}`, async ({
+    page,
+  }) => {
+    await page.addInitScript((value) => localStorage.setItem('fcmatch-theme', value), theme);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    for (const [path, title, last] of [
+      ['/registro', 'Crear cuenta', 'Crear cuenta'],
+      ['/editar-perfil', 'Editar perfil', 'Cancelar'],
+      ['/buscar', 'Buscar usuarios', 'Buscar'],
+    ]) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { name: title, exact: true })).toBeFocused();
+      await page.evaluate(() => {
+        document.documentElement.style.zoom = '2';
+      });
+      const target = page.getByRole(path === '/editar-perfil' ? 'link' : 'button', {
+        name: last,
+        exact: true,
+      });
+      let reached = false;
+      for (let n = 0; n < 18; n++) {
+        await page.keyboard.press('Tab');
+        if (
+          await target.evaluate(
+            (el) =>
+              el.matches(':focus-within') ||
+              el === document.activeElement ||
+              (el.shadowRoot?.activeElement !== null && el.shadowRoot?.activeElement !== undefined),
+          )
+        ) {
+          reached = true;
+          break;
+        }
+      }
+      expect(reached).toBe(true);
+      await expect(target).toBeFocused();
+      await expect(target).toBeInViewport({ ratio: 1 });
+      expect(await page.evaluate(() => getComputedStyle(document.documentElement).zoom)).toBe('2');
+      expect(
+        await page.locator('main:visible').evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      ).toBe(true);
+    }
+  });
+
+  test(`S7-D: teclado secuencial, foco y objetivos de campos ${theme}`, async ({ page }) => {
+    await page.addInitScript((value) => localStorage.setItem('fcmatch-theme', value), theme);
+    await page.goto('/registro');
+    await expect(page.getByRole('heading', { name: 'Crear cuenta', exact: true })).toBeFocused();
+    for (const label of ['Usuario', 'Correo', 'Contraseña']) {
+      await page.keyboard.press('Tab');
+      const input = page.getByLabel(label, { exact: true });
+      await expect(input).toBeFocused();
+      await expect(input).toBeInViewport();
+      await expect(input.locator('xpath=ancestor::ion-input')).toHaveClass(/has-focus/);
+    }
+    await page.keyboard.press('Tab');
+    const show = page.getByRole('button', { name: 'Mostrar contraseña', exact: true });
+    await expect(show).toBeFocused();
+    await page.keyboard.press('Enter');
+    const hide = page.getByRole('button', { name: 'Ocultar contraseña', exact: true });
+    await expect(hide).toBeFocused();
+    await expect(hide).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Space');
+    await expect(show).toHaveAttribute('aria-pressed', 'false');
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Crear cuenta', exact: true })).toBeFocused();
+    for (const button of await page.locator('main button:visible, main a:visible').all()) {
+      const box = await button.boundingBox();
+      expect(box!.width).toBeGreaterThanOrEqual(24);
+      expect(box!.height).toBeGreaterThanOrEqual(24);
+    }
+  });
+  for (const width of [320, 390, 768, 1280]) {
+    test(`S7-D: matriz de vistas ${theme} ${width}px`, async ({ page }) => {
+      test.setTimeout(120000);
+      await page.setViewportSize({ width, height: 900 });
+      await page.addInitScript((value) => localStorage.setItem('fcmatch-theme', value), theme);
+      for (const [, path, title] of flows) {
+        await page.goto(path);
+        await expect(
+          page.getByRole('heading', { level: 1, name: title, exact: true }),
+        ).toBeVisible();
+        const main = page.locator('main:visible');
+        expect(await main.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+          true,
+        );
+        for (const input of await main.locator('input:visible').all()) {
+          const box = await input.boundingBox();
+          expect(box!.x).toBeGreaterThanOrEqual(0);
+          expect(box!.x + box!.width).toBeLessThanOrEqual(width + 1);
+        }
+      }
+    });
+  }
+}
 
 test('registro: Unicode por caracteres, sin composición, CSRF y una sola mutación', async ({
   page,
@@ -282,6 +897,177 @@ test('sesión: renovación fallida no se repite automáticamente', async ({ page
   await page.getByRole('link', { name: 'Inicio de FCMatch', exact: true }).click();
   await expect(page).toHaveURL(/iniciar-sesion$/);
   expect(refreshes).toBe(1);
+});
+
+test('S7-C: renovaciones simultáneas de una página comparten una sola solicitud', async ({
+  page,
+}) => {
+  await page.goto('/perfil');
+  await expect(page.getByRole('link', { name: 'Editar perfil', exact: true })).toBeVisible();
+  let refreshes = 0;
+  await page.route('**/api/v1/auth/refresh', (route) => {
+    refreshes++;
+    return route.fulfill({ json: grant() });
+  });
+  const result = await page.locator('app-profile-page:visible').evaluate(async (host) => {
+    type SessionProbe = { expires: number; token(): Promise<string> };
+    const ng = (
+      window as unknown as { ng: { getComponent(el: Element): { session: SessionProbe } } }
+    ).ng;
+    const session = ng.getComponent(host).session;
+    session.expires = 0;
+    const values = await Promise.all(Array.from({ length: 8 }, () => session.token()));
+    return { count: values.length, same: values.every((value) => value === values[0]) };
+  });
+  expect(result).toEqual({ count: 8, same: true });
+  expect(refreshes).toBe(1);
+});
+
+test('S7-C: dos pestañas serializan refresh con Web Locks sin compartir tokens', async ({
+  context,
+  page,
+}) => {
+  await context.addInitScript(() => {
+    const original = navigator.locks.request.bind(navigator.locks);
+    const probe = window as unknown as { sessionLockRequests: number };
+    probe.sessionLockRequests = 0;
+    navigator.locks.request = ((...args: Parameters<typeof original>) => {
+      if (args[0] === 'fcmatch-session') probe.sessionLockRequests++;
+      return original(...args);
+    }) as typeof navigator.locks.request;
+  });
+  const gate = barrier();
+  const arrived = barrier();
+  let refreshes = 0;
+  let inFlight = 0;
+  let maximum = 0;
+  await context.route('**/api/v1/auth/refresh', async (route) => {
+    refreshes++;
+    inFlight++;
+    maximum = Math.max(maximum, inFlight);
+    if (refreshes === 1) {
+      arrived.release();
+      await gate.wait;
+    }
+    await route.fulfill({ json: grant() });
+    inFlight--;
+  });
+  const sibling = await context.newPage();
+  try {
+    const first = page.goto('/perfil');
+    await arrived.wait;
+    await sibling.goto('/perfil');
+    await expect
+      .poll(() =>
+        sibling.evaluate(
+          () => (window as unknown as { sessionLockRequests: number }).sessionLockRequests,
+        ),
+      )
+      .toBe(1);
+    expect(refreshes).toBe(1);
+    gate.release();
+    await first;
+    for (const tab of [page, sibling]) {
+      await expect(tab.getByRole('link', { name: 'Editar perfil', exact: true })).toBeVisible();
+      const storage = await tab.evaluate(() => ({
+        local: Object.keys(localStorage),
+        session: Object.keys(sessionStorage),
+      }));
+      expect(storage.local.filter((key) => key !== 'fcmatch-theme')).toEqual([]);
+      expect(storage.session).toEqual([]);
+    }
+    expect(refreshes).toBe(2);
+    expect(maximum).toBe(1);
+  } finally {
+    gate.release();
+    await sibling.close();
+  }
+});
+
+test('S7-C: sin Web Locks no renueva; permite login explícito y falla cerrado tras recargar', async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true }),
+  );
+  let refreshes = 0;
+  await page.route('**/api/v1/auth/refresh', (route) => {
+    refreshes++;
+    return route.fulfill({ json: grant() });
+  });
+  await page.goto('/perfil');
+  await expect(page).toHaveURL(/iniciar-sesion$/);
+  expect(refreshes).toBe(0);
+  await field(page, 'Correo', own.email);
+  await field(page, 'Contraseña', 'Contraseña sintética válida');
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Editar perfil', exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page).toHaveURL(/iniciar-sesion$/);
+  expect(refreshes).toBe(0);
+});
+
+test('S7-C: respuesta refresh tardía tras invalidación no restaura acceso ni perfil', async ({
+  page,
+}) => {
+  await page.goto('/perfil');
+  await expect(page.getByRole('link', { name: 'Editar perfil', exact: true })).toBeVisible();
+  const gate = barrier();
+  const arrived = barrier();
+  let refreshes = 0;
+  await page.route('**/api/v1/auth/refresh', async (route) => {
+    refreshes++;
+    arrived.release();
+    await gate.wait;
+    return route.fulfill({ json: grant() });
+  });
+  const result = page.locator('app-profile-page:visible').evaluate(async (host) => {
+    type SessionProbe = {
+      expires: number;
+      token(): Promise<string>;
+      invalidate(navigate: boolean): void;
+      authenticated(): boolean;
+      profile(): unknown;
+    };
+    const ng = (
+      window as unknown as { ng: { getComponent(el: Element): { session: SessionProbe } } }
+    ).ng;
+    const session = ng.getComponent(host).session;
+    session.expires = 0;
+    const pending = session.token().then(
+      () => false,
+      () => true,
+    );
+    (window as unknown as { invalidateProbe: () => void }).invalidateProbe = () =>
+      session.invalidate(false);
+    const rejected = await pending;
+    const nextRejected = await session.token().then(
+      () => false,
+      () => true,
+    );
+    return {
+      rejected,
+      nextRejected,
+      authenticated: session.authenticated(),
+      empty: session.profile() === undefined,
+    };
+  });
+  try {
+    await arrived.wait;
+    await page.evaluate(() =>
+      (window as unknown as { invalidateProbe: () => void }).invalidateProbe(),
+    );
+    gate.release();
+    expect(await result).toEqual({
+      rejected: true,
+      nextRejected: true,
+      authenticated: false,
+      empty: true,
+    });
+    expect(refreshes).toBe(1);
+  } finally {
+    gate.release();
+  }
 });
 
 test('sesión: un 401 retira datos propios y solicita acceso sin reintentar la operación', async ({

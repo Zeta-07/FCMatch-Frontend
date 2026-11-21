@@ -1,8 +1,9 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page, type BrowserContext } from '@playwright/test';
 import { fork, type ChildProcess } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 
 // Optional cross-repository acceptance: an explicit backend checkout path, never application imports.
 // All tokens/mail stay in parent/child process memory; no traces, HAR or storage-state artifacts.
@@ -12,16 +13,108 @@ const mobile =
 const prefix = `e2e_${randomBytes(10).toString('hex')}`;
 const address = `${prefix}_account@fcmatch.test`;
 const newAddress = `${prefix}_changed@fcmatch.test`;
-const username = `u_${prefix.slice(4)}`;
+let username = `u_${prefix.slice(4)}`;
 const password = '  frase de prueba 🏆  ';
 const changedPassword = 'otra frase de prueba 🌙';
 type Mail = { type: 'mail'; email: string; path: string; token: string };
 const messages: Mail[] = [];
 let child: ChildProcess | undefined;
+type ProbeUser = {
+  id: string;
+  username: string;
+  email: string;
+  public_number: number;
+  public_id: string;
+  league_name: string | null;
+  avatar_key: string | null;
+  email_verified_at: Date | null;
+  password_hash: string;
+};
+type ProbePool = {
+  query(sql: string, values?: unknown[]): Promise<{ rows: Record<string, unknown>[] }>;
+  end(): Promise<void>;
+};
+let pool: ProbePool;
+let resizeImage: (bytes: Buffer) => {
+  resize(width: number, height: number): { png(): { toBuffer(): Promise<Buffer> } };
+};
+const seeded: string[] = [];
+const extraContexts: BrowserContext[] = [];
+const access = new WeakMap<Page, string>();
+const watched = new WeakSet<Page>();
+const api = 'http://localhost:3006/api/v1';
+const accept = 'application/vnd.fcmatch.identity.v2+json';
+const digest = (value: Buffer | string) => createHash('sha256').update(value).digest('hex');
+const imageBytes = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAOUlEQVRIie3WywkAMBBCwaj995wqAjkM7F1Y/LyT7ukdAvWicVEEbaoi2rQGJyazqGLAq9BxX9P1BYyfGAH0O1s4AAAAAElFTkSuQmCC',
+  'base64',
+);
+function watch(page: Page) {
+  if (watched.has(page)) return;
+  watched.add(page);
+  page.on('response', async (response) => {
+    if (/\/auth\/(login|refresh)$/.test(response.url()) && response.status() === 200) {
+      const value = (await response.json()) as { accessToken: string };
+      access.set(page, value.accessToken);
+    }
+  });
+}
+async function user(email: string): Promise<ProbeUser> {
+  const result = await pool.query(
+    'SELECT id,username,email,public_number,public_id,league_name,avatar_key,email_verified_at,password_hash FROM fcmatch.users WHERE email=$1',
+    [email],
+  );
+  expect(result.rows.length).toBe(1);
+  return result.rows[0] as unknown as ProbeUser;
+}
+async function roots(email: string) {
+  return pool
+    .query(
+      'SELECT s.id,s.revoked_at,s.consumed_at FROM fcmatch.sessions s JOIN fcmatch.users u ON u.id=s.user_id WHERE u.email=$1 AND s.id=s.family_id AND s.revoked_at IS NULL',
+      [email],
+    )
+    .then((value) => value.rows.length);
+}
+async function own(page: Page, token = access.get(page)) {
+  expect(Boolean(token)).toBe(true);
+  return page.context().request.get(`${api}/users/me`, {
+    headers: {
+      Origin: new URL(page.url()).origin,
+      Authorization: `Bearer ${token}`,
+      Accept: accept,
+    },
+  });
+}
+async function persistedAvatar(page: Page, email: string) {
+  const response = await own(page);
+  expect(response.status()).toBe(200);
+  const value = (await response.json()) as { profile: { avatar: { url: string } | null } };
+  const db = await user(email);
+  expect(Boolean(value.profile.avatar)).toBe(true);
+  expect(Boolean(db.avatar_key)).toBe(true);
+  const url = value.profile.avatar!.url;
+  expect(new URL(url).pathname.endsWith(`/${db.avatar_key}`)).toBe(true);
+  const image = await page.request.get(url);
+  expect(image.status()).toBe(200);
+  expect((await image.body()).length).toBeGreaterThan(20);
+  const journal = await pool.query(
+    'SELECT state FROM fcmatch.avatar_objects WHERE user_id=$1 AND object_key=$2',
+    [db.id, db.avatar_key],
+  );
+  expect(journal.rows.map((row) => row.state)).toEqual(['active']);
+  await expect(page.locator('app-account-form-page ion-avatar img')).toBeVisible();
+  expect(
+    await page
+      .locator('app-account-form-page ion-avatar img')
+      .evaluate((el) => (el as HTMLImageElement).naturalWidth),
+  ).toBeGreaterThan(0);
+  return { key: db.avatar_key, url, hash: digest(await image.body()) };
+}
 test.use({ trace: 'off', video: 'off', screenshot: 'off' });
 
 test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
   test.beforeEach(async ({ page }) => {
+    watch(page);
     await page.setViewportSize({ width: mobile ? 390 : 1280, height: mobile ? 844 : 900 });
   });
   test.skip(
@@ -30,6 +123,16 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
   );
   test.beforeAll(async () => {
     const file = resolve(runner!);
+    const require = createRequire(file);
+    const { Pool } = require('pg') as {
+      Pool: new (config: { connectionString: string; options: string }) => ProbePool;
+    };
+    expect(new URL(process.env['TEST_DATABASE_URL']!).pathname.endsWith('_test')).toBe(true);
+    pool = new Pool({
+      connectionString: process.env['TEST_DATABASE_URL']!,
+      options: '-c timezone=UTC',
+    });
+    resizeImage = require('sharp') as typeof resizeImage;
     child = fork(file, [], {
       cwd: dirname(dirname(file)),
       execArgv: ['--env-file=.env', '--import', 'tsx'],
@@ -56,6 +159,9 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
     });
   });
   test.afterAll(async () => {
+    for (const context of extraContexts) await context.close();
+    if (seeded.length)
+      await pool.query('DELETE FROM fcmatch.users WHERE id=ANY($1::uuid[])', [seeded]);
     if (!child?.connected) return;
     await new Promise<void>((resolveClosed, reject) => {
       const timer = setTimeout(
@@ -70,12 +176,19 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
       });
       child!.send('stop');
     });
+    const leftovers = await pool.query(
+      'SELECT count(*)::int AS n FROM fcmatch.users WHERE email LIKE $1',
+      [`${prefix}%`],
+    );
+    expect(leftovers.rows[0]?.['n']).toBe(0);
+    await pool.end();
   });
 
   async function fill(page: Page, label: string, value: string) {
     await page.getByLabel(label, { exact: true }).fill(value);
   }
   async function login(page: Page, email = address, secret = password) {
+    watch(page);
     await page.goto('/iniciar-sesion');
     await fill(page, 'Correo', email);
     await fill(page, 'Contraseña', secret);
@@ -100,7 +213,7 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
     context,
     browser,
   }) => {
-    test.setTimeout(120000);
+    test.setTimeout(180000);
     await page.goto('/registro');
     await fill(page, 'Usuario', username);
     await fill(page, 'Correo', address);
@@ -109,10 +222,30 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
     await expect(page.getByRole('status')).toContainText('La recepción no está garantizada.', {
       timeout: 10000,
     });
+    expect((await user(address)).email_verified_at).toBeNull();
+    await page.goto('/iniciar-sesion');
+    await fill(page, 'Correo', address);
+    await fill(page, 'Contraseña', password);
+    const denied = page.waitForResponse((response) => response.url().endsWith('/auth/login'));
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    expect((await denied).status()).toBe(401);
+    await expect(page).toHaveURL(/iniciar-sesion$/);
+    expect(await roots(address)).toBe(0);
     await openMail(page, address, 'verificar-correo');
     await page.getByRole('button', { name: 'Verificar correo', exact: true }).click();
     await expect(page.getByRole('status')).toHaveText('Correo verificado.');
+    expect((await user(address)).email_verified_at instanceof Date).toBe(true);
     await login(page);
+    const firstAccess = access.get(page);
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Mi perfil', exact: true })).toBeVisible();
+    await expect.poll(() => access.get(page) !== firstAccess).toBe(true);
+    expect(await roots(address)).toBe(1);
+    const generations = await pool.query(
+      'SELECT count(*)::int n FROM fcmatch.sessions s JOIN fcmatch.users u ON u.id=s.user_id WHERE u.email=$1 AND s.consumed_at IS NOT NULL',
+      [address],
+    );
+    expect(Number(generations.rows[0]?.['n'])).toBeGreaterThan(0);
     await expect(page.locator('.public-id')).toHaveText(/^[1-9][0-9]{7}$/);
     const publicNumber = (await page.locator('.public-id').textContent())!.trim();
     const publicResponse = await page.request.get(
@@ -137,18 +270,112 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
     await fill(page, 'Liga (opcional)', 'Liga de prueba');
     await page.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
     await expect(page.getByRole('status')).toHaveText('Cambios guardados.');
+    expect((await user(address)).league_name).toBe('Liga de prueba');
     await expect(page.locator('app-account-form-page .public-id')).toHaveText(publicNumber);
+    const group = `g_${prefix.slice(4, 14)}`;
+    const source = await user(address);
+    for (let i = 1; i <= 25; i++) {
+      const result = await pool.query(
+        'INSERT INTO fcmatch.users(username,email,password_hash,email_verified_at) VALUES($1,$2,$3,now()) RETURNING id',
+        [
+          `${group}_${String(i).padStart(2, '0')}`,
+          `${prefix}_row${i}@fcmatch.test`,
+          source.password_hash,
+        ],
+      );
+      seeded.push(result.rows[0]!['id'] as string);
+    }
+    await fill(page, 'Usuario', `${group}_01`.toUpperCase());
+    const conflict = page.waitForResponse(
+      (response) => response.url().endsWith('/users/me') && response.request().method() === 'PATCH',
+    );
+    await page.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
+    expect((await conflict).status()).toBe(409);
+    expect((await user(address)).username).toBe(username);
+    username = `${group}_00`;
+    await fill(page, 'Usuario', username);
+    await page.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
+    await expect(page.getByRole('status')).toHaveText('Cambios guardados.');
+    await page.reload();
+    await expect(page.getByLabel('Usuario', { exact: true })).toHaveValue(username);
+    expect((await user(address)).username).toBe(username);
+    expect((await user(address)).public_number.toString()).toBe(publicNumber);
     await page.locator('input[type="file"]').setInputFiles({
       name: 'synthetic.png',
       mimeType: 'image/png',
-      buffer: Buffer.from(
-        'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAOUlEQVRIie3WywkAMBBCwaj995wqAjkM7F1Y/LyT7ukdAvWicVEEbaoi2rQGJyazqGLAq9BxX9P1BYyfGAH0O1s4AAAAAElFTkSuQmCC',
-        'base64',
-      ),
+      buffer: imageBytes,
     });
     await expect(page.getByRole('status')).toHaveText('Foto actualizada.');
+    const firstAvatar = await persistedAvatar(page, address);
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Quitar foto', exact: true })).toBeVisible();
+    const reloadedAvatar = await persistedAvatar(page, address);
+    expect(reloadedAvatar.key === firstAvatar.key && reloadedAvatar.hash === firstAvatar.hash).toBe(
+      true,
+    );
+    await page.locator('input[type="file"]').setInputFiles({
+      name: 'replacement.png',
+      mimeType: 'image/png',
+      buffer: await resizeImage(imageBytes).resize(48, 48).png().toBuffer(),
+    });
+    await expect(page.getByRole('status')).toHaveText('Foto actualizada.');
+    const secondAvatar = await persistedAvatar(page, address);
+    expect(secondAvatar.key !== firstAvatar.key && secondAvatar.hash !== firstAvatar.hash).toBe(
+      true,
+    );
+    expect((await page.request.get(firstAvatar.url)).status()).toBe(404);
     await page.getByRole('button', { name: 'Quitar foto', exact: true }).click();
     await expect(page.getByRole('status')).toHaveText('Foto eliminada.');
+    expect((await user(address)).avatar_key).toBeNull();
+    expect((await page.request.get(secondAvatar.url)).status()).toBe(404);
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Quitar foto', exact: true })).toHaveCount(0);
+    const cleared = await own(page);
+    expect((await cleared.json()).profile.avatar).toBeNull();
+    await page.goto('/buscar');
+    const searchQueries: URL[] = [];
+    page.on('request', (request) => {
+      const url = new URL(request.url());
+      if (url.pathname === '/api/v1/users') searchQueries.push(url);
+    });
+    await fill(page, 'Usuario o ID público', group);
+    await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+    await expect(page.locator('app-search-page ion-item')).toHaveCount(20);
+    await page.getByRole('button', { name: 'Cargar más', exact: true }).click();
+    await expect(page.locator('app-search-page ion-item')).toHaveCount(26);
+    await fill(page, 'Usuario o ID público', 'Borrador');
+    const resultLink = page.getByRole('link', { name: `Ver perfil de ${group}_12`, exact: true });
+    await resultLink.scrollIntoViewIfNeeded();
+    const scroll = () =>
+      page
+        .locator('app-search-page ion-content')
+        .evaluate(
+          async (el) =>
+            (
+              await (
+                el as HTMLElement & { getScrollElement(): Promise<HTMLElement> }
+              ).getScrollElement()
+            ).scrollTop,
+        );
+    const position = await scroll();
+    expect(position).toBeGreaterThan(100);
+    const queryCount = searchQueries.length;
+    await resultLink.click();
+    await expect(page.locator('app-search-page')).toBeHidden();
+    await page
+      .locator('app-profile-page ion-header')
+      .getByRole('button', { name: 'Volver', exact: true })
+      .click();
+    await expect(page.locator('app-search-page ion-item')).toHaveCount(26);
+    await expect(page.getByLabel('Usuario o ID público', { exact: true })).toHaveValue('Borrador');
+    await expect.poll(async () => Math.abs((await scroll()) - position)).toBeLessThanOrEqual(5);
+    expect(searchQueries.length).toBe(queryCount);
+    expect(searchQueries[1]?.searchParams.has('cursor')).toBe(true);
+    expect(searchQueries[1]?.searchParams.get('query')).toBe(group);
+    await page.getByRole('link', { name: `Ver perfil de ${group}_12`, exact: true }).click();
+    await page.goBack();
+    await expect(page.locator('app-search-page ion-item')).toHaveCount(26);
+    expect(searchQueries.length).toBe(queryCount);
     await page.goto('/buscar');
     await fill(page, 'Usuario o ID público', username);
     await page.getByRole('button', { name: 'Buscar', exact: true }).click();
@@ -200,10 +427,20 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
     await expect(
       page.getByRole('heading', { name: 'Cambiar correo', exact: true }).locator('..'),
     ).toContainText(address);
+    expect((await user(address)).email).toBe(address);
+    expect(
+      (await pool.query('SELECT count(*)::int n FROM fcmatch.users WHERE email=$1', [newAddress]))
+        .rows[0]?.['n'],
+    ).toBe(0);
     await openMail(page, newAddress, 'confirmar-cambio-correo');
     await expect(page.getByRole('button', { name: 'Confirmar cambio', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Confirmar cambio', exact: true }).click();
     await expect(page.getByRole('status')).toHaveText('Correo actualizado.');
+    expect((await user(newAddress)).id).toBe(source.id);
+    expect(
+      (await pool.query('SELECT count(*)::int n FROM fcmatch.users WHERE email=$1', [address]))
+        .rows[0]?.['n'],
+    ).toBe(0);
     await page.goto('/perfil');
     await expect(
       page.getByRole('heading', { name: 'Mi perfil', exact: true }).locator('..'),
@@ -212,19 +449,51 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
     await Promise.all([page.reload(), sibling.goto(new URL('/perfil', page.url()).href)]);
     await expect(page.getByRole('heading', { name: 'Mi perfil', exact: true })).toBeVisible();
     await expect(sibling.getByRole('heading', { name: 'Mi perfil', exact: true })).toBeVisible();
+    const currentContext = await browser.newContext();
+    const independentContext = await browser.newContext();
+    extraContexts.push(currentContext, independentContext);
+    const currentPage = await currentContext.newPage();
+    const independentPage = await independentContext.newPage();
+    await login(currentPage, newAddress);
+    await login(independentPage, newAddress);
+    expect(await roots(newAddress)).toBe(3);
+    const currentToken = access.get(currentPage);
+    const independentToken = access.get(independentPage);
+    await currentPage.goto('/ajustes');
+    await currentPage.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
+    await expect(currentPage).toHaveURL(/iniciar-sesion$/);
+    expect((await own(currentPage, currentToken)).status()).toBe(401);
+    expect((await own(page)).status()).toBe(200);
+    expect((await own(independentPage, independentToken)).status()).toBe(200);
+    expect(await roots(newAddress)).toBe(2);
+    const beforeGlobal = access.get(page);
     await page.goto('/ajustes');
     await page.getByRole('button', { name: 'Cerrar todas las sesiones', exact: true }).click();
     await page.getByRole('button', { name: 'Cerrar todas', exact: true }).click();
     await expect(page).toHaveURL(/iniciar-sesion$/);
     await expect(sibling).toHaveURL(/iniciar-sesion$/);
+    expect((await own(page, beforeGlobal)).status()).toBe(401);
+    expect((await own(independentPage, independentToken)).status()).toBe(401);
+    expect(await roots(newAddress)).toBe(0);
+    await independentPage.reload();
+    await expect(independentPage).toHaveURL(/iniciar-sesion$/);
     await sibling.close();
     await login(page, newAddress);
+    const oldPasswordHash = (await user(newAddress)).password_hash;
+    const passwordContext = await browser.newContext();
+    extraContexts.push(passwordContext);
+    const passwordPage = await passwordContext.newPage();
+    await login(passwordPage, newAddress);
+    const oldPasswordToken = access.get(passwordPage);
     await page.goto('/cambiar-contrasena');
     await fill(page, 'Contraseña actual', password);
     await fill(page, 'Nueva contraseña', changedPassword);
     await fill(page, 'Repetir contraseña', changedPassword);
     await page.getByRole('button', { name: 'Guardar contraseña', exact: true }).click();
     await expect(page).toHaveURL(/iniciar-sesion$/);
+    expect((await user(newAddress)).password_hash !== oldPasswordHash).toBe(true);
+    expect(await roots(newAddress)).toBe(0);
+    expect((await own(passwordPage, oldPasswordToken)).status()).toBe(401);
     await login(page, newAddress, changedPassword);
     const storage = await page.evaluate(() => ({
       local: Object.keys(localStorage),
@@ -237,8 +506,91 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
     await expect(page).toHaveURL(/iniciar-sesion$/);
   });
 
+  test('S7-B-001: regresión real de carga inicial y guardado de perfil', async ({ page }) => {
+    test.setTimeout(60000);
+    const email = `${prefix}_diagnostic@fcmatch.test`;
+    await page.goto('/registro');
+    await fill(page, 'Usuario', `d_${prefix.slice(4)}`);
+    await fill(page, 'Correo', email);
+    await fill(page, 'Contraseña', password);
+    await page.getByRole('button', { name: 'Crear cuenta', exact: true }).click();
+    await expect(page.getByRole('status')).toContainText('La recepción no está garantizada.');
+    await openMail(page, email, 'verificar-correo');
+    await page.getByRole('button', { name: 'Verificar correo', exact: true }).click();
+    await expect(page.getByRole('status')).toHaveText('Correo verificado.');
+    await login(page, email);
+    const loaded = page.waitForResponse((response) => response.url().endsWith('/users/me'));
+    await page.getByRole('link', { name: 'Editar perfil', exact: true }).click();
+    await loaded;
+    await expect(page.locator('app-account-form-page ion-spinner')).toHaveCount(0);
+    await fill(page, 'Liga (opcional)', 'Liga persistida');
+    const saved = page.waitForResponse(
+      (response) => response.url().endsWith('/users/me') && response.request().method() === 'PATCH',
+    );
+    await page.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
+    const savedResponse = await saved;
+    expect(savedResponse.request().postDataJSON().leagueName).toBe('Liga persistida');
+    expect((await savedResponse.json()).profile.leagueName).toBe('Liga persistida');
+    await expect(page.getByRole('status')).toHaveText('Cambios guardados.');
+    expect((await user(email)).league_name).toBe('Liga persistida');
+    await page.goto('/perfil');
+    await expect(page.getByRole('heading', { name: 'Mi perfil', exact: true })).toBeVisible();
+    let release!: () => void;
+    const gate = new Promise<void>((resolveGate) => {
+      release = resolveGate;
+    });
+    let arrived!: () => void;
+    const requested = new Promise<void>((resolveRequest) => {
+      arrived = resolveRequest;
+    });
+    let writesDuringLoad = 0;
+    await page.route('**/api/v1/users/me', async (route) => {
+      if (route.request().method() !== 'GET') {
+        if (route.request().method() === 'PATCH') writesDuringLoad++;
+        return route.continue();
+      }
+      const realResponse = await route.fetch();
+      arrived();
+      await gate;
+      await route.fulfill({ response: realResponse });
+    });
+    try {
+      await page.getByRole('link', { name: 'Editar perfil', exact: true }).click();
+      await requested;
+      const input = page.getByLabel('Liga (opcional)', { exact: true });
+      await expect(input).toBeDisabled();
+      await expect(
+        page.getByRole('button', { name: 'Guardar cambios', exact: true }),
+      ).toBeDisabled();
+      await page
+        .locator('app-account-form-page:visible form')
+        .evaluate((form) =>
+          form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })),
+        );
+      expect(writesDuringLoad).toBe(0);
+      expect((await user(email)).league_name).toBe('Liga persistida');
+      release();
+      await expect(input).toHaveValue('Liga persistida');
+      await expect(input).toBeEnabled();
+      await page.unroute('**/api/v1/users/me');
+      expect(writesDuringLoad).toBe(0);
+      await fill(page, 'Liga (opcional)', 'Edicion despues de carga');
+      await page.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
+      await expect(page.getByRole('status')).toHaveText('Cambios guardados.');
+      expect((await user(email)).league_name).toBe('Edicion despues de carga');
+      await page.reload();
+      await expect(page.getByLabel('Liga (opcional)', { exact: true })).toHaveValue(
+        'Edicion despues de carga',
+      );
+      expect((await user(email)).league_name).toBe('Edicion despues de carga');
+    } finally {
+      release();
+    }
+  });
+
   test('recuperación y restablecimiento reales sin iniciar sesión automáticamente', async ({
     page,
+    browser,
   }) => {
     test.setTimeout(120000);
     const email = `${prefix}_reset@fcmatch.test`;
@@ -253,6 +605,12 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
     await openMail(page, email, 'verificar-correo');
     await page.getByRole('button', { name: 'Verificar correo', exact: true }).click();
     await expect(page.getByRole('status')).toHaveText('Correo verificado.');
+    const resetHash = (await user(email)).password_hash;
+    const resetContext = await browser.newContext();
+    extraContexts.push(resetContext);
+    const loggedIn = await resetContext.newPage();
+    await login(loggedIn, email);
+    const preResetAccess = access.get(loggedIn);
     // Another request to the same identity must respect the real 60-second mail cooldown.
     // Use a fresh UI registration whose first verification is aged by real elapsed test execution.
     // No clocks/limits are modified and the production API has no test bypass.
@@ -268,6 +626,9 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
     await fill(page, 'Repetir contraseña', changedPassword);
     await page.getByRole('button', { name: 'Guardar contraseña', exact: true }).click();
     await expect(page.getByRole('status')).toHaveText('Contraseña actualizada.');
+    expect((await user(email)).password_hash !== resetHash).toBe(true);
+    expect(await roots(email)).toBe(0);
+    expect((await own(loggedIn, preResetAccess)).status()).toBe(401);
     await expect(page).toHaveURL(/restablecer-contrasena$/);
     await login(page, email, changedPassword);
   });
