@@ -1,5 +1,33 @@
 # Decisiones técnicas — Fase 0
 
+**Aceptación del propietario — 21/11/2026:** las verificaciones locales de los Bloques A–E quedan aceptadas en sus respectivos alcances, incluida la corrección mínima LF/OpenAPI. S7-D-001 continúa abierto, con severidad alta; las auditorías completas permanecen fallidas. La revisión de la excepción está prevista para el 24/11/2026, sin renovación automática. No existe conformidad técnica completa ni se autoriza publicación, integración o cierre definitivo de la Fase 1. Los estados y resultados anteriores se conservan como historial. La autorización posterior se limita a las notas documentales y los ocho commits locales en `feature/etapa-7-validacion`, sin push, PR, fusiones ni modificaciones de `main` o `develop`.
+
+## Validación final local de Bloque D tras aceptar S7-D-002 (17/11/2026)
+
+El propietario aprueba la corrección local S7-D-002 y autoriza terminar únicamente D. Se ejecutan los siete casos pendientes (tres Web/cuatro móvil) con Tab y foco efectivo, viewport completo al200% CSS y estilos calculados, no solo selectores. El test de zoom se refuerza sin cambiar producción. Se añaden solo las repeticiones justificadas por el arreglo de foco; S7-B-001 y sus regresiones se conservan. Resultados, diferencias de finales de línea de checkout, limitaciones y evidencia: Backend `docs/fase-1-etapa-7-bloque-d.md`, apartado10. La aceptación no resuelve S7-D-001 ni sus auditorías completas fallidas; revisión24/11/2026 sin renovación automática. Se espera revisión consolidada; no E, commits, push, fusiones o Fase1 completa.
+
+## DT-018 — Foco nativo de Ionic, corrección exclusiva S7-D-002
+
+El propietario autoriza corregir solo S7-D-002 y verificar sus regresiones, sin reanudar los siete casos pendientes de accesibilidad de D. Ionic Core/Angular instalados:9.0.11. `--focus-color` es un token del proyecto, no una propiedad consumida por ion-button. La capa de foco existente coincide con el fondo normal y el selector global no cruza el shadow DOM; por eso no hay indicador distinguible al llegar por Tab a Crear cuenta.
+
+Se añade únicamente `ion-button::part(native):enabled:focus-visible` con outline sólido de2px, separación de3px y `var(--focus-color)` al estilo de identidad canónico Web, distribuido a móvil por sync-identity. Se usa la parte pública native de Ionic, no clases/elementos internos privados ni dependencias nuevas. No se cambian tokens, fondos normales, tipografías, tamaños, layouts o lógica. Los botones deshabilitados quedan excluidos por el estado nativo enabled y conservan la semántica de Ionic. AdminWeb no importa identity.scss y queda sin cambios productivos por esta corrección.
+
+Pruebas nuevas separadas con prefijo S7-D-002 cubren Tab hasta el botón real, outline y contraste con la superficie, geometría/apariencia normal, foco de ratón y deshabilitación/rehabilitación durante una solicitud interceptada. Las pruebas S7-D final existentes quedan intactas y no se ejecutan en esta tarea. S7-B-001 se conserva. Informe y resultados: Backend `docs/fase-1-etapa-7-bloque-d.md`, apartado de corrección autorizada de S7-D-002. S7-D-001 sigue abierto/alta con su excepción temporal; no commits, push, fusiones, Bloque E ni aprobación completa de Fase1.
+
+## Excepción temporal S7-D-001 — validación funcional local (17/11/2026)
+
+El propietario autoriza completar solo Bloque D sin cambiar producción, dependencias o lockfiles. S7-D-001 (GHSA-fc5q-39xc-vjpf/CVE-2026-112366, `picomatch@4.0.7`) permanece **abierto, severidad alta** y las auditorías completas siguen fallidas. No se suprimen avisos ni se cambian umbrales/CI. No autoriza despliegue, publicación, integración, main, Bloque E, Fase2 o aprobación completa de Fase1.
+
+Aprobación:17/11/2026; revisión inicial:24/11/2026, sin renovación tácita para nuevo trabajo. Suspender si cambia exposición/grafo, aparecen entradas no confiables o ejecución productiva afectada, fallan controles o surge otro bloqueante. Responsable: Zeta-07. No downgrades, overrides, forks, parches Git o actualizaciones generales. S7-B-001 y sus regresiones se conservan. Medidas y evidencia real, incluidas limitaciones: FCMatch-Backend `docs/fase-1-etapa-7-bloque-d.md`. Decisión equivalente registrada en Backend y AdminWeb `docs/decisiones.md`. No se declara vulnerabilidad resuelta por esta aceptación.
+
+## DT-017 — Corrección acotada S7-B-001: inicialización segura del formulario
+
+El propietario autoriza únicamente corregir y verificar S7-B-001, no reanudar el resto de Bloque B ni publicar. El formulario compartido de cuenta se habilita después de cargar y preparar su modelo, nunca solo por disponer de un perfil en caché de sesión. Campos, guardado y mutaciones de avatar usan el mismo estado de disponibilidad; el manejador valida ese estado antes y después de la validación asíncrona. Un fallo de carga mantiene las mutaciones bloqueadas y conserva Reintentar.
+
+La carga inicial se permite una vez por visita; load/entradas duplicadas no reemplazan un borrador editable. Cada carga/acción queda ligada a la versión de visita y revisión de sesión; al empezar a salir se invalida y limpia el estado. Respuestas abandonadas no actualizan modelo, sesión, mensajes ni estado de una visita nueva. El éxito del PATCH de perfil exige que la respuesta confirme username y liga normalizada enviados y que el borrador siga correspondiendo a esa edición. No se interpreta un HTTP200 divergente como éxito. Una nueva entrada borra la confirmación anterior.
+
+No cambian layouts, tokens, temas, contratos, permisos ni reglas del backend. Se distribuye la misma protección a Web/móvil con sync-identity. La disponibilidad inicial también protege las otras variantes existentes del mismo formulario sin añadir funcionalidades; se comprueban sus regresiones visuales básicas. Evidencias: Backend docs/fase-1-etapa-7-bloque-b.md, apartado de corrección autorizada. No commits/push, CI remoto nuevo, main, Bloque C o Fase 2.
+
 ## DT-016 — Completar retroceso desde perfiles buscados en Web Cliente
 
 El propietario aclara que el retroceso de DT-015 también corresponde a Web Cliente. La causa era una restricción de plataforma en la captura/restauración de búsqueda y visibilidad de la flecha. Se retira esa restricción en las fuentes compartidas; Web usa la misma instantánea en memoria y el mismo ion-back-button/icono de Editar perfil ya verificados en móvil, sin nueva navegación ni estilos. Se conserva consulta enviada, borrador, resultados acumulados, cursor y scroll al volver; Mi perfil y accesos directos siguen sin retroceso añadido. El comportamiento móvil permanece equivalente. No cambian temas, formularios, API, Backend, AdminWeb ni dependencias; se conservan las excepciones aprobadas de Angular/TypeScript.
