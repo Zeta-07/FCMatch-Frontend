@@ -1,5 +1,9 @@
 # Cierre local de Fase 1 — Web y móvil
 
+## Seguimiento autorizado — 29/11/2026
+
+El propietario autoriza corregir exclusivamente la reserva del arnés, verificar el escenario afectado y la regresión completa, y conservar la corrección en un commit local independiente. Se confirma la lectura asíncrona de login/refresh pendiente al navegar; se añade una barrera explícita, sin cambiar producción ni debilitar aserciones. La prueba afectada pasa **1/1** y la regresión completa **376/376**: 175 Web, 171 móvil, 24 Admin y 3+3 de aceptación real; cero fallos, omitidos, flaky o reintentos. Web/móvil pasan lint, formatos, tipos y build; `main`/`styles` son byteidénticos a los anteriores. **Reserva resuelta y verificada; publicación todavía no autorizada.** [Informe y evidencia](correccion-captura-respuesta-2026-11-29.md). Los resultados del 28/11 siguientes se conservan como registro histórico de la reserva inicial, no se borran ni se atribuyen a la nueva ejecución.
+
 ## Aprobación y preservación
 
 El 28/11/2026 el propietario aprueba definitivamente funcionalidad e interfaz y autoriza **commits locales**, no push, PR o fusiones. No se añaden funciones ni cambios estéticos. Se preservan los commits anteriores y la rama `feature/etapa-7-validacion`; Fase 2 del Backend sigue aislada en su worktree y rama independientes.

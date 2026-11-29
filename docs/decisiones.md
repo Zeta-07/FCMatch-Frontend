@@ -1,5 +1,9 @@
 # Decisiones técnicas — Fase 0
 
+## Arnés real: unir capturas antes de navegar — 29/11/2026
+
+Por autorización específica del propietario se corrige solo la reserva de verificación del cierre local: los listeners asíncronos de Playwright no son una barrera de navegación. El arnés registra las solicitudes reales de login/refresh desde `request`, conserva sus promesas únicamente en memoria y espera su captura antes de `goto`/`reload`/`goBack`, del consumo del token y al finalizar. Los errores se relanzan; no se intercepta el transporte, no se reintenta ni se cambia producción, cuotas, aserciones de escenarios o evidencias de seguridad. El canónico se distribuye idéntico a ambas aplicaciones. Causa, sonda determinista, resultados y límites en [el informe específico](correccion-captura-respuesta-2026-11-29.md). Se conserva el historial de commits y el aislamiento de Fase 2; publicar sigue requiriendo autorización nueva y catálogo Backend antes que consumidores.
+
 ## Corrección del reenvío contextual confirmado por Backend — 28/11/2026
 
 El propietario corrige explícitamente el criterio anterior: no basta cualquier HTTP401 para mostrar verificación. El Backend añade el código `EMAIL_VERIFICATION_REQUIRED` únicamente tras validar contraseña y hash vigentes, usuario existente sin bloqueo y correo pendiente, sin crear sesión o tokens. Contraseña errónea, cuenta inexistente, credenciales cambiadas concurrentemente y bloqueo mantienen el mismo `UNAUTHENTICATED`. El estado HTTP sigue siendo 401; el contrato conserva estructura/modelos y documenta la distinción autorizada. No se modifica el endpoint de reenvío ni su protección CSRF/límites.

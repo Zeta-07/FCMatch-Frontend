@@ -42,6 +42,8 @@ const seeded: string[] = [];
 const extraContexts: BrowserContext[] = [];
 const access = new WeakMap<Page, string>();
 const watched = new WeakSet<Page>();
+type CaptureResult = { ok: true } | { ok: false; error: unknown };
+const captures = new Map<Page, Set<Promise<CaptureResult>>>();
 const api = 'http://localhost:3006/api/v1';
 const accept = 'application/vnd.fcmatch.identity.v2+json';
 // Keep only safe transport metadata for the current independent scenario.
@@ -64,7 +66,34 @@ const imageBytes = Buffer.from(
 function watch(page: Page) {
   if (watched.has(page)) return;
   watched.add(page);
-  page.on('response', async (response) => {
+  const pending = new Set<Promise<CaptureResult>>();
+  captures.set(page, pending);
+  // Register at request time, including responses whose headers have not arrived.
+  // Event listeners are not awaited by navigation; the harness must join them.
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (
+      url.origin !== new URL(api).origin ||
+      !/^\/api\/v1\/auth\/(login|refresh)$/.test(url.pathname)
+    )
+      return;
+    const capture = (async () => {
+      const response = await request.response();
+      expect(response, 'La petición de autenticación debe recibir respuesta.').not.toBeNull();
+      if (response!.status() !== 200) return;
+      const value = (await response!.json()) as { accessToken: string };
+      expect(typeof value.accessToken).toBe('string');
+      expect(value.accessToken.length).toBeGreaterThan(0);
+      access.set(page, value.accessToken);
+    })().then<CaptureResult, CaptureResult>(
+      () => ({ ok: true }),
+      (error: unknown) => ({ ok: false, error }),
+    );
+    // Retain failures until an awaited barrier/teardown rethrows them. Never retry
+    // or leave an unhandled rejection racing the test's next navigation.
+    pending.add(capture);
+  });
+  page.on('response', (response) => {
     const url = new URL(response.url());
     if (url.pathname === '/config.json' || url.pathname.startsWith('/api/v1/')) {
       const rate = response.headers()['ratelimit'] ?? '';
@@ -88,11 +117,29 @@ function watch(page: Page) {
       });
       if (transport.length > 250) transport.shift();
     }
-    if (/\/auth\/(login|refresh)$/.test(response.url()) && response.status() === 200) {
-      const value = (await response.json()) as { accessToken: string };
-      access.set(page, value.accessToken);
-    }
   });
+}
+async function captureResponses(page: Page) {
+  const pending = captures.get(page);
+  // Drain each observed request exactly once, including any added while waiting.
+  while (pending?.size) {
+    const batch = [...pending];
+    const results = await Promise.all(batch);
+    for (const capture of batch) pending.delete(capture);
+    for (const result of results) if (!result.ok) throw result.error;
+  }
+}
+async function goto(page: Page, url: string) {
+  await captureResponses(page);
+  return page.goto(url);
+}
+async function reload(page: Page) {
+  await captureResponses(page);
+  return page.reload();
+}
+async function goBack(page: Page) {
+  await captureResponses(page);
+  return page.goBack();
 }
 async function user(email: string): Promise<ProbeUser> {
   const result = await pool.query(
@@ -110,12 +157,14 @@ async function roots(email: string) {
     )
     .then((value) => value.rows.length);
 }
-async function own(page: Page, token = access.get(page)) {
-  expect(Boolean(token)).toBe(true);
+async function own(page: Page, token?: string) {
+  await captureResponses(page);
+  const capturedToken = token ?? access.get(page);
+  expect(Boolean(capturedToken)).toBe(true);
   return page.context().request.get(`${api}/users/me`, {
     headers: {
       Origin: new URL(page.url()).origin,
-      Authorization: `Bearer ${token}`,
+      Authorization: `Bearer ${capturedToken}`,
       Accept: accept,
     },
   });
@@ -151,6 +200,13 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
   test.beforeEach(async ({ page }) => {
     watch(page);
     await page.setViewportSize({ width: mobile ? 390 : 1280, height: mobile ? 844 : 900 });
+  });
+  test.afterEach(async () => {
+    try {
+      await Promise.all([...captures.keys()].map(captureResponses));
+    } finally {
+      captures.clear();
+    }
   });
   // Playwright requires a destructured fixture parameter, even when none is needed.
   // eslint-disable-next-line no-empty-pattern
@@ -240,11 +296,12 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
   }
   async function login(page: Page, email = address, secret = password) {
     watch(page);
-    await page.goto('/iniciar-sesion');
+    await goto(page, '/iniciar-sesion');
     await fill(page, 'Correo', email);
     await fill(page, 'Contraseña', secret);
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Mi perfil', exact: true })).toBeVisible();
+    await captureResponses(page);
   }
   async function openMail(page: Page, email: string, path: string) {
     await expect
@@ -255,7 +312,7 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
       .toBeGreaterThan(0);
     const mail = messages.filter((m) => m.email === email && m.path === path).at(-1)!;
     // Direct navigation is deliberate; the browser strips the fragment before fetching configuration.
-    await page.goto(`/${mail.path}#token=${mail.token}`);
+    await goto(page, `/${mail.path}#token=${mail.token}`);
     await expect(page).not.toHaveURL(/#token=/);
   }
 
@@ -265,7 +322,7 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
     browser,
   }) => {
     test.setTimeout(180000);
-    await page.goto('/registro');
+    await goto(page, '/registro');
     await fill(page, 'Usuario', username);
     await fill(page, 'Correo', address);
     await fill(page, 'Contraseña', password);
@@ -274,7 +331,7 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
       timeout: 10000,
     });
     expect((await user(address)).email_verified_at).toBeNull();
-    await page.goto('/iniciar-sesion');
+    await goto(page, '/iniciar-sesion');
     for (const email of [address, `${prefix}_missing@fcmatch.test`]) {
       await fill(page, 'Correo', email);
       await fill(page, 'Contraseña', 'Contraseña incorrecta');
@@ -329,7 +386,7 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
     expect(Boolean(firstRefresh)).toBe(true);
     const firstRefreshDigest = digest(firstRefresh!.value);
     const renewal = page.waitForResponse((response) => response.url() === `${api}/auth/refresh`);
-    await page.reload();
+    await reload(page);
     await expect(page.getByRole('heading', { name: 'Mi perfil', exact: true })).toBeVisible();
     const renewed = await renewal;
     expect(renewed.status()).toBe(200);
@@ -399,7 +456,7 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
     await fill(page, 'Usuario', username);
     await page.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
     await expect(page.getByRole('status')).toHaveText('Cambios guardados.');
-    await page.reload();
+    await reload(page);
     await expect(page.getByLabel('Usuario', { exact: true })).toHaveValue(username);
     expect((await user(address)).username).toBe(username);
     expect((await user(address)).public_number.toString()).toBe(publicNumber);
@@ -410,7 +467,7 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
     });
     await expect(page.getByRole('status')).toHaveText('Foto actualizada.');
     const firstAvatar = await persistedAvatar(page, address);
-    await page.reload();
+    await reload(page);
     await expect(page.getByRole('button', { name: 'Quitar foto', exact: true })).toBeVisible();
     const reloadedAvatar = await persistedAvatar(page, address);
     expect(reloadedAvatar.key === firstAvatar.key && reloadedAvatar.hash === firstAvatar.hash).toBe(
@@ -431,11 +488,11 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
     await expect(page.getByRole('status')).toHaveText('Foto eliminada.');
     expect((await user(address)).avatar_key).toBeNull();
     expect((await page.request.get(secondAvatar.url)).status()).toBe(404);
-    await page.reload();
+    await reload(page);
     await expect(page.getByRole('button', { name: 'Quitar foto', exact: true })).toHaveCount(0);
     const cleared = await own(page);
     expect((await cleared.json()).profile.avatar).toBeNull();
-    await page.goto('/buscar');
+    await goto(page, '/buscar');
     const searchQueries: URL[] = [];
     page.on('request', (request) => {
       const url = new URL(request.url());
@@ -476,10 +533,10 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
     expect(searchQueries[1]?.searchParams.has('cursor')).toBe(true);
     expect(searchQueries[1]?.searchParams.get('query')).toBe(group);
     await page.getByRole('link', { name: `Ver perfil de ${group}_12`, exact: true }).click();
-    await page.goBack();
+    await goBack(page);
     await expect(page.locator('app-search-page ion-item')).toHaveCount(26);
     expect(searchQueries.length).toBe(queryCount);
-    await page.goto('/buscar');
+    await goto(page, '/buscar');
     await fill(page, 'Usuario o ID público', username);
     await page.getByRole('button', { name: 'Buscar', exact: true }).click();
     await expect(page.locator('app-search-page h2')).toContainText('· Tú');
@@ -491,14 +548,14 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
     const publicUrl = page.url();
     const guest = await browser.newContext();
     const guestPage = await guest.newPage();
-    await guestPage.goto(publicUrl);
+    await goto(guestPage, publicUrl);
     await expect(
       guestPage.locator('fc-profile-details').getByRole('heading', { name: username, exact: true }),
     ).toBeVisible();
     await expect(
       guestPage.getByRole('heading', { name: 'Perfil', exact: true }).locator('..'),
     ).not.toContainText(address);
-    await guestPage.goto(new URL(`/usuarios/${legacyId}`, publicUrl).href);
+    await goto(guestPage, new URL(`/usuarios/${legacyId}`, publicUrl).href);
     await expect(guestPage.locator('.public-id')).toHaveText(publicNumber);
     await expect(guestPage.locator('main')).not.toContainText(legacyId);
     await guestPage.setViewportSize({ width: 320, height: 844 });
@@ -514,13 +571,13 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
       expect(box!.x + box!.width).toBeLessThanOrEqual(321);
     }
     await guest.close();
-    await page.goto('/buscar');
+    await goto(page, '/buscar');
     await fill(page, 'Usuario o ID público', publicNumber);
     await page.getByLabel('Usuario o ID público', { exact: true }).press('Enter');
     await expect(page.locator('app-search-page h2')).toContainText('· Tú');
     await page.getByRole('link', { name: `Ver perfil de ${username}` }).click();
     await expect(page.locator('.public-id')).toHaveText(publicNumber);
-    await page.goto('/cambiar-correo');
+    await goto(page, '/cambiar-correo');
     await fill(page, 'Nuevo correo', newAddress);
     await fill(page, 'Contraseña actual', password);
     await page.getByRole('button', { name: 'Enviar enlace', exact: true }).click();
@@ -544,12 +601,12 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
       (await pool.query('SELECT count(*)::int n FROM fcmatch.users WHERE email=$1', [address]))
         .rows[0]?.['n'],
     ).toBe(0);
-    await page.goto('/perfil');
+    await goto(page, '/perfil');
     await expect(
       page.getByRole('heading', { name: 'Mi perfil', exact: true }).locator('..'),
     ).toContainText(newAddress);
     const sibling = await context.newPage();
-    await Promise.all([page.reload(), sibling.goto(new URL('/perfil', page.url()).href)]);
+    await Promise.all([reload(page), goto(sibling, new URL('/perfil', page.url()).href)]);
     await expect(page.getByRole('heading', { name: 'Mi perfil', exact: true })).toBeVisible();
     await expect(sibling.getByRole('heading', { name: 'Mi perfil', exact: true })).toBeVisible();
     const currentContext = await browser.newContext();
@@ -562,7 +619,7 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
     expect(await roots(newAddress)).toBe(3);
     const currentToken = access.get(currentPage);
     const independentToken = access.get(independentPage);
-    await currentPage.goto('/ajustes');
+    await goto(currentPage, '/ajustes');
     await currentPage.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
     await expect(currentPage).toHaveURL(/iniciar-sesion$/);
     expect((await own(currentPage, currentToken)).status()).toBe(401);
@@ -570,7 +627,7 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
     expect((await own(independentPage, independentToken)).status()).toBe(200);
     expect(await roots(newAddress)).toBe(2);
     const beforeGlobal = access.get(page);
-    await page.goto('/ajustes');
+    await goto(page, '/ajustes');
     await page.getByRole('button', { name: 'Cerrar todas las sesiones', exact: true }).click();
     await page.getByRole('button', { name: 'Cerrar todas', exact: true }).click();
     await expect(page).toHaveURL(/iniciar-sesion$/);
@@ -578,7 +635,7 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
     expect((await own(page, beforeGlobal)).status()).toBe(401);
     expect((await own(independentPage, independentToken)).status()).toBe(401);
     expect(await roots(newAddress)).toBe(0);
-    await independentPage.reload();
+    await reload(independentPage);
     await expect(independentPage).toHaveURL(/iniciar-sesion$/);
     await sibling.close();
     await login(page, newAddress);
@@ -588,7 +645,7 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
     const passwordPage = await passwordContext.newPage();
     await login(passwordPage, newAddress);
     const oldPasswordToken = access.get(passwordPage);
-    await page.goto('/cambiar-contrasena');
+    await goto(page, '/cambiar-contrasena');
     await fill(page, 'Contraseña actual', password);
     await fill(page, 'Nueva contraseña', changedPassword);
     await fill(page, 'Repetir contraseña', changedPassword);
@@ -604,7 +661,7 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
     }));
     expect(storage.local.filter((k) => k !== 'fcmatch-theme')).toEqual([]);
     expect(storage.session).toEqual([]);
-    await page.goto('/ajustes');
+    await goto(page, '/ajustes');
     await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
     await expect(page).toHaveURL(/iniciar-sesion$/);
   });
@@ -612,7 +669,7 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
   test('S7-B-001: regresión real de carga inicial y guardado de perfil', async ({ page }) => {
     test.setTimeout(60000);
     const email = `${prefix}_diagnostic@fcmatch.test`;
-    await page.goto('/registro');
+    await goto(page, '/registro');
     await fill(page, 'Usuario', `d_${prefix.slice(4)}`);
     await fill(page, 'Correo', email);
     await fill(page, 'Contraseña', password);
@@ -636,7 +693,7 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
     expect((await savedResponse.json()).profile.leagueName).toBe('Liga persistida');
     await expect(page.getByRole('status')).toHaveText('Cambios guardados.');
     expect((await user(email)).league_name).toBe('Liga persistida');
-    await page.goto('/perfil');
+    await goto(page, '/perfil');
     await expect(page.getByRole('heading', { name: 'Mi perfil', exact: true })).toBeVisible();
     let release!: () => void;
     const gate = new Promise<void>((resolveGate) => {
@@ -681,7 +738,7 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
       await page.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
       await expect(page.getByRole('status')).toHaveText('Cambios guardados.');
       expect((await user(email)).league_name).toBe('Edicion despues de carga');
-      await page.reload();
+      await reload(page);
       await expect(page.getByLabel('Liga (opcional)', { exact: true })).toHaveValue(
         'Edicion despues de carga',
       );
@@ -697,7 +754,7 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
   }) => {
     test.setTimeout(120000);
     const email = `${prefix}_reset@fcmatch.test`;
-    await page.goto('/registro');
+    await goto(page, '/registro');
     await fill(page, 'Usuario', `${username}_r`);
     await fill(page, 'Correo', email);
     await fill(page, 'Contraseña', password);
@@ -718,7 +775,7 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
     // Use a fresh UI registration whose first verification is aged by real elapsed test execution.
     // No clocks/limits are modified and the production API has no test bypass.
     await page.waitForTimeout(61000);
-    await page.goto('/recuperar-contrasena');
+    await goto(page, '/recuperar-contrasena');
     await fill(page, 'Correo', email);
     await page.getByRole('button', { name: 'Enviar enlace', exact: true }).click();
     await expect(page.getByRole('status')).toContainText('La recepción no está garantizada.', {
