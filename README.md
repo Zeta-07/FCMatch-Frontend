@@ -1,6 +1,6 @@
 # FCMatch Frontend — Fase 0
 
-> Estado vigente: Fase 1 aprobada funcional y visualmente; [cierre local y límites de validación](docs/cierre-fase-1-2026-11-28.md). Solo commits locales autorizados, sin publicación. Los apartados iniciales siguientes conservan la fotografía histórica de Fase 0/Etapa 1.
+> Estado vigente: Fase 1 aprobada funcional y visualmente; publicación e integración autorizadas con CI satisfactorio. [Expediente de cierre formal](docs/publicacion-fase-1-2026-11-29.md), [historia y límites](docs/cierre-fase-1-2026-11-28.md). Catálogo público y carga independiente verificados. Los apartados iniciales siguientes conservan la fotografía histórica de Fase 0/Etapa 1.
 
 ## Fase 1 — Etapa 1 local
 
@@ -8,7 +8,7 @@ Se reciben los modelos del contrato objetivo de identidad de Backend. No hay pan
 
 ## Skills OpenCode compartidas
 
-`opencode.json` fija nueve skills revisadas al commit real del catálogo Backend, tanto en `web/` como en `mobile/`. No requiere copiar archivos ni configurar rutas personales. [Guía canónica, procedencia y política](https://github.com/Zeta-07/FCMatch-Backend/blob/4e5a63d65e172558a18370ec6d12d2564fa8523f/docs/skills-opencode.md). La revisión está preparada localmente: su disponibilidad HTTP y carga independiente están pendientes de publicar primero el objeto Backend y comprobar los 121 archivos, policy y guía. No se ha autorizado publicación en este cierre. La descarga inicial requiere OpenCode V2 y acceso HTTPS a GitHub.
+`opencode.json` fija nueve skills revisadas al commit real del catálogo Backend, tanto en `web/` como en `mobile/`. No requiere copiar archivos ni configurar rutas personales. [Guía canónica, procedencia y política de esa revisión](https://github.com/Zeta-07/FCMatch-Backend/blob/4e5a63d65e172558a18370ec6d12d2564fa8523f/docs/skills-opencode.md). Disponibilidad HTTP de los 121 archivos, policy, guía e índice y carga OpenCode independiente verificadas; la publicación Backend precede al consumidor. Estado actual en el [expediente de publicación](docs/publicacion-fase-1-2026-11-29.md). La descarga inicial requiere OpenCode V2 y acceso HTTPS a GitHub.
 
 La evidencia común se mantiene en el [informe versionado del backend](https://github.com/Zeta-07/FCMatch-Backend/blob/feature/fase-0/docs/fase-0-verificacion.md).
 
