@@ -26,12 +26,14 @@ for (const file of files) {
     await cp(source, destination);
   }
 }
-const sourceStyle = resolve(root, 'web/src/styles/identity.scss');
-const destinationStyle = resolve(root, 'mobile/src/styles/identity.scss');
-if (check) {
-  if (!(await readFile(sourceStyle)).equals(await readFile(destinationStyle)))
-    throw new Error('Estilos de identidad desincronizados.');
-} else await cp(sourceStyle, destinationStyle);
+for (const style of ['identity', 'arena-shell']) {
+  const sourceStyle = resolve(root, `web/src/styles/${style}.scss`);
+  const destinationStyle = resolve(root, `mobile/src/styles/${style}.scss`);
+  if (check) {
+    if (!(await readFile(sourceStyle)).equals(await readFile(destinationStyle)))
+      throw new Error(`Estilos de identidad desincronizados: ${style}.`);
+  } else await cp(sourceStyle, destinationStyle);
+}
 for (const app of ['web', 'mobile'])
   for (const name of ['identity.spec.ts', 'identity-real.spec.ts']) {
     const sourceTest = resolve(root, 'client-tooling', name);

@@ -19,9 +19,11 @@ const mappings = [
   ],
   ['web/src/styles/themes.scss', 'src/styles/themes.scss'],
   ['web/src/styles/responsive.scss', 'src/styles/responsive.scss'],
+  ['design-system/styles/arena.scss', 'src/styles/arena.scss'],
   ['client-tooling/eslint.config.mjs', 'eslint.config.mjs'],
   ['client-tooling/stylelint.config.mjs', 'stylelint.config.mjs'],
   ['client-tooling/check-colors.mjs', 'scripts/check-colors.mjs'],
+  ['client-tooling/check-e2e-types.mjs', 'scripts/check-e2e-types.mjs'],
   ['client-tooling/configure-env.mjs', 'scripts/configure-env.mjs'],
   ['client-tooling/playwright.config.ts', 'playwright.config.ts'],
   ['client-tooling/infrastructure.spec.ts', 'e2e/infrastructure.spec.ts'],
@@ -36,6 +38,7 @@ for (const target of targets) {
     targets.length > 1 || target === resolve(root, 'web') || target === resolve(root, 'mobile');
   for (const [source, destination] of [
     ...mappings,
+    ...(!isFrontend ? [['DESIGN.md', 'DESIGN.md']] : []),
     [isFrontend ? 'client-tooling/identity-main.ts' : 'client-tooling/main.ts', 'src/main.ts'],
   ]) {
     const from = resolve(root, source);

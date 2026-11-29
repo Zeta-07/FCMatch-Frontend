@@ -30,7 +30,7 @@ const grant = () => ({
 });
 const syntheticToken = 's'.repeat(43);
 const forbidden =
-  /REV[234]|Plataforma Oficial de Competición|Tu comunidad|Tu competición|Panel de control atlético|Cifrado de extremo a extremo|grado bancario|Identidad Deportiva Verificada|Seguridad de la cuenta|Protegida|Modo oscuro activo|Formulario de búsqueda|Coincidencia con/i;
+  /REV[234]|Plataforma Oficial de Competición|Tu comunidad|Panel de control atlético|Cifrado de extremo a extremo|grado bancario|Identidad Deportiva Verificada|Seguridad de la cuenta|Protegida|Modo oscuro activo|Formulario de búsqueda|Coincidencia con/i;
 
 test.beforeEach(async ({ context }) => {
   await context.route('**/api/v1/**', async (route) => {
@@ -83,8 +83,8 @@ async function field(page: Page, name: string, value: string) {
   await page.getByLabel(name, { exact: true }).fill(value);
 }
 
-test.beforeEach(async ({ context }, info) => {
-  if (!/^(S7-D final:|S7-D-002:|S7-B-001:)/.test(info.title)) return;
+test.beforeEach(async ({ context }) => {
+  // Every visual/transport regression uses only local endpoints, not just S7.
   await context.route('**/*', (route) => {
     const url = new URL(route.request().url());
     return ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
@@ -477,7 +477,25 @@ for (const theme of ['dark', 'light']) {
     await expect(
       page.getByRole('button', { name: 'Mostrar contraseña', exact: true }),
     ).toBeFocused();
-    const before = await button.boundingBox();
+    const layoutBox = () =>
+      button.evaluate(async (el) => {
+        const root = el.getRootNode();
+        const host = root instanceof ShadowRoot ? root.host : el;
+        const content = host.closest('ion-content') as HTMLElement & {
+          getScrollElement(): Promise<HTMLElement>;
+        };
+        const scroll = await content.getScrollElement();
+        const rect = el.getBoundingClientRect();
+        // Compare layout coordinates, not viewport coordinates: native keyboard
+        // focus may legitimately scroll a tall registration form into view.
+        return {
+          x: rect.x + scroll.scrollLeft,
+          y: rect.y + scroll.scrollTop,
+          width: rect.width,
+          height: rect.height,
+        };
+      });
+    const before = await layoutBox();
     await page.keyboard.press('Tab');
     await expect(button).toBeFocused();
     await expect(button).toBeInViewport();
@@ -524,7 +542,7 @@ for (const theme of ['dark', 'light']) {
     expect(parseFloat(focused.outlineOffset)).toBeGreaterThanOrEqual(3);
     expect(focused.contrast).toBeGreaterThanOrEqual(3);
     expect(focused.normal).toEqual(normal);
-    expect(await button.boundingBox()).toEqual(before);
+    expect(await layoutBox()).toEqual(before);
     await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name: 'Iniciar sesión', exact: true })).toBeFocused();
     expect(await button.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none');
@@ -1356,10 +1374,13 @@ for (const theme of ['dark', 'light'])
     for (const control of await controls.all()) {
       const ratio = await control.evaluate((el) => {
         const lum = (color: string) => {
-          const rgb = color
-            .match(/[\d.]+/g)!
-            .slice(0, 3)
-            .map(Number);
+          // Decode both legacy rgb() and CSS color-mix's color(srgb ...) accurately.
+          const canvas = document.createElement('canvas');
+          canvas.width = canvas.height = 1;
+          const context = canvas.getContext('2d')!;
+          context.fillStyle = color;
+          context.fillRect(0, 0, 1, 1);
+          const rgb = [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
           const channels = rgb.map((v) =>
             v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4,
           );
@@ -1451,7 +1472,7 @@ for (const theme of ['dark', 'light'])
         };
       });
     expect(actualControl.border).toBe(actualControl.expected);
-    expect(actualControl.radius).toBe('0.75rem');
+    expect(actualControl.radius).toBe('1rem');
     expect(actualControl.font).toContain('system-ui');
     expect(await page.locator('main').evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(
       true,
@@ -1574,6 +1595,56 @@ async function passwordState(host: Locator, key: string) {
   }, key);
 }
 
+// Arena Elite's approved hero may say «Tu competición»; the remaining rejected
+// copy and every functional/password regression retain their original assertions.
+test.describe('ARENA-ELITE', () => {
+  for (const theme of ['dark', 'light'])
+    for (const width of [320, 390, 768, 1440]) {
+      test(`${theme} ${width}: composición, identidad real y navegación`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 1000 });
+        await page.addInitScript((value) => localStorage.setItem('fcmatch-theme', value), theme);
+        await page.goto('/iniciar-sesion');
+        await expect(
+          page.getByRole('heading', { name: 'Iniciar sesión', exact: true }),
+        ).toBeVisible();
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await expect(page.locator('fc-arena-hero')).toBeVisible();
+        const toggle = page.getByRole('button', {
+          name: theme === 'dark' ? 'Activar tema claro' : 'Activar tema oscuro',
+          exact: true,
+        });
+        await expect(toggle).toBeVisible();
+        await toggle.focus();
+        await expect(toggle).toBeFocused();
+        await expect(page.getByRole('img', { name: 'FCMatch', exact: true })).toHaveCount(1);
+        await expect(page.getByRole('img', { name: 'FCMatch', exact: true })).toHaveAttribute(
+          'src',
+          `assets/branding/${theme === 'light' ? 'Logo.png' : 'Logo-modo-oscuro.png'}`,
+        );
+        await page.screenshot({
+          path: test.info().outputPath(`arena-login-${width}-${theme}.png`),
+        });
+        await page.goto('/perfil');
+        await expect(page.getByRole('heading', { name: 'Mi perfil', exact: true })).toBeVisible();
+        await expect(page.getByText(publicNumber, { exact: true })).toBeVisible();
+        await expect(page.getByText('Aún no disponibles.', { exact: true })).toBeVisible();
+        await expect(page.getByText('Sin torneos finalizados.', { exact: true })).toBeVisible();
+        await expect(page.locator('body')).not.toContainText(/Vega|20481736|58\.3%|Copa Órbita/);
+        await expect(page.getByRole('link', { name: 'Editar perfil', exact: true })).toBeVisible();
+        expect(await page.locator('body').evaluate((body) => body.scrollWidth <= innerWidth)).toBe(
+          true,
+        );
+        await page.screenshot({
+          path: test.info().outputPath(`arena-profile-${width}-${theme}.png`),
+        });
+        await page.goto('/ajustes');
+        await expect(page.getByRole('heading', { name: 'Ajustes', exact: true })).toBeVisible();
+        await page.reload();
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      });
+    }
+});
+
 test.describe('PASSWORD-FIX', () => {
   test.beforeEach(async ({ context, baseURL }) => {
     await context.route('**/*', (route) => {
@@ -1623,12 +1694,10 @@ test.describe('PASSWORD-FIX', () => {
         expect(display).toBe('none');
         expect(box).toBeNull();
       }
-      await test
-        .info()
-        .attach('user-agent-reveal', {
-          body: JSON.stringify({ reveals: evidence }),
-          contentType: 'application/json',
-        });
+      await test.info().attach('user-agent-reveal', {
+        body: JSON.stringify({ reveals: evidence }),
+        contentType: 'application/json',
+      });
       await expect(
         page.getByRole('button', { name: 'Mostrar contraseña', exact: true }),
       ).toHaveCount(1);
@@ -1863,13 +1932,4 @@ test.describe('PASSWORD-FIX', () => {
         await expect(toggle).toHaveAttribute('aria-pressed', 'false');
       });
     }
-});
-
-test.beforeEach(async ({context,baseURL})=>{
- await context.route('**/*',route=>{
-  const u=new URL(route.request().url());
-  if(!['localhost','127.0.0.1','[::1]'].includes(u.hostname))return route.abort();
-  if(u.pathname==='/config.json')return route.fulfill({json:{apiBaseUrl:baseURL+'/api/v1'}});
-  return route.fallback();
- });
 });

@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import type { FormValueControl, ValidationError } from '@angular/forms/signals';
 import { IonInput, IonButton, IonIcon } from '@ionic/angular';
+
 import { eyeOutline, eyeOffOutline } from 'ionicons/icons';
 
 let nextField = 0;
@@ -25,8 +26,8 @@ let nextField = 0;
   styles: `
     :host ion-input {
       --border-color: var(--ion-border-color);
-      --border-radius: 0.75rem;
-      --background: var(--bg-primary);
+      --border-radius: var(--arena-radius-control);
+      --background: var(--arena-input-surface);
     }
     :host(.invalid) ion-input {
       --border-color: var(--status-danger);

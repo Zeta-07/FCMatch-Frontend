@@ -25,7 +25,18 @@ import { ActionLink } from '../../core/session/action-link';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<fc-page-frame [narrow]="true" [authLayout]="true">
     <section class="identity-card auth-card">
-      <h1>{{ title }}</h1>
+      <header class="form-heading">
+        <h1>{{ title }}</h1>
+        <p class="muted">
+          {{
+            mode === 'login'
+              ? 'Vuelve a tu competición.'
+              : mode === 'register'
+                ? 'Tu competición empieza con tu cuenta.'
+                : 'Te enviaremos un enlace para recuperar el acceso.'
+          }}
+        </p>
+      </header>
       <form (submit)="send($event)" novalidate [attr.aria-busy]="busy()">
         @if (mode === 'register') {
           <fc-text-field
@@ -41,9 +52,6 @@ import { ActionLink } from '../../core/session/action-link';
           autocomplete="email"
           [formField]="fields.email"
         />
-        @if (mode === 'login') {
-          <a class="recovery-link" routerLink="/recuperar-contrasena">¿Olvidaste tu contraseña?</a>
-        }
         @if (mode !== 'forgot') {
           <fc-text-field
             label="Contraseña"
@@ -53,13 +61,19 @@ import { ActionLink } from '../../core/session/action-link';
             [formField]="fields.password"
           />
         }
+        @if (mode === 'login') {
+          <a class="recovery-link" routerLink="/recuperar-contrasena">¿Olvidaste tu contraseña?</a>
+        }
         <fc-feedback [busy]="busy()" [error]="error()" [message]="message()" />
         <ion-button type="submit" expand="block" [disabled]="busy()">{{ action }}</ion-button>
       </form>
       <nav class="form-links" aria-label="Acceso a la cuenta">
         @if (mode === 'login') {
-          <a routerLink="/registro">Crear cuenta</a>
-          <a routerLink="/verificar-correo">Verificar correo</a>
+          <div class="auth-register-link">
+            <p class="muted">¿Aún no tienes cuenta?</p>
+            <a routerLink="/registro">Crear cuenta</a>
+          </div>
+          <a class="secondary-link" routerLink="/verificar-correo">Verificar correo</a>
         } @else {
           <a routerLink="/iniciar-sesion">Iniciar sesión</a>
         }

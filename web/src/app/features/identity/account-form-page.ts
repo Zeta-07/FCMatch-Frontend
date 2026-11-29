@@ -28,8 +28,17 @@ import { Session } from '../../core/session/session';
     [profileEditor]="mode === 'profile'"
     [back]="mode === 'profile' ? '/perfil' : '/ajustes'"
   >
-    <section class="identity-card">
+    <section class="identity-card account-card" [class.profile-editor-card]="mode === 'profile'">
       <h1>{{ title }}</h1>
+      <p class="muted form-intro">
+        {{
+          mode === 'profile'
+            ? 'Tu identidad en la competición.'
+            : mode === 'email'
+              ? 'Actualiza la dirección con la que accedes a FCMatch.'
+              : 'Mantén protegido el acceso a tu cuenta.'
+        }}
+      </p>
       <fc-feedback [busy]="loading()" [error]="loadError()" />
       @if (loadError()) {
         <ion-button fill="outline" (click)="load()" [disabled]="loading()">Reintentar</ion-button>
@@ -73,7 +82,7 @@ import { Session } from '../../core/session/session';
             <fc-text-field label="Liga (opcional)" [formField]="fields.league" />
           } @else {
             @if (mode === 'email') {
-              <dl>
+              <dl class="account-current-email">
                 <dt>Correo actual <span class="muted">· Privado</span></dt>
                 <dd>{{ own.email }}</dd>
               </dl>
@@ -104,9 +113,9 @@ import { Session } from '../../core/session/session';
                 autocomplete="new-password"
                 [formField]="fields.repeat"
               />
-              <p>Se cerrarán todas las sesiones, incluida esta.</p>
+              <p class="form-notice">Se cerrarán todas las sesiones, incluida esta.</p>
             } @else {
-              <p>Tu correo actual se mantiene hasta verificar el nuevo.</p>
+              <p class="form-notice">Tu correo actual se mantiene hasta verificar el nuevo.</p>
             }
           }
           <fc-feedback [busy]="busy()" [error]="error()" [message]="message()" />

@@ -1,5 +1,6 @@
 import { Component, Injectable, inject, signal } from '@angular/core';
 import { IonButton, IonIcon } from '@ionic/angular';
+
 import { moonOutline, sunnyOutline } from 'ionicons/icons';
 
 @Component({
@@ -17,6 +18,10 @@ import { moonOutline, sunnyOutline } from 'ionicons/icons';
   </ion-button>`,
   styles: `
     ion-button {
+      --border-radius: 0.75rem;
+      --border-width: 1px;
+      --border-style: solid;
+      --border-color: var(--border-subtle);
       min-width: 2.75rem;
       min-height: 2.75rem;
       --padding-start: 0.625rem;

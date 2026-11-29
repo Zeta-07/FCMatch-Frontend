@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { IonTabs, IonTabBar, IonTabButton, IonLabel, IonIcon } from '@ionic/angular';
+
 import { personOutline, searchOutline, settingsOutline } from 'ionicons/icons';
 
 @Component({

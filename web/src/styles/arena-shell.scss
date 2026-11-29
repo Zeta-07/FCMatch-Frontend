@@ -1,0 +1,242 @@
+fc-page-frame {
+  container-type: inline-size;
+  .identity-header {
+    background: var(--bg-primary);
+    border-bottom: 1px solid var(--border-subtle);
+    box-shadow: none;
+  }
+
+  .identity-header::after {
+    background-image: none;
+  }
+
+  .identity-header ion-toolbar {
+    --background: var(--bg-primary);
+    --min-height: 5.5rem;
+    --padding-start: var(--ion-safe-area-left, 0px);
+    --padding-end: var(--ion-safe-area-right, 0px);
+  }
+
+  .arena-header-row {
+    width: min(100%, 86rem);
+    margin-inline: auto;
+    padding: 0.5rem clamp(1rem, 3vw, 2.5rem);
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .arena-brand {
+    min-height: 2.75rem;
+    flex-shrink: 0;
+  }
+
+  .identity-header .arena-brand fc-brand-logo {
+    width: 9.375rem;
+    max-width: none;
+    margin-inline: -1.5rem;
+  }
+
+  .arena-header-actions {
+    margin-inline-start: auto;
+    flex-wrap: wrap;
+  }
+
+  .arena-back {
+    margin: 0;
+  }
+
+  .top-nav {
+    margin-inline-start: auto;
+    padding: 0;
+    max-width: none;
+  }
+
+  .top-nav a {
+    font-size: 0.875rem;
+  }
+
+  .top-nav + .arena-header-actions {
+    margin-inline-start: 0;
+  }
+
+  .identity-shell {
+    width: min(100%, 86rem);
+    padding: clamp(1rem, 3vw, 2.5rem);
+    padding-bottom: max(2rem, var(--ion-safe-area-bottom, 0px));
+  }
+
+  .identity-shell.narrow:not(.auth-layout) {
+    max-width: 40rem;
+  }
+
+  .identity-shell.narrow.mobile-profile-editor:not(.auth-layout) {
+    max-width: 100%;
+    padding-inline: 0.75rem;
+  }
+
+  .identity-shell.auth-layout {
+    max-width: 86rem;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1.1fr);
+    align-items: center;
+    align-content: start;
+    gap: clamp(1.5rem, 4vw, 4rem);
+    padding-block: clamp(1.5rem, 4vh, 3rem);
+  }
+
+  .auth-layout > * {
+    min-width: 0;
+  }
+
+  .auth-layout > .auth-card {
+    margin: 0;
+    border-radius: var(--arena-radius-panel);
+    background: var(--arena-surface);
+    box-shadow: var(--arena-shadow);
+  }
+}
+
+// CSS zoom and enlarged root text do not change viewport media queries.
+// Query the available page width so the approved composition can actually reflow.
+@container (width <= 48rem) {
+  fc-page-frame .identity-shell.auth-layout {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 36rem;
+    align-content: start;
+    gap: 0.25rem;
+    padding-top: 0.5rem;
+  }
+
+  .arena-hero {
+    min-height: 0;
+    padding: 1rem 0 1.5rem;
+    border-radius: 0;
+    background: var(--bg-transparent);
+    color: var(--text-primary);
+    gap: 0.75rem;
+  }
+
+  .arena-hero h2 {
+    font-size: clamp(2rem, 7cqi, 2.5rem);
+    max-width: 14ch;
+    margin-block: 0;
+  }
+
+  .arena-hero p {
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+    margin-block: 0;
+  }
+
+  .arena-hero .hero-mark,
+  .arena-hero .hero-caption {
+    display: none;
+  }
+}
+
+.mobile-frame {
+  .identity-header {
+    border-bottom: 0;
+  }
+
+  .identity-header ion-toolbar {
+    --min-height: 4.625rem;
+  }
+
+  .arena-header-row {
+    padding-block: 0;
+  }
+
+  .identity-shell.auth-layout {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 36rem;
+    align-content: start;
+    gap: 0.25rem;
+    padding-top: 0.5rem;
+  }
+
+  .arena-hero {
+    min-height: 0;
+    padding: 1rem 0 1.5rem;
+    border-radius: 0;
+    background: var(--bg-transparent);
+    color: var(--text-primary);
+    gap: 0.75rem;
+  }
+
+  .arena-hero h2 {
+    font-size: clamp(2.25rem, 9.25vw, 2.5rem);
+    max-width: 14ch;
+    margin-block: 0;
+  }
+
+  .arena-hero p {
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+    margin-block: 0;
+  }
+
+  .arena-hero .hero-mark,
+  .arena-hero .hero-caption {
+    display: none;
+  }
+}
+
+@media (width <= 64rem) {
+  .web-frame .top-nav {
+    order: 1;
+    flex-basis: 100%;
+    justify-content: center;
+    gap: 0.25rem;
+  }
+
+  fc-page-frame .top-nav .nav-label {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+  }
+
+  fc-page-frame .top-nav a {
+    flex: 1 1 auto;
+    padding-inline: 0.5rem;
+    justify-content: center;
+  }
+}
+
+@media (width <= 48rem) {
+  fc-page-frame .identity-shell.auth-layout {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 36rem;
+    align-content: start;
+    gap: 0.25rem;
+    padding-top: 0.5rem;
+  }
+
+  fc-page-frame .arena-hero h2,
+  fc-page-frame .arena-hero p {
+    margin-block: 0;
+  }
+
+  fc-page-frame .identity-shell.mobile-profile-editor {
+    max-width: 40rem;
+    padding-inline: 0.75rem;
+  }
+
+  fc-page-frame .arena-header-row {
+    gap: 0.25rem;
+    padding-inline: 0.75rem;
+  }
+
+  fc-page-frame .identity-header .arena-brand fc-brand-logo {
+    width: 8.5rem;
+  }
+
+  fc-page-frame .arena-brand {
+    font-size: 1.375rem;
+  }
+}

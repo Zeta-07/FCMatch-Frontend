@@ -18,34 +18,40 @@ import { SearchReturn } from '../../shared/identity/search-return';
     [publicView]="publicView"
     [back]="searchBack() ? '/buscar' : ''"
     [historyBack]="searchBack()"
-    ><h1>{{ publicView ? 'Perfil' : 'Mi perfil' }}</h1>
-    <fc-feedback [busy]="busy()" [error]="error()" />
-    @if (error()) {
-      <ion-button fill="outline" (click)="load()" [disabled]="busy()">Reintentar</ion-button>
-    }
-    @if (publicView ? publicProfile() : session.profile()?.profile; as p) {
-      <section class="identity-card">
-        <fc-profile-details
-          [profile]="p"
-          [email]="publicView ? '' : (session.profile()?.email ?? '')"
-        />
-        @if (!publicView) {
-          <div class="actions">
-            <ion-button routerLink="/editar-perfil">Editar perfil</ion-button>
-          </div>
-        }
-      </section>
-      <div class="profile-empty">
-        <section class="identity-card">
-          <h2>Estadísticas</h2>
-          <p class="muted">Aún no disponibles.</p>
+    ><section class="profile-page-layout">
+      <h1>{{ publicView ? 'Perfil' : 'Mi perfil' }}</h1>
+      @if (!publicView && session.profile()) {
+        <div class="actions">
+          <ion-button class="profile-edit-action" fill="outline" routerLink="/editar-perfil"
+            >Editar perfil</ion-button
+          >
+        </div>
+      }
+      <fc-feedback [busy]="busy()" [error]="error()" />
+      @if (error()) {
+        <ion-button fill="outline" (click)="load()" [disabled]="busy()">Reintentar</ion-button>
+      }
+      @if (publicView ? publicProfile() : session.profile()?.profile; as p) {
+        <section class="identity-card profile-card">
+          <fc-profile-details
+            [profile]="p"
+            [email]="publicView ? '' : (session.profile()?.email ?? '')"
+          />
         </section>
-        <section class="identity-card">
-          <h2>Historial</h2>
-          <p class="muted">Sin torneos finalizados.</p>
-        </section>
-      </div>
-    }
+        <div class="profile-empty">
+          <section class="profile-content-section">
+            <h2>Estadísticas</h2>
+            <div class="identity-card empty-state"><p class="muted">Aún no disponibles.</p></div>
+          </section>
+          <section class="profile-content-section">
+            <h2>Historial</h2>
+            <div class="identity-card empty-state">
+              <p class="muted">Sin torneos finalizados.</p>
+            </div>
+          </section>
+        </div>
+      }
+    </section>
   </fc-page-frame>`,
 })
 export class ProfilePage extends AccessiblePage {
