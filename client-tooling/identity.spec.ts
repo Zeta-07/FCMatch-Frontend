@@ -83,6 +83,163 @@ async function field(page: Page, name: string, value: string) {
   await page.getByLabel(name, { exact: true }).fill(value);
 }
 
+test.describe('AUTH-VERIFICATION', () => {
+  for (const theme of ['dark', 'light']) {
+    test(`${theme}: reenvío solo tras confirmación del Backend y aviso invalidado al editar`, async ({
+      page,
+    }) => {
+      await page.addInitScript((value) => localStorage.setItem('fcmatch-theme', value), theme);
+      await page.route('**/auth/login', (route) =>
+        route.fulfill({
+          status: 401,
+          json: {
+            error: {
+              code: 'EMAIL_VERIFICATION_REQUIRED',
+              message: 'Verifica tu correo para iniciar sesión.',
+              details: [],
+            },
+          },
+        }),
+      );
+      let requests = 0;
+      const ready = barrier();
+      const release = barrier();
+      await page.route('**/auth/resend-verification', async (route) => {
+        requests++;
+        expect(route.request().postDataJSON()).toEqual({ email: 'pendiente@example.com' });
+        ready.release();
+        await release.wait;
+        await route.fulfill({ status: 202, json: { message: 'Solicitud aceptada.' } });
+      });
+      await page.goto('/iniciar-sesion');
+      await expect(page.getByRole('link', { name: 'Verificar correo', exact: true })).toHaveCount(
+        0,
+      );
+      const resend = page.getByRole('button', {
+        name: 'Reenviar enlace de verificación',
+        exact: true,
+      });
+      await expect(resend).toHaveCount(0);
+      await field(page, 'Correo', 'pendiente@example.com');
+      await field(page, 'Contraseña', 'frase de prueba válida');
+      await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+      await expect(page.getByRole('alert')).toHaveCount(0);
+      await expect(
+        page.getByText('Tu correo está pendiente de verificación. Puedes solicitar otro enlace.', {
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(page.getByLabel('Contraseña', { exact: true })).toHaveValue('');
+      await expect(resend).toBeVisible();
+      await resend.click();
+      await ready.wait;
+      await expect(resend).toBeDisabled();
+      await resend.evaluate((button) => (button as HTMLElement).click());
+      expect(requests).toBe(1);
+      release.release();
+      await expect(page.getByRole('status')).toHaveText(
+        'Si corresponde, recibirás un correo. La recepción no está garantizada.',
+      );
+      await expect(page).toHaveURL(/iniciar-sesion$/);
+      await field(page, 'Correo', 'otra@example.com');
+      await expect(resend).toHaveCount(0);
+      await expect(
+        page.getByText('Tu correo está pendiente de verificación. Puedes solicitar otro enlace.', {
+          exact: true,
+        }),
+      ).toHaveCount(0);
+      await expect(page.getByRole('status')).toHaveCount(0);
+      await field(page, 'Correo', 'pendiente@example.com');
+      await expect(resend).toHaveCount(0);
+      await field(page, 'Contraseña', 'frase de prueba válida');
+      await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+      await expect(resend).toBeVisible();
+      await field(page, 'Contraseña', 'Otra contraseña');
+      await expect(resend).toHaveCount(0);
+      await field(page, 'Contraseña', '');
+      await expect(resend).toHaveCount(0);
+      await expect(
+        page.getByText('Tu correo está pendiente de verificación. Puedes solicitar otro enlace.', {
+          exact: true,
+        }),
+      ).toHaveCount(0);
+      expect(requests).toBe(1);
+    });
+
+    test(`${theme}: contraseña incorrecta y cuenta inexistente solo muestran error genérico`, async ({
+      page,
+    }) => {
+      await page.addInitScript((value) => localStorage.setItem('fcmatch-theme', value), theme);
+      await page.route('**/auth/login', (route) =>
+        route.fulfill({
+          status: 401,
+          json: { error: { code: 'UNAUTHENTICATED', message: 'No autenticado.', details: [] } },
+        }),
+      );
+      let resends = 0;
+      page.on('request', (request) => {
+        if (request.url().endsWith('/auth/resend-verification')) resends++;
+      });
+      await page.goto('/iniciar-sesion');
+      for (const email of ['pendiente@example.com', 'inexistente@example.com']) {
+        await field(page, 'Correo', email);
+        await field(page, 'Contraseña', 'Contraseña incorrecta');
+        await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+        await expect(page.getByRole('alert')).toHaveText('Correo o contraseña incorrectos.');
+        await expect(
+          page.getByRole('button', { name: 'Reenviar enlace de verificación', exact: true }),
+        ).toHaveCount(0);
+        await expect(
+          page.getByText(
+            'Tu correo está pendiente de verificación. Puedes solicitar otro enlace.',
+            { exact: true },
+          ),
+        ).toHaveCount(0);
+        await expect(page.getByRole('status')).toHaveCount(0);
+        await expect(page).toHaveURL(/iniciar-sesion$/);
+      }
+      expect(resends).toBe(0);
+    });
+
+    test(`${theme}: registro conserva verificación obligatoria`, async ({ page }) => {
+      await page.addInitScript((value) => localStorage.setItem('fcmatch-theme', value), theme);
+      await page.goto('/registro');
+      const verification = page.getByRole('link', { name: 'Verificar correo', exact: true });
+      await expect(verification).toHaveCount(0);
+      await field(page, 'Usuario', 'JugadorNuevo');
+      await field(page, 'Correo', 'nuevo@example.com');
+      await field(page, 'Contraseña', 'frase de prueba válida');
+      await page.getByRole('button', { name: 'Crear cuenta', exact: true }).click();
+      await expect(verification).toBeVisible();
+      await verification.click();
+      await expect(
+        page.getByRole('heading', { name: 'Verificar correo', exact: true }),
+      ).toBeVisible();
+    });
+
+    test(`${theme}: límite de acceso no ofrece reenvío ni omite el error`, async ({ page }) => {
+      await page.addInitScript((value) => localStorage.setItem('fcmatch-theme', value), theme);
+      await page.route('**/auth/login', (route) =>
+        route.fulfill({
+          status: 429,
+          json: { error: { code: 'RATE_LIMITED', message: 'Demasiados intentos.', details: [] } },
+        }),
+      );
+      await page.goto('/iniciar-sesion');
+      await field(page, 'Correo', 'pendiente@example.com');
+      await field(page, 'Contraseña', 'frase de prueba válida');
+      await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+      await expect(page.getByRole('alert')).toHaveText('Demasiados intentos. Inténtalo más tarde.');
+      await expect(
+        page.getByRole('button', { name: 'Reenviar enlace de verificación', exact: true }),
+      ).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Verificar correo', exact: true })).toHaveCount(
+        0,
+      );
+    });
+  }
+});
+
 test.beforeEach(async ({ context }) => {
   // Every visual/transport regression uses only local endpoints, not just S7.
   await context.route('**/*', (route) => {

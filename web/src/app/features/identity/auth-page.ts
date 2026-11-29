@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   disabled,
@@ -66,6 +67,23 @@ import { ActionLink } from '../../core/session/action-link';
         }
         <fc-feedback [busy]="busy()" [error]="error()" [message]="message()" />
         <ion-button type="submit" expand="block" [disabled]="busy()">{{ action }}</ion-button>
+        @if (
+          mode === 'login' &&
+          verificationEmail() === model().email.trim() &&
+          verificationEmail() &&
+          !model().password
+        ) {
+          <p class="muted">
+            Tu correo está pendiente de verificación. Puedes solicitar otro enlace.
+          </p>
+          <ion-button
+            type="button"
+            fill="outline"
+            [disabled]="busy()"
+            (click)="resendVerification()"
+            >Reenviar enlace de verificación</ion-button
+          >
+        }
       </form>
       <nav class="form-links" aria-label="Acceso a la cuenta">
         @if (mode === 'login') {
@@ -73,7 +91,6 @@ import { ActionLink } from '../../core/session/action-link';
             <p class="muted">¿Aún no tienes cuenta?</p>
             <a routerLink="/registro">Crear cuenta</a>
           </div>
-          <a class="secondary-link" routerLink="/verificar-correo">Verificar correo</a>
         } @else {
           <a routerLink="/iniciar-sesion">Iniciar sesión</a>
         }
@@ -101,6 +118,7 @@ export class AuthPage extends AccessiblePage {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly message = signal('');
+  readonly verificationEmail = signal('');
   readonly model = signal({ email: '', username: '', password: '' });
   readonly fields = form(this.model, (p) => {
     disabled(p, () => this.busy());
@@ -120,15 +138,30 @@ export class AuthPage extends AccessiblePage {
     } else if (this.mode === 'login') required(p.password, { message: 'Escribe tu contraseña.' });
   });
 
+  constructor() {
+    super();
+    effect(() => {
+      const confirmedEmail = this.verificationEmail();
+      const value = this.model();
+      if (confirmedEmail && (value.email.trim() !== confirmedEmail || value.password !== '')) {
+        this.verificationEmail.set('');
+        this.message.set('');
+      }
+    });
+  }
+
   send(event: Event) {
     event.preventDefault();
     if (this.busy()) return;
+    this.verificationEmail.set('');
+    if (this.mode === 'login') this.message.set('');
     this.fields().markAsTouched();
     void submit(this.fields, async () => {
       this.busy.set(true);
       this.error.set('');
       this.message.set('');
       const value = this.model();
+      let verificationPending = false;
       try {
         if (this.mode === 'login') {
           await this.session.login({ email: value.email.trim(), password: value.password });
@@ -147,19 +180,45 @@ export class AuthPage extends AccessiblePage {
           this.message.set(MAIL_ACCEPTED);
         }
       } catch (error) {
-        this.error.set(
+        verificationPending =
           this.mode === 'login' &&
-            error instanceof Error &&
-            'status' in error &&
-            error.status === 401
-            ? 'Correo o contraseña incorrectos.'
-            : identityError(error),
+          error instanceof HttpErrorResponse &&
+          error.status === 401 &&
+          error.error?.error?.code === 'EMAIL_VERIFICATION_REQUIRED';
+        this.error.set(
+          verificationPending
+            ? ''
+            : this.mode === 'login' && error instanceof HttpErrorResponse && error.status === 401
+              ? 'Correo o contraseña incorrectos.'
+              : identityError(error),
         );
       } finally {
+        const current = this.model();
+        const sameAttempt = current.email === value.email && current.password === value.password;
         this.fields.password().reset('');
+        if (verificationPending && sameAttempt) this.verificationEmail.set(value.email.trim());
         this.busy.set(false);
       }
     });
+  }
+  async resendVerification() {
+    const email = this.verificationEmail();
+    const stillPending = () =>
+      email === this.verificationEmail() &&
+      email === this.model().email.trim() &&
+      this.model().password === '';
+    if (this.busy() || !email || !stillPending()) return;
+    this.busy.set(true);
+    this.error.set('');
+    this.message.set('');
+    try {
+      await this.api.resend({ email });
+      if (stillPending()) this.message.set(MAIL_ACCEPTED);
+    } catch (error) {
+      if (stillPending()) this.error.set(identityError(error));
+    } finally {
+      this.busy.set(false);
+    }
   }
   ionViewWillEnter() {
     this.message.set(this.session.notice());
@@ -169,5 +228,6 @@ export class AuthPage extends AccessiblePage {
     this.model.set({ email: '', username: '', password: '' });
     this.error.set('');
     this.message.set('');
+    this.verificationEmail.set('');
   }
 }

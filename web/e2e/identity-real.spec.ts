@@ -275,12 +275,48 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
     });
     expect((await user(address)).email_verified_at).toBeNull();
     await page.goto('/iniciar-sesion');
+    for (const email of [address, `${prefix}_missing@fcmatch.test`]) {
+      await fill(page, 'Correo', email);
+      await fill(page, 'Contraseña', 'Contraseña incorrecta');
+      const rejected = page.waitForResponse((response) => response.url() === `${api}/auth/login`);
+      await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+      const response = await rejected;
+      expect(response.status()).toBe(401);
+      expect(((await response.json()) as { error: { code: string } }).error.code).toBe(
+        'UNAUTHENTICATED',
+      );
+      await expect(page.getByRole('alert')).toHaveText('Correo o contraseña incorrectos.');
+      await expect(
+        page.getByRole('button', { name: 'Reenviar enlace de verificación', exact: true }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByText('Tu correo está pendiente de verificación. Puedes solicitar otro enlace.', {
+          exact: true,
+        }),
+      ).toHaveCount(0);
+    }
     await fill(page, 'Correo', address);
     await fill(page, 'Contraseña', password);
     const denied = page.waitForResponse((response) => response.url().endsWith('/auth/login'));
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
-    expect((await denied).status()).toBe(401);
+    const pending = await denied;
+    expect(pending.status()).toBe(401);
+    expect(((await pending.json()) as { error: { code: string } }).error.code).toBe(
+      'EMAIL_VERIFICATION_REQUIRED',
+    );
     await expect(page).toHaveURL(/iniciar-sesion$/);
+    expect(await roots(address)).toBe(0);
+    await expect(page.getByRole('link', { name: 'Verificar correo', exact: true })).toHaveCount(0);
+    const resend = page.waitForResponse(
+      (response) => response.url() === `${api}/auth/resend-verification`,
+    );
+    await page
+      .getByRole('button', { name: 'Reenviar enlace de verificación', exact: true })
+      .click();
+    expect((await resend).status()).toBe(202);
+    await expect(page.getByRole('status')).toHaveText(
+      'Si corresponde, recibirás un correo. La recepción no está garantizada.',
+    );
     expect(await roots(address)).toBe(0);
     await openMail(page, address, 'verificar-correo');
     await page.getByRole('button', { name: 'Verificar correo', exact: true }).click();
