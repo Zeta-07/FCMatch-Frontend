@@ -1,5 +1,9 @@
 # Publicación y cierre formal de Fase 1 — Web y móvil
 
+## Seguimiento S7-D-002 de Linux CI
+
+El bloqueo de geometría se reproduce e identifica mediante mediciones en Ubuntu: el baseline podía tomarse antes del feedback de blur de Correo (+24 px de contenido, +12/+24 en el botón según layout). La [corrección autorizada](correccion-s7-d-002-ci-2026-11-29.md) solo espera el render semántico accesible antes de comparar, preservando todas las aserciones exactas y el diseño. Los runs previos fallidos se conservan; los checks del nuevo head del PR #6 deben ser satisfactorios antes de reanudar las fusiones. No se sustituye CI por resultados locales ni se inicia Fase 2.
+
 El propietario autoriza publicación, PR e integración a `develop` y posteriormente `main`, condicionadas a controles satisfactorios. La aprobación previa incluye funcionalidad/diseño y la reparación exclusiva del arnés. No se introducen funciones ni cambios estéticos o de dependencias en esta publicación.
 
 ## Dependencias verificadas

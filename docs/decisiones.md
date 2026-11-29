@@ -1,5 +1,9 @@
 # Decisiones técnicas — Fase 0
 
+## S7-D-002 en CI: separar validación y comparación de foco — 29/11/2026
+
+Diagnóstico instrumental en Ubuntu confirma que el baseline de la prueba podía adelantarse al feedback de blur: Correo añadía 24 px al card, desplazando el botón 24 px en móvil y 12 px en Web por su centrado. Se corrige exclusivamente la precondición del test: esperar mensajes visibles y `aria-invalid` de los tres campos antes del baseline, sin cambiar la comparación exacta de geometría ni ninguna aserción original, tolerancia, estilo o funcionalidad. Se retira la instrumentación temporal del archivo final y se conserva su commit/logs como evidencia. [Causa, medidas Linux y verificación](correccion-s7-d-002-ci-2026-11-29.md). La integración continúa solo con CI verde, respetando Backend antes de clientes y Fase 2 aislada.
+
 ## Arnés real: unir capturas antes de navegar — 29/11/2026
 
 Por autorización específica del propietario se corrige solo la reserva de verificación del cierre local: los listeners asíncronos de Playwright no son una barrera de navegación. El arnés registra las solicitudes reales de login/refresh desde `request`, conserva sus promesas únicamente en memoria y espera su captura antes de `goto`/`reload`/`goBack`, del consumo del token y al finalizar. Los errores se relanzan; no se intercepta el transporte, no se reintenta ni se cambia producción, cuotas, aserciones de escenarios o evidencias de seguridad. El canónico se distribuye idéntico a ambas aplicaciones. Causa, sonda determinista, resultados y límites en [el informe específico](correccion-captura-respuesta-2026-11-29.md). Se conserva el historial de commits y el aislamiento de Fase 2; publicar sigue requiriendo autorización nueva y catálogo Backend antes que consumidores.
