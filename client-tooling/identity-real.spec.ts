@@ -44,6 +44,18 @@ const access = new WeakMap<Page, string>();
 const watched = new WeakSet<Page>();
 const api = 'http://localhost:3006/api/v1';
 const accept = 'application/vnd.fcmatch.identity.v2+json';
+// Keep only safe transport metadata for the current independent scenario.
+// Never retain URLs with query/fragment, bodies, cookies, tokens or arbitrary headers.
+const transport: {
+  elapsedMs: number;
+  endpoint: string;
+  expectedApiOrigin: boolean;
+  method: string;
+  status: number;
+  remaining: number | null;
+  resetSeconds: number | null;
+}[] = [];
+const startedAt = Date.now();
 const digest = (value: Buffer | string) => createHash('sha256').update(value).digest('hex');
 const imageBytes = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAOUlEQVRIie3WywkAMBBCwaj995wqAjkM7F1Y/LyT7ukdAvWicVEEbaoi2rQGJyazqGLAq9BxX9P1BYyfGAH0O1s4AAAAAElFTkSuQmCC',
@@ -53,6 +65,29 @@ function watch(page: Page) {
   if (watched.has(page)) return;
   watched.add(page);
   page.on('response', async (response) => {
+    const url = new URL(response.url());
+    if (url.pathname === '/config.json' || url.pathname.startsWith('/api/v1/')) {
+      const rate = response.headers()['ratelimit'] ?? '';
+      const numeric = (key: string) => {
+        const value = rate.match(new RegExp(`\\b${key}=(\\d+)`));
+        return value ? Number(value[1]) : null;
+      };
+      transport.push({
+        elapsedMs: Date.now() - startedAt,
+        endpoint:
+          /^(\/config\.json|\/api\/v1\/auth\/(csrf|login|refresh)|\/api\/v1\/users\/me)$/.test(
+            url.pathname,
+          )
+            ? url.pathname
+            : '/api/v1/[other]',
+        expectedApiOrigin: url.origin === new URL(api).origin,
+        method: response.request().method(),
+        status: response.status(),
+        remaining: numeric('r'),
+        resetSeconds: numeric('t'),
+      });
+      if (transport.length > 250) transport.shift();
+    }
     if (/\/auth\/(login|refresh)$/.test(response.url()) && response.status() === 200) {
       const value = (await response.json()) as { accessToken: string };
       access.set(page, value.accessToken);
@@ -117,11 +152,27 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
     watch(page);
     await page.setViewportSize({ width: mobile ? 390 : 1280, height: mobile ? 844 : 900 });
   });
+  // Playwright requires a destructured fixture parameter, even when none is needed.
+  // eslint-disable-next-line no-empty-pattern
+  test.afterEach(async ({}, info) => {
+    if (info.status !== info.expectedStatus)
+      await info.attach('identity-transport-metadata', {
+        body: Buffer.from(JSON.stringify(transport)),
+        contentType: 'application/json',
+      });
+  });
   test.skip(
     !runner,
     'Requiere FCMATCH_E2E_API_RUNNER y servicios locales; no se sustituye por mocks.',
   );
-  test.beforeAll(async () => {
+  test.beforeEach(async () => {
+    // Independent scenarios must not inherit another scenario's real HTTP quota.
+    // All pages/users/concurrent requests within a scenario share one actual API.
+    // No production limit, retry, timer, IP or request assertion is changed.
+    transport.length = 0;
+    messages.length = 0;
+    seeded.length = 0;
+    extraContexts.length = 0;
     const file = resolve(runner!);
     const require = createRequire(file);
     const { Pool } = require('pg') as {
@@ -158,7 +209,7 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
       });
     });
   });
-  test.afterAll(async () => {
+  test.afterEach(async () => {
     for (const context of extraContexts) await context.close();
     if (seeded.length)
       await pool.query('DELETE FROM fcmatch.users WHERE id=ANY($1::uuid[])', [seeded]);
@@ -236,10 +287,26 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
     await expect(page.getByRole('status')).toHaveText('Correo verificado.');
     expect((await user(address)).email_verified_at instanceof Date).toBe(true);
     await login(page);
-    const firstAccess = access.get(page);
+    const firstRefresh = (await context.cookies(`${api}/auth/refresh`)).find((cookie) =>
+      cookie.name.startsWith('fcmatch_refresh_'),
+    );
+    expect(Boolean(firstRefresh)).toBe(true);
+    const firstRefreshDigest = digest(firstRefresh!.value);
+    const renewal = page.waitForResponse((response) => response.url() === `${api}/auth/refresh`);
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Mi perfil', exact: true })).toBeVisible();
-    await expect.poll(() => access.get(page) !== firstAccess).toBe(true);
+    const renewed = await renewal;
+    expect(renewed.status()).toBe(200);
+    const renewedAccess = ((await renewed.json()) as { accessToken: string }).accessToken;
+    expect(Boolean(renewedAccess)).toBe(true);
+    await expect.poll(() => access.get(page) === renewedAccess).toBe(true);
+    const rotatedRefresh = (await context.cookies(`${api}/auth/refresh`)).find((cookie) =>
+      cookie.name.startsWith('fcmatch_refresh_'),
+    );
+    expect(Boolean(rotatedRefresh)).toBe(true);
+    // Access JWTs issued in the same second may be identical. Rotation concerns
+    // the refresh secret and its persisted consumed generation, not JWT bytes.
+    expect(digest(rotatedRefresh!.value) === firstRefreshDigest).toBe(false);
     expect(await roots(address)).toBe(1);
     const generations = await pool.query(
       'SELECT count(*)::int n FROM fcmatch.sessions s JOIN fcmatch.users u ON u.id=s.user_id WHERE u.email=$1 AND s.consumed_at IS NOT NULL',

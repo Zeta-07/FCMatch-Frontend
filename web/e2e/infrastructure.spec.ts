@@ -221,13 +221,16 @@ test('S7-D: infraestructura responsiva, teclado, objetivos y zoom CSS en ambos t
   }
   await page.reload();
   await expect(page.getByRole('status')).toHaveText('API y PostgreSQL conectados.');
+  const check = page.getByRole('button', { name: 'Comprobar conexión', exact: true });
+  // Status and Ionic's native disabled binding settle on separate renders.
+  // Do not Tab past a legitimately disabled button before checking its focus.
+  await expect(check).toBeEnabled();
   await page.keyboard.press('Tab');
   const toggle = page.getByRole('button', { name: /Activar tema/ });
   await expect(toggle).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.keyboard.press('Tab');
-  const check = page.getByRole('button', { name: 'Comprobar conexión', exact: true });
   await expect(check).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status')).toHaveText('API y PostgreSQL conectados.');
