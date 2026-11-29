@@ -1,0 +1,67 @@
+# Arena Elite — sistema visual FCMatch
+
+**Estado:** ocho referencias y su implementación Arena Elite aprobadas por el propietario tras revisión personal el 28/11/2026. Los ajustes finales de acceso y rendimiento no autorizan rediseñar tipografía, campos ni navegación. Fuente visual local: `exports/renovacion-local-20261126/arena-elite/` del workspace. Sin proyecto ni consultas Stitch. Este documento aplica la metodología semántica de `design-md` a los HTML/PNG locales, no al antiguo sistema Stitch inconsistente. DERCAS, contrato y decisiones vigentes prevalecen.
+
+## 1. Atmósfera e identidad
+
+Competición digital premium: composición asimétrica, superficies profundas pero contenidas, geometría de campo decorativa, curvas generosas y tipografía atlética. La intensidad se concentra en el titular y en la identidad; los formularios siguen siendo claros y tranquilos. No es un tablero genérico de tarjetas iguales. Sin fotografías de fútbol real, fuentes remotas, efectos sobre los logos ni animación ambiental.
+
+Los PNG oficiales se muestran completos, proporcionales y sin filtros. La cabecera combina escudo y nombre FCMatch; en acceso móvil solo hay un escudo. El hero Web puede conservar el logo oscuro sobre una superficie profunda también en tema claro. Esa excepción visual no cambia la preferencia del usuario ni el logo de cabecera/favicon.
+
+## 2. Paleta y roles
+
+Los valores viven exclusivamente en `src/styles/themes.scss`, idéntico en Web, móvil y AdminWeb. La fuente canónica es Web; distribución mediante `scripts/sync-design.mjs`, sin imports entre repositorios.
+
+| Rol                | Oscuro    | Claro     | Uso                                            |
+| ------------------ | --------- | --------- | ---------------------------------------------- |
+| Azul noche / fondo | `#0B0F19` | `#F3F4F6` | Lienzo principal                               |
+| Superficie         | `#1E2430` | `#FFFFFF` | Formularios y grupos de contenido              |
+| Verde deportivo    | `#00FF87` | `#059669` | Identidad y grandes acentos                    |
+| Acción accesible   | `#00FF87` | `#047857` | Botón principal, enlace importante y selección |
+| Azul eléctrico     | `#3B82F6` | `#2563EB` | Profundidad geométrica y foco claro            |
+| Texto principal    | `#F9FAFB` | `#111827` | Títulos y contenido                            |
+| Texto secundario   | `#CBD5E1` | `#475569` | Ayuda, metadatos y etiquetas                   |
+
+El verde principal claro sobre blanco ofrece aproximadamente 3,77:1: no se usa como texto pequeño. El tono de acción sobre blanco ofrece 5,48:1. Estados conservan success/warning/danger/locked; no se reasigna el significado del color por estética. Los degradados y sombras derivan de los tokens mediante `color-mix`, nunca de literales en componentes.
+
+## 3. Tipografía, forma y profundidad
+
+- Familia local `system-ui, sans-serif`, sin descargas. Titular deportivo de peso 900, cursiva y tracking compacto; solo en hero y énfasis breve, nunca párrafos ni campos.
+- Cuerpo de 16 px y secundario de 13–14 px; reflow y zoom prevalecen sobre cualquier altura de referencia. Números públicos con cifras tabulares, siempre ocho dígitos, no UUID visible.
+- Controles de radio 16 px; paneles de 24 px; avatar circular. Altura táctil mínima de producto 44 px, acción principal 56 px. No bloquear tamaño de fuente del navegador.
+- Oscuro: planos noche/azul carbón, borde tenue y halo verde/azul muy sutil. Claro: planos blancos/gris frío, sombra difusa y acentos esmeralda; el hero Web retiene profundidad en vez de invertirlo mecánicamente.
+- Patrón de campo SVG decorativo con `currentColor`, oculto a tecnologías de asistencia. No contiene resultados ni representa un módulo de torneos implementado.
+
+## 4. Componentes comunes
+
+Fuente: `design-system/components/` y `design-system/styles/arena.scss`; copias versionadas por aplicación, sin imports de fuentes entre repositorios. Tokens de radio, acción, superficies, hero y sombras en `themes.scss`.
+
+- **BrandLogo:** cambio automático por tema; variante explícita oscura solo para el hero profundo, con alternativa vacía si es decorativo.
+- **ThemeToggle:** `ion-button` e `ion-icon` con sol para activar claro y luna para activar oscuro, etiqueta accesible que expresa la acción. Conserva `data-theme`, persistencia, favicon y aplicación anterior al render.
+- **ArenaHero:** titular deportivo, mensaje FC Mobile, escudo decorativo solo en Web y geometría de campo. No añade funcionalidades.
+- **TextField:** `ion-input` y botón de visibilidad existente; valor, selección, foco, estado y validaciones se conservan. `clearOnEdit=false` en password y supresión acotada de `::-ms-reveal` son invariantes, no se reimplementan por diseño.
+- **Panel y acciones:** fondo elevado, borde suave, encabezado semántico, acciones agrupadas; primario inequívoco, acciones sensibles mantienen advertencia y confirmación.
+- **Perfil:** avatar circular, identidad/ID real y acciones Editar/Ajustes claras. Estadísticas e historial siguen en su estado disponible real; nunca copiar Vega, liga, torneos, métricas o historial sintéticos de las maquetas.
+- **Feedback:** conservar `role=status/alert`, mensajes, errores, estado ocupado y botón de reintento. El acabado no sustituye su comportamiento.
+
+## 5. Composición y adaptación
+
+Web: cabecera de marca/navegación/tema; acceso asimétrico con hero amplio y formulario contenido. Recuperación, registro y acciones de cuenta extienden esa jerarquía sin duplicar lógica. Perfil con identidad protagonista y zonas reales de contenido. Pantallas estrechas reordenan, no recortan ni ocultan contenido para simular ajuste.
+
+Móvil: componentes y scroll nativos Ionic, cabecera compacta, un solo logo en login, contenido lineal y acciones alcanzables. Se conserva la navegación existente de Fase 1; no se simulan pestañas de torneos/amigos/notificaciones pendientes. No copiar el número de pestañas de una maqueta como autorización funcional. Espacios de teclado y safe areas no se validan como nativos con una captura de navegador.
+
+AdminWeb: identidad común y shell técnico propio; únicamente estructura existente y conectividad. Sin cuentas administrativas nuevas, paneles estadísticos, CRUD, permisos o funciones de Fase 10. No reutiliza navegación del cliente.
+
+### Evolución de la navegación por fases — decisión confirmada
+
+La navegación actual de Fase 1 es transitoria: conforme se implementen y autoricen las fases correspondientes, **Ajustes se integrará dentro de Perfil** y **Buscar dentro de Amigos**. Esta decisión describe la evolución futura; no crea ahora Amigos, no reordena pestañas, cabeceras o rutas y no oculta destinos existentes. Web y móvil conservan por ahora su navegación funcional. Al ejecutar la fase correspondiente se actualizarán rutas, accesibilidad y regresiones, manteniendo Arena Elite y la independencia de AdminWeb.
+
+### Acceso y verificación de correo
+
+El inicio de sesión Web/móvil no contiene un enlace independiente «Verificar correo». El registro conserva la verificación obligatoria y el acceso desde el enlace recibido. El aviso y reenvío contextual aparecen **solo** ante HTTP401 con código `EMAIL_VERIFICATION_REQUIRED`: el Backend lo emite únicamente después de comprobar contraseña válida, usuario vigente y ausencia de bloqueo, cuando el correo sigue pendiente. Contraseña incorrecta y cuenta inexistente conservan el mismo error genérico `UNAUTHENTICATED`, sin aviso ni reenvío. Cambiar correo o contraseña, iniciar otro intento o abandonar la pantalla invalida la confirmación contextual; volver al valor anterior no recupera un aviso obsoleto. No se concede sesión ni tokens antes de verificar. La acción conserva el endpoint de reenvío, CSRF, límites y componentes/estilos actuales, sin modificar tipografía o campos.
+
+## 6. Accesibilidad y regresiones
+
+Foco visible en la parte nativa habilitada de Ionic, nombres accesibles, etiquetas persistentes, contraste objetivo AA sobre fondos reales y movimiento reducido. Validar oscuro/claro, teclado, 320/390/768/1440 px y reflow/zoom. No usar overflow oculto para esconder pérdida de contenido. Datos largos y errores pueden aumentar altura y deben poder desplazarse.
+
+Las capturas de referencia sirven para composición/materialidad, no para imponer datos falsos ni una altura fija. Comparación visual por inspección de la aplicación, no regeneración de maquetas. Reutilizar las suites existentes, incluyendo contraseñas/S7-B-001/S7-D-002; no bajar umbrales, relajar presupuestos o modificar workflows para obtener verde. Registrar advertencias de presupuesto y límites reales del chequeo de tipos E2E. Esta documentación no certifica WCAG global ni Android/iOS nativo.

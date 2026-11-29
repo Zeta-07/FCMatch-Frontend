@@ -1,8 +1,14 @@
 # FCMatch Frontend — Fase 0
 
+> Estado vigente: Fase 1 aprobada funcional y visualmente; publicación e integración autorizadas con CI satisfactorio. [Expediente de cierre formal](docs/publicacion-fase-1-2026-11-29.md), [historia y límites](docs/cierre-fase-1-2026-11-28.md). Catálogo público y carga independiente verificados. Los apartados iniciales siguientes conservan la fotografía histórica de Fase 0/Etapa 1.
+
+## Fase 1 — Etapa 1 local
+
+Se reciben los modelos del contrato objetivo de identidad de Backend. No hay pantallas ni autenticación implementadas todavía: las operaciones `planned` no son endpoints disponibles. Usar los tipos de operación (`RegisterUserData['body']`, etc.) para peticiones: el generador separa variantes `Writable` de campos `writeOnly`. Web y móvil en navegador serán la aceptación funcional; Android/iOS y almacenamiento seguro nativo quedan para Fase 11. Políticas y trazabilidad en `FCMatch-Backend/docs/fase-1-identidad.md`, sin imports entre repositorios. Cambios locales pendientes de revisión, sin commits o push.
+
 ## Skills OpenCode compartidas
 
-`opencode.json` carga seis skills revisadas desde un catálogo público de Backend fijado a un commit, tanto en `web/` como en `mobile/`. No requiere copiar archivos ni configurar rutas personales. [Guía canónica, procedencia y política](https://github.com/Zeta-07/FCMatch-Backend/blob/ab1501182f034bde2c248ffea1e7205be8a3f472/docs/skills-opencode.md). La descarga inicial requiere OpenCode V2 y acceso HTTPS a GitHub; no autoriza iniciar Fase 1.
+`opencode.json` fija nueve skills revisadas al commit real del catálogo Backend, tanto en `web/` como en `mobile/`. No requiere copiar archivos ni configurar rutas personales. [Guía canónica, procedencia y política de esa revisión](https://github.com/Zeta-07/FCMatch-Backend/blob/4e5a63d65e172558a18370ec6d12d2564fa8523f/docs/skills-opencode.md). Disponibilidad HTTP de los 121 archivos, policy, guía e índice y carga OpenCode independiente verificadas; la publicación Backend precede al consumidor. Estado actual en el [expediente de publicación](docs/publicacion-fase-1-2026-11-29.md). La descarga inicial requiere OpenCode V2 y acceso HTTPS a GitHub.
 
 La evidencia común se mantiene en el [informe versionado del backend](https://github.com/Zeta-07/FCMatch-Backend/blob/feature/fase-0/docs/fase-0-verificacion.md).
 
@@ -10,7 +16,7 @@ Dos aplicaciones Angular + Ionic independientes: `web/` y `mobile/`. Cada una ti
 
 ## Ejecutar
 
-Requiere Node.js 26.13.0 LTS y npm 12.2.1. En el espacio de trabajo original, activa herramientas con `. ../tooling/activate.ps1`. Inicia previamente la API y PostgreSQL siguiendo el README del backend.
+Requiere Node.js 26.13.0 LTS y npm 12.2.2. En el espacio de trabajo original, activa herramientas con `. ../tooling/activate.ps1`. Inicia previamente la API y PostgreSQL siguiendo el README del backend.
 
 ```powershell
 npm --prefix web ci

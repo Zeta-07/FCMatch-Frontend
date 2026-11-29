@@ -14,6 +14,15 @@
   --color-on-primary: #0b0f19;
   --focus-color: #00ff87;
   --button-background: #00ff87;
+  --bg-transparent: transparent;
+  --bg-subtle: #141b27;
+  --border-subtle: #3c4656;
+  --nav-active: #00ff87;
+  --action-danger: #ff8585;
+  --arena-hero-base: #0b0f19;
+  --arena-hero-ink: #f9fafb;
+  --arena-hero-muted: #cbd5e1;
+  --arena-shadow: 0 12px 38px #0000001a;
   color-scheme: dark;
 }
 
@@ -32,10 +41,42 @@
   --color-on-primary: #ffffff;
   --focus-color: #2563eb;
   --button-background: #047857;
+  --bg-transparent: transparent;
+  --bg-subtle: #f1f5f9;
+  --border-subtle: #cbd5e1;
+  --nav-active: #047857;
+  --action-danger: #b91c1c;
+  --arena-hero-base: #111827;
+  --arena-hero-ink: #ffffff;
+  --arena-hero-muted: #dbe0e7;
+  --arena-shadow: 0 12px 38px #1118270d;
   color-scheme: light;
 }
 
 :root {
+  --arena-radius-panel: 1.5rem;
+  --arena-radius-control: 1rem;
+  --arena-action: var(--nav-active);
+  --arena-input-surface: color-mix(in srgb, var(--bg-primary) 70%, var(--bg-surface));
+  --arena-surface: linear-gradient(145deg, var(--bg-surface), var(--bg-subtle));
+  --arena-identity-surface:
+    radial-gradient(
+      ellipse at 90% 0%,
+      color-mix(in srgb, var(--color-secondary) 8%, var(--bg-transparent)),
+      var(--bg-transparent) 52%
+    ),
+    linear-gradient(110deg, var(--bg-surface), var(--bg-subtle));
+  --arena-hero-surface:
+    radial-gradient(
+      ellipse at 78% 77%,
+      color-mix(in srgb, var(--color-primary) 12%, var(--bg-transparent)),
+      var(--bg-transparent) 55%
+    ),
+    linear-gradient(
+      128deg,
+      color-mix(in srgb, var(--color-secondary) 12%, var(--arena-hero-base)),
+      var(--arena-hero-base)
+    );
   --ion-font-family: system-ui, sans-serif;
   --ion-background-color: var(--bg-primary);
   --ion-text-color: var(--text-primary);

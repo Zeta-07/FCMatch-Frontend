@@ -1,0 +1,158 @@
+.arena-display {
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: -0.055em;
+  line-height: 1.05;
+}
+
+.arena-panel {
+  background: var(--arena-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--arena-radius-panel);
+  box-shadow: var(--arena-shadow);
+}
+
+.arena-status-brand {
+  padding-inline: clamp(0.5rem, 3vw, 2rem);
+}
+
+.arena-status-shell {
+  width: min(100%, 76rem);
+  padding-block: clamp(1.5rem, 5vw, 4rem);
+}
+
+.arena-status-panel {
+  padding: clamp(1.25rem, 4vw, 3rem);
+}
+
+.arena-status-panel h1 {
+  font-size: clamp(2rem, 4vw, 3.5rem);
+  max-width: 22ch;
+}
+
+.arena-status-panel .connection-state {
+  margin-block-start: 2rem;
+  border-radius: var(--arena-radius-control);
+  background: var(--bg-primary);
+}
+
+.arena-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  text-decoration: none;
+  color: var(--text-primary);
+  font-size: 1.5rem;
+  font-weight: 850;
+  letter-spacing: -0.04em;
+}
+
+.arena-brand fc-brand-logo {
+  display: block;
+  width: 6rem;
+  flex-shrink: 0;
+}
+
+.arena-brand .brand-mark {
+  width: 100%;
+  margin: 0;
+  height: auto;
+  object-fit: contain;
+  border-radius: 0;
+}
+
+.arena-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  min-height: 48.5rem;
+  border-radius: 1.75rem;
+  padding: clamp(1.5rem, 4vw, 3rem);
+  background: var(--arena-hero-surface);
+  color: var(--arena-hero-ink);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.arena-hero h2 {
+  font-size: clamp(2.5rem, 5.4vw, 5rem);
+  max-width: 11ch;
+  position: relative;
+  z-index: 1;
+  overflow-wrap: anywhere;
+}
+
+.arena-hero p {
+  color: var(--arena-hero-muted);
+  font-size: 1rem;
+  max-width: 25ch;
+  line-height: 1.65;
+  position: relative;
+  z-index: 1;
+}
+
+.arena-pitch {
+  position: absolute;
+  width: 95%;
+  height: 65%;
+  bottom: 0;
+  left: 5%;
+  color: var(--color-primary);
+  opacity: 0.14;
+  transform: rotate(-15deg);
+  z-index: -1;
+  pointer-events: none;
+}
+
+.arena-hero .hero-mark {
+  display: block;
+  width: 26rem;
+  max-width: 55%;
+  align-self: flex-end;
+}
+
+.arena-hero .hero-mark .brand-mark {
+  width: 100%;
+  height: auto;
+  margin: 0;
+  border-radius: 0;
+}
+
+.arena-hero .hero-caption {
+  font-size: 0.8125rem;
+  max-width: none;
+}
+
+@media (width <= 48rem) {
+  .arena-hero {
+    min-height: 0;
+    padding: 1rem 0 1.5rem;
+    border-radius: 0;
+    background: var(--bg-transparent);
+    color: var(--text-primary);
+    gap: 0.75rem;
+  }
+
+  .arena-hero h2 {
+    font-size: clamp(2rem, 8vw, 2.5rem);
+    max-width: 14ch;
+  }
+
+  .arena-hero p {
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+  }
+
+  .arena-hero .hero-mark,
+  .arena-hero .hero-caption {
+    display: none;
+  }
+
+  .arena-pitch {
+    height: 100%;
+    left: 35%;
+    width: 80%;
+    bottom: -20%;
+  }
+}
