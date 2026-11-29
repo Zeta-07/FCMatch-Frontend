@@ -634,24 +634,58 @@ for (const theme of ['dark', 'light']) {
     await expect(
       page.getByRole('button', { name: 'Mostrar contraseña', exact: true }),
     ).toBeFocused();
+    const measurements: unknown[] = [];
     const layoutBox = () =>
-      button.evaluate(async (el) => {
-        const root = el.getRootNode();
-        const host = root instanceof ShadowRoot ? root.host : el;
-        const content = host.closest('ion-content') as HTMLElement & {
-          getScrollElement(): Promise<HTMLElement>;
-        };
-        const scroll = await content.getScrollElement();
-        const rect = el.getBoundingClientRect();
-        // Compare layout coordinates, not viewport coordinates: native keyboard
-        // focus may legitimately scroll a tall registration form into view.
-        return {
-          x: rect.x + scroll.scrollLeft,
-          y: rect.y + scroll.scrollTop,
-          width: rect.width,
-          height: rect.height,
-        };
-      });
+      button
+        .evaluate(async (el) => {
+          const root = el.getRootNode();
+          const host = root instanceof ShadowRoot ? root.host : el;
+          const content = host.closest('ion-content') as HTMLElement & {
+            getScrollElement(): Promise<HTMLElement>;
+          };
+          const scroll = await content.getScrollElement();
+          const rect = el.getBoundingClientRect();
+          // Compare layout coordinates, not viewport coordinates: native keyboard
+          // focus may legitimately scroll a tall registration form into view.
+          const box = {
+            x: rect.x + scroll.scrollLeft,
+            y: rect.y + scroll.scrollTop,
+            width: rect.width,
+            height: rect.height,
+          };
+          const card = host.closest('.auth-card')!;
+          const layout = host.closest('.auth-layout');
+          return {
+            box,
+            diagnostic: {
+              box,
+              card: card.getBoundingClientRect().toJSON(),
+              layout: layout?.getBoundingClientRect().toJSON(),
+              alignContent: layout && getComputedStyle(layout).alignContent,
+              scrollTop: scroll.scrollTop,
+              documentScrollY: window.scrollY,
+              fonts: document.fonts.status,
+              fields: Array.from(card.querySelectorAll('fc-text-field')).map((field) => {
+                const input = field.querySelector('input');
+                const hint = field.querySelector('.field-hint');
+                return {
+                  label: (field.querySelector('ion-input') as HTMLElement & { label?: string })
+                    ?.label,
+                  invalid: input?.getAttribute('aria-invalid'),
+                  fieldHeight: field.getBoundingClientRect().height,
+                  hint: hint?.textContent,
+                  hintHeight: hint?.getBoundingClientRect().height,
+                  hintMargin: hint && getComputedStyle(hint).marginTop,
+                  hintLineHeight: hint && getComputedStyle(hint).lineHeight,
+                };
+              }),
+            },
+          };
+        })
+        .then(({ box, diagnostic }) => {
+          measurements.push(diagnostic);
+          return box;
+        });
     const before = await layoutBox();
     await page.keyboard.press('Tab');
     await expect(button).toBeFocused();
@@ -699,7 +733,11 @@ for (const theme of ['dark', 'light']) {
     expect(parseFloat(focused.outlineOffset)).toBeGreaterThanOrEqual(3);
     expect(focused.contrast).toBeGreaterThanOrEqual(3);
     expect(focused.normal).toEqual(normal);
-    expect(await layoutBox()).toEqual(before);
+    try {
+      expect(await layoutBox()).toEqual(before);
+    } finally {
+      console.info('S7-D-002 geometry', JSON.stringify({ mobile, theme, measurements }));
+    }
     await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name: 'Iniciar sesión', exact: true })).toBeFocused();
     expect(await button.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none');
