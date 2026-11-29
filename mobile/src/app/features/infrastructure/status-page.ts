@@ -1,6 +1,8 @@
 import { Component } from '@angular/core';
-import { IonContent, IonHeader, IonToolbar, IonButtons } from '@ionic/angular';
-
+import { IonContent } from '@ionic/angular/ion-content';
+import { IonHeader } from '@ionic/angular/ion-header';
+import { IonToolbar } from '@ionic/angular/ion-toolbar';
+import { IonButtons } from '@ionic/angular/ion-buttons';
 import { BrandLogo } from '../../shared/design/brand-logo';
 import { ThemeToggle } from '../../shared/design/theme-toggle';
 import { ApiStatus } from '../../shared/design/api-status';

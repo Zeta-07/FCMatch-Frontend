@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { disabled, form, FormField, submit, validate } from '@angular/forms/signals';
-import { IonButton, IonList, IonItem, IonLabel } from '@ionic/angular';
-
+import { IonButton } from '@ionic/angular/ion-button';
+import { IonList } from '@ionic/angular/ion-list';
+import { IonItem } from '@ionic/angular/ion-item';
+import { IonLabel } from '@ionic/angular/ion-label';
 import { PageFrame } from '../../shared/identity/page-frame';
 import { AccessiblePage } from '../../shared/identity/accessible-page';
 import { TextField } from '../../shared/identity/text-field';

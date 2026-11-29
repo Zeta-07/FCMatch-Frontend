@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { IonButton } from '@ionic/angular';
+import { IonButton } from '@ionic/angular/ion-button';
 import { PageFrame } from '../../shared/identity/page-frame';
 import { AccessiblePage } from '../../shared/identity/accessible-page';
 import { ProfileDetails } from '../../shared/identity/profile-details';

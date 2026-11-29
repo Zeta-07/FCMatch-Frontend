@@ -13,8 +13,9 @@ import {
   viewChild,
 } from '@angular/core';
 import type { FormValueControl, ValidationError } from '@angular/forms/signals';
-import { IonInput, IonButton, IonIcon } from '@ionic/angular';
-
+import { IonInput } from '@ionic/angular/ion-input';
+import { IonButton } from '@ionic/angular/ion-button';
+import { IonIcon } from '@ionic/angular/ion-icon';
 import { eyeOutline, eyeOffOutline } from 'ionicons/icons';
 
 let nextField = 0;

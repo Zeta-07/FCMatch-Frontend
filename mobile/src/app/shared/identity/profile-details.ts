@@ -1,6 +1,7 @@
 import { Component, effect, input, signal } from '@angular/core';
-import { IonAvatar, IonButton, IonIcon } from '@ionic/angular';
-
+import { IonAvatar } from '@ionic/angular/ion-avatar';
+import { IonButton } from '@ionic/angular/ion-button';
+import { IonIcon } from '@ionic/angular/ion-icon';
 import { copyOutline } from 'ionicons/icons';
 import type { NumericPublicProfile } from '../../core/api/types.gen';
 import { safeAvatar } from './validators';
