@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import type { Locator } from '@playwright/test';
 
 // Deterministic UI/transport checks against an explicitly intercepted contract, not API acceptance.
 const mobile =
@@ -1523,3 +1524,352 @@ for (const theme of ['dark', 'light'])
     );
     await page.screenshot({ path: `test-results/identity-zoom-${theme}.png`, fullPage: true });
   });
+
+// Password regression: real Angular/Ionic views; every API response is synthetic.
+// The same canonical spec is distributed to both independent clients.
+const passwordCases = [
+  ['/iniciar-sesion', 'Contraseña', 'password'],
+  ['/registro', 'Contraseña', 'password'],
+  [`/restablecer-contrasena#token=${syntheticToken}`, 'Nueva contraseña', 'password'],
+  [`/restablecer-contrasena#token=${syntheticToken}`, 'Repetir contraseña', 'repeat'],
+  ['/cambiar-contrasena', 'Contraseña actual', 'current'],
+  ['/cambiar-contrasena', 'Nueva contraseña', 'password'],
+  ['/cambiar-contrasena', 'Repetir contraseña', 'repeat'],
+  ['/cambiar-correo', 'Contraseña actual', 'current'],
+];
+
+async function passwordState(host: Locator, key: string) {
+  return host.evaluate((el, fieldKey) => {
+    type Field = {
+      value(): string;
+      dirty(): boolean;
+      touched(): boolean;
+      invalid(): boolean;
+      errors(): { kind: string }[];
+    };
+    type Component = {
+      value(): string;
+      fields?: Record<string, () => Field>;
+      passwordFields?: Record<string, () => Field>;
+    };
+    const ng = (window as unknown as { ng: { getComponent(el: Element): Component } }).ng;
+    const component = ng.getComponent(el);
+    const owner = ng.getComponent(
+      el.closest('app-auth-page,app-action-page,app-account-form-page')!,
+    );
+    const state = (owner.fields ?? owner.passwordFields)![fieldKey]();
+    const input = el.querySelector('input')!;
+    return {
+      value: input.value,
+      model: component.value(),
+      fieldValue: state.value(),
+      dirty: state.dirty(),
+      touched: state.touched(),
+      invalid: state.invalid(),
+      errors: state.errors().map((error) => error.kind),
+      selection: [input.selectionStart, input.selectionEnd, input.selectionDirection],
+      events: [...(el as HTMLElement & { passwordEvents: string[] }).passwordEvents],
+      submits: el.closest('form')!.getAttribute('data-password-submits'),
+    };
+  }, key);
+}
+
+test.describe('PASSWORD-FIX', () => {
+  test.beforeEach(async ({ context, baseURL }) => {
+    await context.route('**/*', (route) => {
+      const url = new URL(route.request().url());
+      if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) return route.abort();
+      if (url.pathname === '/config.json')
+        return route.fulfill({ json: { apiBaseUrl: `${baseURL}/api/v1` } });
+      return route.fallback();
+    });
+  });
+
+  for (const theme of ['dark', 'light']) {
+    test(`${theme}: reveal UA sin caja visual, solo control español`, async ({
+      page,
+      browserName,
+    }) => {
+      test.skip(browserName !== 'chromium', 'CDP solo disponible en Chromium/Edge');
+      await page.addInitScript((value) => localStorage.setItem('fcmatch-theme', value), theme);
+      await page.goto('/iniciar-sesion');
+      const input = page.getByLabel('Contraseña', { exact: true });
+      await input.pressSequentially('Solo muestra sintetica-123');
+      const session = await page.context().newCDPSession(page);
+      await session.send('DOM.enable');
+      await session.send('CSS.enable');
+      const { root } = await session.send('DOM.getDocument', { depth: -1, pierce: true });
+      type Node = {
+        nodeId: number;
+        nodeName: string;
+        attributes?: string[];
+        children?: Node[];
+        shadowRoots?: Node[];
+      };
+      const reveals: Node[] = [];
+      const visit = (node: Node) => {
+        if (node.attributes?.includes('password-reveal')) reveals.push(node);
+        for (const child of [...(node.children ?? []), ...(node.shadowRoots ?? [])]) visit(child);
+      };
+      visit(root);
+      const evidence = [];
+      for (const node of reveals) {
+        const styles = await session.send('CSS.getComputedStyleForNode', { nodeId: node.nodeId });
+        const display = styles.computedStyle.find((s) => s.name === 'display')?.value;
+        const box = await session
+          .send('DOM.getBoxModel', { nodeId: node.nodeId })
+          .catch(() => null);
+        evidence.push({ display, hasBox: box !== null });
+        expect(display).toBe('none');
+        expect(box).toBeNull();
+      }
+      await test
+        .info()
+        .attach('user-agent-reveal', {
+          body: JSON.stringify({ reveals: evidence }),
+          contentType: 'application/json',
+        });
+      await expect(
+        page.getByRole('button', { name: 'Mostrar contraseña', exact: true }),
+      ).toHaveCount(1);
+      await page.screenshot({
+        path: test.info().outputPath('typed-edge-reveal.png'),
+        fullPage: true,
+      });
+      await session.detach();
+    });
+
+    test(`${theme}: readonly/disabled del adaptador, sin alterar modelo`, async ({ page }) => {
+      await page.addInitScript((value) => localStorage.setItem('fcmatch-theme', value), theme);
+      await page.goto('/iniciar-sesion');
+      const input = page.getByLabel('Contraseña', { exact: true });
+      const host = page.locator('fc-text-field').filter({ has: input });
+      await input.pressSequentially('Muestra readonly-123');
+      // These views currently never bind readonly. Exercise that public input
+      // through a dev-only harness; do not change production templates for a test.
+      const flag = async (name: 'readonly' | 'disabled', value: boolean) => {
+        await host.evaluate(
+          (el, args) => {
+            type Control = {
+              readonly(): boolean;
+              disabled(): boolean;
+              toggleVisibility(): Promise<void>;
+            };
+            const ng = (
+              window as unknown as {
+                ng: { getComponent(el: Element): Control; applyChanges(c: Control): void };
+              }
+            ).ng;
+            const c = ng.getComponent(el);
+            Object.defineProperty(c, args.name, { value: () => args.value, configurable: true });
+            ng.applyChanges(c);
+          },
+          { name, value },
+        );
+      };
+      await flag('readonly', true);
+      await expect(input).toHaveAttribute('readonly', '');
+      await host.getByRole('button').click();
+      await expect(input).toHaveAttribute('type', 'text');
+      await input.focus();
+      await input.pressSequentially('ignored');
+      await expect(input).toHaveValue('Muestra readonly-123');
+      await flag('disabled', true);
+      await expect(input).toBeDisabled();
+      await expect(host.getByRole('button')).toBeDisabled();
+      await host.evaluate(async (el) => {
+        const ng = (
+          window as unknown as {
+            ng: { getComponent(el: Element): { toggleVisibility(): Promise<void> } };
+          }
+        ).ng;
+        await ng.getComponent(el).toggleVisibility();
+      });
+      await expect(input).toHaveAttribute('type', 'text');
+      await flag('disabled', false);
+      await flag('readonly', false);
+      await expect(input).toBeEditable();
+      await host.getByRole('button').click();
+      await expect(input).toHaveAttribute('type', 'password');
+      await expect(input).toHaveValue('Muestra readonly-123');
+    });
+
+    for (const path of ['/cambiar-contrasena', `/restablecer-contrasena#token=${syntheticToken}`]) {
+      test(`${theme} ${path.split('#')[0]}: validación cruzada e independencia`, async ({
+        page,
+      }) => {
+        await page.addInitScript((value) => localStorage.setItem('fcmatch-theme', value), theme);
+        await page.goto(path);
+        const password = page.getByLabel('Nueva contraseña', { exact: true });
+        const repeat = page.getByLabel('Repetir contraseña', { exact: true });
+        await password.fill('Frase sintetica-123');
+        await repeat.fill('No coincide-123');
+        await password.focus();
+        const repeatHost = page.locator('fc-text-field').filter({ has: repeat });
+        const passwordHost = page.locator('fc-text-field').filter({ has: password });
+        await expect(repeat).toHaveAttribute('aria-invalid', 'true');
+        await passwordHost.getByRole('button').click();
+        await expect(password).toHaveAttribute('type', 'text');
+        await expect(repeat).toHaveAttribute('type', 'password');
+        await repeatHost.getByRole('button').click();
+        await expect(repeat).toHaveAttribute('type', 'text');
+        await expect(repeat).toHaveAttribute('aria-invalid', 'true');
+        await repeat.fill('Frase sintetica-123');
+        await expect(repeat).toHaveAttribute('aria-invalid', 'false');
+        await password.fill('corta');
+        await password.press('Tab');
+        await expect(password).toHaveAttribute('aria-invalid', 'true');
+        await expect(repeat).toHaveAttribute('aria-invalid', 'true');
+        await passwordHost.getByRole('button').click();
+        await expect(password).toHaveAttribute('type', 'password');
+        await expect(password).toHaveValue('corta');
+        await expect(password).toHaveAttribute('aria-invalid', 'true');
+        await password.fill('');
+        await repeat.fill('');
+        await expect(passwordHost.getByRole('button')).toHaveAttribute('aria-pressed', 'false');
+        await expect(repeatHost.getByRole('button')).toHaveAttribute('aria-pressed', 'false');
+      });
+    }
+  }
+
+  for (const theme of ['dark', 'light'])
+    for (const [path, label, key] of passwordCases) {
+      test(`${theme} ${path.split('#')[0]} ${label}: valor, selección, foco y teclado`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width: mobile ? 390 : 1440, height: mobile ? 844 : 1000 });
+        await page.addInitScript((value) => localStorage.setItem('fcmatch-theme', value), theme);
+        await page.goto(path);
+        const input = page.getByLabel(label, { exact: true });
+        const host = page.locator('fc-text-field').filter({ has: input });
+        const toggle = host.getByRole('button');
+        await expect(input).toBeEditable();
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        expect(
+          await host
+            .locator('ion-input')
+            .evaluate((el) => (el as HTMLElement & { clearOnEdit: boolean }).clearOnEdit),
+        ).toBe(false);
+        await host.evaluate((el) => {
+          const probe = el as HTMLElement & { passwordEvents: string[] };
+          probe.passwordEvents = [];
+          for (const event of ['input', 'change', 'ionInput', 'ionChange'])
+            el.addEventListener(event, () => probe.passwordEvents.push(event));
+          const form = el.closest('form')!;
+          form.setAttribute('data-password-submits', '0');
+          form.addEventListener('submit', () =>
+            form.setAttribute(
+              'data-password-submits',
+              String(Number(form.getAttribute('data-password-submits')) + 1),
+            ),
+          );
+        });
+        const sample = 'Frase sintetica-123';
+        await input.focus();
+        await input.pressSequentially(sample);
+        await input.evaluate((el) => (el as HTMLInputElement).setSelectionRange(5, 9, 'backward'));
+        const before = await passwordState(host, key);
+        expect(before).toMatchObject({
+          value: sample,
+          model: sample,
+          fieldValue: sample,
+          dirty: true,
+          touched: false,
+        });
+        await expect(toggle).toHaveAccessibleName(`Mostrar ${label.toLowerCase()}`);
+        await toggle.click();
+        await expect(input).toHaveAttribute('type', 'text');
+        await expect(input).toBeFocused();
+        await expect(toggle).toHaveAccessibleName(`Ocultar ${label.toLowerCase()}`);
+        await expect.poll(() => passwordState(host, key)).toEqual(before);
+        for (let n = 0; n < 10; n++) {
+          await toggle.click();
+          await expect(input).toHaveAttribute('type', n % 2 === 0 ? 'password' : 'text');
+          await expect(input).toBeFocused();
+          await expect.poll(() => passwordState(host, key)).toEqual(before);
+        }
+        if (mobile && (await page.evaluate(() => navigator.maxTouchPoints)) > 0) {
+          await toggle.tap();
+          await expect(input).toHaveAttribute('type', 'password');
+          await expect(input).toBeFocused();
+          await expect.poll(() => passwordState(host, key)).toEqual(before);
+          await toggle.tap();
+          await expect(input).toHaveAttribute('type', 'text');
+          await expect.poll(() => passwordState(host, key)).toEqual(before);
+        }
+        await input.pressSequentially('X');
+        let expected = `${sample.slice(0, 5)}X${sample.slice(9)}`;
+        await expect(input).toHaveValue(expected);
+        await toggle.click();
+        await expect(input).toHaveAttribute('type', 'password');
+        // No click/reset at the caret: default typing must continue in the middle.
+        await input.pressSequentially('Y');
+        expected = `${expected.slice(0, 6)}Y${expected.slice(6)}`;
+        await expect(input).toHaveValue(expected);
+        await page.locator('h1').click();
+        await input.focus();
+        await input.press('End');
+        await input.press('ArrowLeft');
+        await input.press('Home');
+        await input.press('ArrowRight');
+        await input.press('Backspace');
+        expected = expected.slice(1);
+        await input.pressSequentially('Z');
+        expected = `Z${expected}`;
+        await expect(input).toHaveValue(expected);
+        expect((await passwordState(host, key)).touched).toBe(true);
+        await input.press('Tab');
+        await expect(toggle).toBeFocused();
+        const keyboardBefore = await passwordState(host, key);
+        await page.keyboard.press('Space');
+        await expect(input).toHaveAttribute('type', 'text');
+        await expect(toggle).toBeFocused();
+        await expect.poll(() => passwordState(host, key)).toEqual(keyboardBefore);
+        await page.keyboard.press('Enter');
+        await expect(input).toHaveAttribute('type', 'password');
+        await expect(toggle).toBeFocused();
+        await expect.poll(() => passwordState(host, key)).toEqual(keyboardBefore);
+        await page.keyboard.press('Shift+Tab');
+        await expect(input).toBeFocused();
+        // Chromium may select the whole input on backwards keyboard traversal.
+        // Honor that native selection instead of silently forcing the caret.
+        const resumed = await input.evaluate((el) => {
+          const input = el as HTMLInputElement;
+          return [input.selectionStart!, input.selectionEnd!];
+        });
+        await input.pressSequentially('K');
+        expected = `${expected.slice(0, resumed[0])}K${expected.slice(resumed[1])}`;
+        await expect(input).toHaveValue(expected);
+        const final = await passwordState(host, key);
+        expect(final).toMatchObject({
+          model: expected,
+          fieldValue: expected,
+          dirty: true,
+          touched: true,
+          submits: '0',
+        });
+        await expect(toggle).toHaveCount(1);
+        await expect(host.locator('ion-input-password-toggle')).toHaveCount(0);
+        await test.info().attach('synthetic-password-state', {
+          body: JSON.stringify({ before, final }),
+          contentType: 'application/json',
+        });
+        await page.screenshot({
+          path: test.info().outputPath('password-fixed.png'),
+          fullPage: true,
+        });
+        await input.fill('');
+        await expect(input).toHaveAttribute('type', 'password');
+        await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+      });
+    }
+});
+
+test.beforeEach(async ({context,baseURL})=>{
+ await context.route('**/*',route=>{
+  const u=new URL(route.request().url());
+  if(!['localhost','127.0.0.1','[::1]'].includes(u.hostname))return route.abort();
+  if(u.pathname==='/config.json')return route.fulfill({json:{apiBaseUrl:baseURL+'/api/v1'}});
+  return route.fallback();
+ });
+});
