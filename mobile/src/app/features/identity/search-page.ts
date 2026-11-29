@@ -1,7 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { disabled, form, FormField, submit, validate } from '@angular/forms/signals';
-import { IonButton, IonList, IonItem, IonLabel } from '@ionic/angular';
+import { IonButton } from '@ionic/angular/ion-button';
+import { IonList } from '@ionic/angular/ion-list';
+import { IonItem } from '@ionic/angular/ion-item';
+import { IonLabel } from '@ionic/angular/ion-label';
 import { PageFrame } from '../../shared/identity/page-frame';
 import { AccessiblePage } from '../../shared/identity/accessible-page';
 import { TextField } from '../../shared/identity/text-field';
@@ -26,22 +29,29 @@ import { SearchReturn } from '../../shared/identity/search-return';
   selector: 'app-search-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<fc-page-frame [trackScroll]="true" (scrollPosition)="scrollTop = $event"
-    ><h1>Buscar usuarios</h1>
-    <form class="search-form" (submit)="search($event)" novalidate>
-      <fc-text-field
-        label="Usuario o ID público"
-        type="search"
-        helper="Desde 2 caracteres."
-        [formField]="fields.search"
-      />
-      <ion-button type="submit" [disabled]="busy()">Buscar</ion-button>
-    </form>
-    <fc-feedback [busy]="busy()" [error]="error()" />
-    @if (searched() && !busy() && !error() && !items().length) {
-      <p role="status">Sin resultados.</p>
-    }
+    ><header class="page-heading">
+      <div>
+        <h1>Buscar usuarios</h1>
+        <p class="muted">Encuentra un perfil por su usuario o ID público.</p>
+      </div>
+    </header>
+    <section class="identity-card search-card">
+      <form class="search-form" (submit)="search($event)" novalidate>
+        <fc-text-field
+          label="Usuario o ID público"
+          type="search"
+          helper="Desde 2 caracteres."
+          [formField]="fields.search"
+        />
+        <ion-button type="submit" [disabled]="busy()">Buscar</ion-button>
+      </form>
+      <fc-feedback [busy]="busy()" [error]="error()" />
+      @if (searched() && !busy() && !error() && !items().length) {
+        <p class="search-empty" role="status">Sin resultados.</p>
+      }
+    </section>
     @if (items().length) {
-      <ion-list aria-label="Usuarios">
+      <ion-list class="search-results" aria-label="Usuarios">
         @for (user of items(); track user.publicNumber) {
           <ion-item lines="full"
             ><ion-label
@@ -51,7 +61,7 @@ import { SearchReturn } from '../../shared/identity/search-return';
                   <span class="muted">· Tú</span>
                 }
               </h2>
-              <p>ID {{ user.publicNumber }}</p>
+              <p class="search-public-id">ID {{ user.publicNumber }}</p>
               @if (user.leagueName) {
                 <p>{{ user.leagueName }}</p>
               }

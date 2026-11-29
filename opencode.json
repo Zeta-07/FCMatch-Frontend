@@ -1,10 +1,10 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "skills": [
-    "https://raw.githubusercontent.com/Zeta-07/FCMatch-Backend/ab1501182f034bde2c248ffea1e7205be8a3f472/.opencode/skills/"
+    "https://raw.githubusercontent.com/Zeta-07/FCMatch-Backend/4e5a63d65e172558a18370ec6d12d2564fa8523f/.opencode/skills/"
   ],
   "instructions": [
-    "https://raw.githubusercontent.com/Zeta-07/FCMatch-Backend/ab1501182f034bde2c248ffea1e7205be8a3f472/docs/skills-policy.md"
+    "https://raw.githubusercontent.com/Zeta-07/FCMatch-Backend/4e5a63d65e172558a18370ec6d12d2564fa8523f/docs/skills-policy.md"
   ],
   "mcp": {
     "stitch": {

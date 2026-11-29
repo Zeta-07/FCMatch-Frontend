@@ -1,6 +1,11 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { AlertController, IonButton, IonList, IonItem, IonLabel, IonIcon } from '@ionic/angular';
+import { AlertController } from '@ionic/angular/alert-controller';
+import { IonButton } from '@ionic/angular/ion-button';
+import { IonList } from '@ionic/angular/ion-list';
+import { IonItem } from '@ionic/angular/ion-item';
+import { IonLabel } from '@ionic/angular/ion-label';
+import { IonIcon } from '@ionic/angular/ion-icon';
 import { mailOutline, lockClosedOutline, logOutOutline, warningOutline } from 'ionicons/icons';
 import { PageFrame } from '../../shared/identity/page-frame';
 import { AccessiblePage } from '../../shared/identity/accessible-page';
@@ -13,33 +18,50 @@ import { identityError } from '../../core/api/identity-api';
   selector: 'app-settings-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<fc-page-frame
-    ><h1>Ajustes</h1>
-    <section class="settings-section">
-      <h2>Cuenta</h2>
-      <ion-list class="settings-list" lines="inset">
-        <ion-item routerLink="/cambiar-correo" [detail]="true"
-          ><ion-icon slot="start" [icon]="mailIcon" aria-hidden="true" /><ion-label
-            >Cambiar correo</ion-label
-          ></ion-item
-        >
-        <ion-item routerLink="/cambiar-contrasena" [detail]="true"
-          ><ion-icon slot="start" [icon]="lockIcon" aria-hidden="true" /><ion-label
-            >Cambiar contraseña</ion-label
-          ></ion-item
-        >
-      </ion-list>
-    </section>
-    <section class="settings-section">
-      <h2>Sesiones</h2>
-      <div class="settings-actions">
-        <ion-button fill="outline" (click)="logout(false)" [disabled]="busy()"
-          ><ion-icon slot="start" [icon]="logoutIcon" aria-hidden="true" />Cerrar sesión</ion-button
-        ><ion-button class="danger-action" fill="outline" (click)="confirmAll()" [disabled]="busy()"
-          ><ion-icon slot="start" [icon]="warningIcon" aria-hidden="true" />Cerrar todas las
-          sesiones</ion-button
-        >
+    ><header class="page-heading">
+      <div>
+        <h1>Ajustes</h1>
+        <p class="muted">Gestiona tu cuenta y el acceso a FCMatch.</p>
       </div>
-    </section>
+    </header>
+    <div class="settings-layout">
+      <section class="settings-section">
+        <h2>Cuenta</h2>
+        <ion-list class="settings-list" lines="inset">
+          <ion-item routerLink="/cambiar-correo" aria-label="Cambiar correo" [detail]="true"
+            ><ion-icon slot="start" [icon]="mailIcon" aria-hidden="true" /><ion-label
+              ><h3>Cambiar correo</h3>
+              <p>Verifica tu nueva dirección antes de cambiarla.</p></ion-label
+            ></ion-item
+          >
+          <ion-item routerLink="/cambiar-contrasena" aria-label="Cambiar contraseña" [detail]="true"
+            ><ion-icon slot="start" [icon]="lockIcon" aria-hidden="true" /><ion-label
+              ><h3>Cambiar contraseña</h3>
+              <p>Actualiza tus credenciales de acceso.</p></ion-label
+            ></ion-item
+          >
+        </ion-list>
+      </section>
+      <section class="settings-section">
+        <h2>Sesiones</h2>
+        <div class="identity-card session-card">
+          <p class="muted">Controla dónde permanece abierta tu cuenta.</p>
+          <div class="settings-actions">
+            <ion-button fill="outline" (click)="logout(false)" [disabled]="busy()"
+              ><ion-icon slot="start" [icon]="logoutIcon" aria-hidden="true" />Cerrar
+              sesión</ion-button
+            ><ion-button
+              class="danger-action"
+              fill="outline"
+              (click)="confirmAll()"
+              [disabled]="busy()"
+              ><ion-icon slot="start" [icon]="warningIcon" aria-hidden="true" />Cerrar todas las
+              sesiones</ion-button
+            >
+          </div>
+        </div>
+      </section>
+    </div>
     <fc-feedback [busy]="busy()" [error]="error()" />
   </fc-page-frame>`,
 })

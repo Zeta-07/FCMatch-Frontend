@@ -9,7 +9,7 @@ import {
   submit,
   validate,
 } from '@angular/forms/signals';
-import { IonButton } from '@ionic/angular';
+import { IonButton } from '@ionic/angular/ion-button';
 import { PageFrame } from '../../shared/identity/page-frame';
 import { AccessiblePage } from '../../shared/identity/accessible-page';
 import { TextField } from '../../shared/identity/text-field';
@@ -23,9 +23,20 @@ import { IdentityApi, identityError, MAIL_ACCEPTED } from '../../core/api/identi
   imports: [PageFrame, TextField, Feedback, FormField, IonButton, RouterLink],
   selector: 'app-action-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<fc-page-frame [narrow]="true"
-    ><section class="identity-card">
-      <h1>{{ title }}</h1>
+  template: `<fc-page-frame [narrow]="true" [authLayout]="mode !== 'email-change'"
+    ><section class="identity-card action-card" [class.auth-card]="mode !== 'email-change'">
+      <header class="form-heading">
+        <h1>{{ title }}</h1>
+        <p class="muted">
+          {{
+            mode === 'verification'
+              ? 'Verifica tu correo para acceder a FCMatch.'
+              : mode === 'reset'
+                ? 'Elige una nueva contraseña para tu cuenta.'
+                : 'Verifica la nueva dirección de tu cuenta.'
+          }}
+        </p>
+      </header>
       <fc-feedback [busy]="busy()" [error]="error()" [message]="message()" />
       @if (!done()) {
         @if (token()) {
@@ -67,7 +78,7 @@ import { IdentityApi, identityError, MAIL_ACCEPTED } from '../../core/api/identi
                 autocomplete="new-password"
                 [formField]="passwordFields.repeat"
               />
-              <p>Se cerrarán todas las sesiones, incluida esta.</p>
+              <p class="form-notice">Se cerrarán todas las sesiones, incluida esta.</p>
               <ion-button type="submit" expand="block" [disabled]="busy()"
                 >Guardar contraseña</ion-button
               >

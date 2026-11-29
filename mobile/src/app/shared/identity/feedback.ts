@@ -1,5 +1,5 @@
 import { Component, input } from '@angular/core';
-import { IonSpinner } from '@ionic/angular';
+import { IonSpinner } from '@ionic/angular/ion-spinner';
 @Component({
   selector: 'fc-feedback',
   imports: [IonSpinner],

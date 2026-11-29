@@ -1,16 +1,21 @@
 import {
   afterRenderEffect,
+  afterNextRender,
   Component,
   computed,
   effect,
   input,
+  inject,
+  Injector,
   model,
   output,
   signal,
   viewChild,
 } from '@angular/core';
 import type { FormValueControl, ValidationError } from '@angular/forms/signals';
-import { IonInput, IonButton, IonIcon } from '@ionic/angular';
+import { IonInput } from '@ionic/angular/ion-input';
+import { IonButton } from '@ionic/angular/ion-button';
+import { IonIcon } from '@ionic/angular/ion-icon';
 import { eyeOutline, eyeOffOutline } from 'ionicons/icons';
 
 let nextField = 0;
@@ -22,11 +27,16 @@ let nextField = 0;
   styles: `
     :host ion-input {
       --border-color: var(--ion-border-color);
-      --border-radius: 0.75rem;
-      --background: var(--bg-primary);
+      --border-radius: var(--arena-radius-control);
+      --background: var(--arena-input-surface);
     }
     :host(.invalid) ion-input {
       --border-color: var(--status-danger);
+    }
+    /* IonInput creates this light-DOM input outside Angular's emulated view.
+       Scope the exception to this field and only Edge's reveal, not autofill. */
+    :host ::ng-deep > ion-input input[type='password']::-ms-reveal {
+      display: none;
     }
     .field-hint {
       margin: 0.5rem 0 0;
@@ -45,6 +55,7 @@ let nextField = 0;
       labelPlacement="stacked"
       [label]="label()"
       [type]="type() === 'password' && visible() ? 'text' : type()"
+      [clearOnEdit]="type() === 'password' ? false : undefined"
       [autocomplete]="autocomplete()"
       [value]="value()"
       (ionInput)="value.set($event.detail.value ?? '')"
@@ -61,7 +72,8 @@ let nextField = 0;
           slot="end"
           fill="clear"
           type="button"
-          (click)="visible.set(!visible())"
+          (pointerdown)="preserveInputFocus($event)"
+          (click)="toggleVisibility()"
           [disabled]="disabled()"
           [attr.aria-pressed]="visible()"
           [attr.aria-label]="(visible() ? 'Ocultar ' : 'Mostrar ') + label().toLowerCase()"
@@ -97,6 +109,8 @@ export class TextField implements FormValueControl<string> {
   readonly message = computed(() => this.errors()[0]?.message ?? 'Revisa este campo.');
   readonly descriptionId = `fc-field-description-${++nextField}`;
   private readonly control = viewChild.required<IonInput>('control');
+  private readonly injector = inject(Injector);
+  private toggleVersion = 0;
   constructor() {
     effect(() => {
       if (!this.value()) this.visible.set(false);
@@ -117,5 +131,40 @@ export class TextField implements FormValueControl<string> {
   }
   focus() {
     void this.control().setFocus();
+  }
+  preserveInputFocus(event: PointerEvent) {
+    // Prevent only the pointer's focus transfer. Keyboard Tab/Space/Enter retain
+    // native button behavior, including staying on the button after activation.
+    const input = (event.currentTarget as HTMLElement).closest('ion-input')?.querySelector('input');
+    if (event.button === 0 && input === document.activeElement) event.preventDefault();
+  }
+  async toggleVisibility() {
+    if (this.disabled() || this.type() !== 'password') return;
+    const input = await this.control().getInputElement();
+    const selection = [input.selectionStart, input.selectionEnd, input.selectionDirection] as const;
+    const active = document.activeElement;
+    const value = input.value;
+    const version = ++this.toggleVersion;
+    this.visible.set(!this.visible());
+    // Wait for Angular and Ionic's async property rendering. Never write the
+    // value, emit input/change, focus a keyboard user, or restore stale edits.
+    afterNextRender(
+      () => {
+        requestAnimationFrame(() => {
+          if (
+            version !== this.toggleVersion ||
+            !input.isConnected ||
+            this.disabled() ||
+            input.value !== value ||
+            document.activeElement !== active ||
+            selection[0] === null ||
+            selection[1] === null
+          )
+            return;
+          input.setSelectionRange(selection[0], selection[1], selection[2] ?? undefined);
+        });
+      },
+      { injector: this.injector },
+    );
   }
 }

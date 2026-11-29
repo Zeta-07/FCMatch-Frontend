@@ -1,5 +1,9 @@
 import { Component } from '@angular/core';
-import { IonTabs, IonTabBar, IonTabButton, IonLabel, IonIcon } from '@ionic/angular';
+import { IonTabs } from '@ionic/angular/ion-tabs';
+import { IonTabBar } from '@ionic/angular/ion-tab-bar';
+import { IonTabButton } from '@ionic/angular/ion-tab-button';
+import { IonLabel } from '@ionic/angular/ion-label';
+import { IonIcon } from '@ionic/angular/ion-icon';
 import { personOutline, searchOutline, settingsOutline } from 'ionicons/icons';
 
 @Component({

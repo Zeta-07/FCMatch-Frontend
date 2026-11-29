@@ -1,5 +1,7 @@
 import { Component, effect, input, signal } from '@angular/core';
-import { IonAvatar, IonButton, IonIcon } from '@ionic/angular';
+import { IonAvatar } from '@ionic/angular/ion-avatar';
+import { IonButton } from '@ionic/angular/ion-button';
+import { IonIcon } from '@ionic/angular/ion-icon';
 import { copyOutline } from 'ionicons/icons';
 import type { NumericPublicProfile } from '../../core/api/types.gen';
 import { safeAvatar } from './validators';
@@ -8,7 +10,7 @@ import { safeAvatar } from './validators';
   selector: 'fc-profile-details',
   imports: [IonAvatar, IonButton, IonIcon],
   template: `@if (profile(); as p) {
-    <section class="profile-summary">
+    <section class="profile-summary" [class.editing]="editing()">
       <ion-avatar>
         @if (avatar(p) && !failed()) {
           <img [src]="avatar(p)" alt="" referrerpolicy="no-referrer" (error)="failed.set(true)" />
@@ -20,7 +22,7 @@ import { safeAvatar } from './validators';
         @if (!editing()) {
           <h2>{{ p.username }}</h2>
           @if (p.leagueName) {
-            <p>{{ p.leagueName }}</p>
+            <p class="profile-league">{{ p.leagueName }}</p>
           }
         }
         @if (email()) {
@@ -37,7 +39,7 @@ import { safeAvatar } from './validators';
         >
       </div>
       @if (copied()) {
-        <p role="status">{{ copied() }}</p>
+        <p class="profile-copy-feedback" role="status">{{ copied() }}</p>
       }
     </section>
   }`,
