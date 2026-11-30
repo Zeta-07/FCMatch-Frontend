@@ -1,5 +1,21 @@
 # Decisiones técnicas — Fase 0
 
+## Fase 2: bandeja persistente, aislamiento y navegación progresiva — 29/11/2026
+
+Tras confirmar el cierre formal de Fase 1, el propietario autoriza completar Notificaciones con commits locales, sin push, PR, fusiones, Stitch ni funcionalidades de Fase 3. La Web añade campana y el móvil una pestaña funcional; se conservan las rutas existentes de Perfil, Buscar y Ajustes. No se crean pestañas ficticias de Amigos/Torneos ni pantallas de destino futuras. Arena Elite se extiende con los componentes y tokens existentes, sin alterar logos, temas ni bibliotecas de interfaz.
+
+La API única del Backend sigue siendo la autoridad. La bandeja usa los cinco endpoints del contrato aditivo; el contador global no se deduce de la página, los cursores se tratan como opacos y las mutaciones se releen desde persistencia. Un fallo del contador muestra indisponibilidad, no un cero inventado. No se almacena bandeja, tokens ni payload privado en localStorage. Se descartan respuestas de otra revisión de sesión, se vacía el estado al cambiar de cuenta y las confirmaciones se vinculan a la cuenta que las abrió. Un error HTTP tardío de una cuenta anterior no puede invalidar la sesión nueva. Los errores y títulos se presentan mediante texto controlado, no HTML o URLs procedentes del aviso.
+
+La actualización es por entrada/reentrada, foco de la campana/pestaña y acción explícita; no añade polling periódico, WebSocket, push ni correo. Los productores y destinos de Amigos, invitaciones y partidos se conectarán al entregar esos módulos, como establece el plan. Hasta entonces la bandeja puede estar vacía y Abrir informa honestamente si el destino aún no existe, sin simular una implementación ni redirigir silenciosamente a Perfil. Los datos sintéticos de aceptación se limitan a la BD `_test` aislada; no se siembran notificaciones en desarrollo o producción.
+
+La aceptación real detectó que Ionic puede conservar DOM de una página ya desacoplada de detección de cambios, aunque el store haya purgado sus signals. La vista retira su contenido privado en `ionViewWillLeave` con detección explícita antes de ese desacoplamiento; lo reconstruye y revalida al entrar. La prueba mantiene la comprobación de cero filas también en páginas ocultas tras logout, sin sustituirla por una comprobación solo de visibilidad. La campana nativa se dimensiona a 44 px y el indicador de selección usa el token de acción; el texto seleccionado iOS emplea su contraste correspondiente. Se conservan todos los umbrales de accesibilidad.
+
+Las fuentes comunes se distribuyen mediante `scripts/sync-notifications.mjs`, igual que las de identidad, sin imports de aplicaciones entre repositorios. Los modelos se copian del contrato Backend a los tres clientes; AdminWeb solo recibe tipos, sin funciones o navegación nuevas. El informe de fase registra comprobaciones, commits, servidores y límites reales.
+
+### Versiones estables compatibles
+
+La comprobación del 29/11 detectó nuevas versiones estables. Se actualizan locks de Web/móvil y herramientas locales a Node 26.13.1 LTS y npm 12.2.3; las dependencias van en un commit separado de la funcionalidad. Angular 22.3.0 declara oficialmente TypeScript `>=6.0 <6.1`: TypeScript 7.0.2, aunque estable, es incompatible con ese peer; se conserva 6.0.3, sin downgrade silencioso. No se añaden dependencias o UI alternativas, se elevan presupuestos ni se ejecuta `cap sync`/build nativo. Las comprobaciones de navegador no certifican Android/iOS ni almacenamiento seguro nativo desplegado.
+
 ## S7-D-002 en CI: separar validación y comparación de foco — 29/11/2026
 
 Diagnóstico instrumental en Ubuntu confirma que el baseline de la prueba podía adelantarse al feedback de blur: Correo añadía 24 px al card, desplazando el botón 24 px en móvil y 12 px en Web por su centrado. Se corrige exclusivamente la precondición del test: esperar mensajes visibles y `aria-invalid` de los tres campos antes del baseline, sin cambiar la comparación exacta de geometría ni ninguna aserción original, tolerancia, estilo o funcionalidad. Se retira la instrumentación temporal del archivo final y se conserva su commit/logs como evidencia. [Causa, medidas Linux y verificación](correccion-s7-d-002-ci-2026-11-29.md). La integración continúa solo con CI verde, respetando Backend antes de clientes y Fase 2 aislada.
