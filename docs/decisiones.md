@@ -1,5 +1,9 @@
 # Decisiones técnicas — Fase 0
 
+## Continuidad de cuentas entre fases — 30/11/2026
+
+El propietario autoriza recuperar los datos originales mediante una copia aislada y coherente, no cuentas nuevas ni restablecimientos. Web y móvil cambian únicamente sus `.env` ignorados y `public/config.json` generado a `http://localhost:3004/api/v1`; ambos recursos servidos se verifican por HTTP. No cambia autenticación, interfaz, contrato ni almacenamiento de tokens. Recarga completa antes del login personal para descartar la configuración anterior en memoria. La API usa el dataset persistente `5550/fcmatch` y almacenamiento independiente `31333`; no recrearlo por fase ni conectarlo a fixtures. Pruebas automatizadas permanecen en `5544/fcmatch_phase2_test` y S3 `28333`. Original y revisión anterior `3002` conservados. Procedimiento de arranque, backup previo a migraciones y recuperación sin sobrescritura: `FCMatch-Backend/docs/continuidad-datos-desarrollo.md` (repositorio independiente), con decisión correlativa en su `docs/decisiones.md`. La evidencia acredita preservación de los datos, no sustituye la prueba personal de contraseña.
+
 ## Fase 2: bandeja persistente, aislamiento y navegación progresiva — 29/11/2026
 
 Tras confirmar el cierre formal de Fase 1, el propietario autoriza completar Notificaciones con commits locales, sin push, PR, fusiones, Stitch ni funcionalidades de Fase 3. La Web añade campana y el móvil una pestaña funcional; se conservan las rutas existentes de Perfil, Buscar y Ajustes. No se crean pestañas ficticias de Amigos/Torneos ni pantallas de destino futuras. Arena Elite se extiende con los componentes y tokens existentes, sin alterar logos, temas ni bibliotecas de interfaz.
