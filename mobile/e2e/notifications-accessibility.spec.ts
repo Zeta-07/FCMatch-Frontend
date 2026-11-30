@@ -266,18 +266,23 @@ test('dark: foco vuelve a la bandeja tras marcar y abrir sin destino implementad
 }) => {
   await stub(page, 'dark');
   await page.goto('/notificaciones');
+  // Finish Ionic page-entry focus before directing keyboard input to an action.
+  await expect(screen(page).getByRole('heading', { level: 1 })).toBeFocused();
   await expect(rows(page)).toHaveCount(2);
   await screen(page).locator('ion-segment-button[value="unread"]').click();
+  await expect(screen(page).getByRole('button', { name: 'Actualizar', exact: true })).toBeEnabled();
   const heading = screen(page).getByRole('heading', { name: 'Notificaciones', exact: true });
   const firstMark = rows(page).first().locator('ion-button').nth(1).locator('button');
   await expect(firstMark).toBeEnabled();
   await firstMark.focus();
+  await expect(firstMark).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(rows(page)).toHaveCount(1);
   await expect(heading).toBeFocused();
   const open = rows(page).first().locator('ion-button').first().locator('button');
   await expect(open).toBeEnabled();
   await open.focus();
+  await expect(open).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(
     screen(page).getByRole('status').filter({ hasText: 'Esta sección todavía no está disponible' }),
