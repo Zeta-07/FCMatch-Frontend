@@ -1,0 +1,219 @@
+:host {
+  display: block;
+  height: 100%;
+  min-width: 0;
+}
+
+.notifications-page {
+  width: 100%;
+  min-width: 0;
+}
+
+.activity-heading,
+.inbox-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.activity-heading {
+  margin-block: 0.5rem 2rem;
+}
+
+.activity-heading h1 {
+  margin: 0;
+  max-width: 18ch;
+  font-size: clamp(2rem, 4.5vw, 3.5rem);
+  overflow-wrap: anywhere;
+}
+
+.activity-heading p,
+.unread-count,
+.notification-copy time,
+.inbox-empty p,
+.inbox-end {
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.activity-heading p {
+  max-width: 55ch;
+  margin-block-end: 0;
+}
+
+.activity-inbox {
+  padding: clamp(1rem, 3vw, 2rem);
+}
+
+.inbox-heading h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+
+.unread-count {
+  margin-block: 0.4rem 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.inbox-actions,
+.notification-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+ion-button {
+  min-height: 44px;
+  margin: 0;
+  max-width: 100%;
+}
+
+ion-button::part(native) {
+  min-height: 44px;
+  white-space: normal;
+  line-height: 1.4;
+}
+
+.delete-read {
+  --color: var(--action-danger);
+}
+
+ion-segment {
+  margin-block-start: 1.5rem;
+  padding: 0.25rem;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--arena-radius-control);
+}
+
+ion-segment-button {
+  min-width: 0;
+  min-height: 44px;
+  font-size: 0.875rem;
+  letter-spacing: normal;
+  text-transform: none;
+
+  --color: var(--text-secondary);
+  --color-checked: var(--text-primary);
+  --indicator-color: var(--arena-action);
+  --border-radius: var(--arena-radius-control);
+  --padding-start: 0.4rem;
+  --padding-end: 0.4rem;
+}
+
+ion-segment-button.ios {
+  --color-checked: var(--color-on-primary);
+}
+
+.inbox-feedback {
+  margin-block: 1rem;
+}
+
+.notification-list {
+  padding: 0;
+  background: var(--bg-transparent);
+}
+
+ion-item {
+  --background: var(--bg-transparent);
+  --padding-start: 1rem;
+  --inner-padding-end: 1rem;
+  --min-height: 0;
+
+  border-block-start: 1px solid var(--border-subtle);
+  border-inline-start: 3px solid var(--bg-transparent);
+}
+
+ion-item.is-unread {
+  --background: var(--bg-subtle);
+
+  border-inline-start-color: var(--arena-action);
+}
+
+.notification-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding-block: 1.25rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.notification-copy {
+  flex: 1 1 15rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.reading-state {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.is-unread .reading-state {
+  color: var(--arena-action);
+}
+
+.notification-copy h3 {
+  margin-block: 0.4rem;
+  font-size: 1rem;
+  font-weight: 750;
+  line-height: 1.5;
+}
+
+.notification-copy time {
+  font-size: 0.875rem;
+}
+
+.inbox-empty {
+  padding-block: 2rem;
+  max-width: 48ch;
+}
+
+.inbox-empty ion-icon {
+  font-size: 2rem;
+  color: var(--text-secondary);
+}
+
+.inbox-empty h3 {
+  font-size: 1.125rem;
+  line-height: 1.5;
+}
+
+.inbox-pagination,
+.inbox-end {
+  margin-block: 1.5rem 0;
+}
+
+ion-button::part(native):focus-visible,
+ion-segment-button::part(native):focus-visible,
+h2:focus-visible {
+  outline: 3px solid var(--focus-color);
+  outline-offset: 3px;
+}
+
+@media (width <= 480px) {
+  .inbox-actions,
+  .notification-actions {
+    width: 100%;
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .inbox-actions ion-button,
+  .notification-actions ion-button {
+    width: 100%;
+  }
+
+  ion-item {
+    --padding-start: 0.75rem;
+    --inner-padding-end: 0.75rem;
+  }
+}

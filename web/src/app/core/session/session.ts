@@ -22,12 +22,14 @@ export class Session {
   private refreshFlight: Promise<string> | undefined;
   private blocked = false;
   private version = 0;
+  private readonly versionSignal = signal(0);
   private readonly channel =
     typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel('fcmatch-session');
   readonly authenticated = signal(false);
   readonly profile = signal<NumericOwnProfile | undefined>(undefined);
   readonly notice = signal('');
   revision() {
+    this.versionSignal();
     return this.version;
   }
   forgetProof() {
@@ -120,6 +122,7 @@ export class Session {
         }),
       );
       this.version++;
+      this.versionSignal.set(this.version);
       this.profile.set(undefined);
       this.grant(value);
       this.channel?.postMessage('changed');
@@ -155,6 +158,7 @@ export class Session {
 
   invalidate(navigate: boolean) {
     this.version++;
+    this.versionSignal.set(this.version);
     this.access = '';
     this.expires = 0;
     this.csrf = undefined;

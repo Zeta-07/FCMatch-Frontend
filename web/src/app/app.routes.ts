@@ -3,6 +3,13 @@ import { sessionGuard } from './core/session/session-guard';
 
 export const routes: Routes = [
   {
+    path: 'notificaciones',
+    title: 'Notificaciones · FCMatch',
+    canActivate: [sessionGuard],
+    loadComponent: () =>
+      import('./features/notifications/notifications-page').then((m) => m.NotificationsPage),
+  },
+  {
     path: 'iniciar-sesion',
     title: 'Iniciar sesión · FCMatch',
     data: { mode: 'login' },

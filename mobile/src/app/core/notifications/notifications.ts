@@ -1,0 +1,226 @@
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Session } from '../session/session';
+import { NotificationsApi, type NotificationFilter } from './notifications-api';
+import type { Notification } from '../api/types.gen';
+
+export function notificationLabel(type: Notification['type']): string {
+  const labels: Record<Notification['type'], string> = {
+    match_created: 'Tienes un nuevo partido',
+    result_reported: 'Hay un resultado reportado',
+    result_confirmed: 'Se confirmó un resultado',
+    match_disputed: 'Un partido requiere revisión',
+    round_started: 'Comenzó una nueva jornada',
+    phase_started: 'Comenzó una nueva fase',
+    friend_request: 'Tienes una solicitud de amistad',
+    tournament_invitation: 'Tienes una invitación a un torneo',
+  };
+  return labels[type] ?? 'Nueva notificación';
+}
+
+function notificationError(error: unknown) {
+  if (!(error instanceof HttpErrorResponse))
+    return 'Inicia sesión para consultar tus notificaciones.';
+  if (error.status === 0)
+    return 'No se pudo conectar. Comprueba tu conexión y vuelve a intentarlo.';
+  if (error.status === 401) return 'Tu sesión ha terminado. Inicia sesión de nuevo.';
+  if (error.status === 404) return 'La notificación ya no está disponible. Actualiza la bandeja.';
+  if (error.status === 429) return 'Demasiadas solicitudes. Inténtalo más tarde.';
+  if (error.status === 400 || error.status === 422)
+    return 'La página ha caducado. Actualiza la bandeja para continuar.';
+  return 'No se pudieron actualizar las notificaciones. Vuelve a intentarlo.';
+}
+
+@Injectable({ providedIn: 'root' })
+export class Notifications {
+  private readonly api = inject(NotificationsApi);
+  private readonly session = inject(Session);
+  private readonly epoch = signal(-1);
+  private generation = 0;
+  private readonly rows = signal<Notification[]>([]);
+  private readonly countValue = signal(0);
+  private readonly countKnown = signal(false);
+  private countFlight: Promise<void> | undefined;
+  private countSequence = 0;
+  private readonly current = computed(
+    () => this.session.authenticated() && this.epoch() === this.session.revision(),
+  );
+  readonly items = computed(() => (this.current() ? this.rows() : []));
+  readonly unreadCount = computed(() => (this.current() ? this.countValue() : 0));
+  readonly countReady = computed(() => this.current() && this.countKnown());
+  readonly countLabel = computed(() =>
+    this.countReady()
+      ? `Notificaciones, ${this.unreadCount()} no leídas`
+      : 'Notificaciones, contador no disponible',
+  );
+  readonly loading = signal(false);
+  readonly loadingMore = signal(false);
+  readonly busy = signal(false);
+  readonly error = signal('');
+  readonly message = signal('');
+  readonly filter = signal<NotificationFilter>('all');
+  readonly nextCursor = signal<string | null>(null);
+
+  constructor() {
+    effect(() => {
+      this.session.revision();
+      const authenticated = this.session.authenticated();
+      untracked(() => {
+        this.synchronize();
+        if (authenticated) void this.refreshCount();
+      });
+    });
+  }
+
+  private synchronize() {
+    const revision = this.session.revision();
+    if (this.epoch() === revision) return;
+    this.epoch.set(revision);
+    this.generation++;
+    this.countSequence++;
+    this.countFlight = undefined;
+    this.rows.set([]);
+    this.countValue.set(0);
+    this.countKnown.set(false);
+    this.nextCursor.set(null);
+    this.filter.set('all');
+    this.error.set('');
+    this.message.set('');
+    this.loading.set(false);
+    this.loadingMore.set(false);
+    this.busy.set(false);
+  }
+
+  private valid(revision: number, generation = this.generation) {
+    return (
+      this.session.authenticated() &&
+      revision === this.session.revision() &&
+      generation === this.generation
+    );
+  }
+
+  async refreshCount() {
+    this.synchronize();
+    if (!this.session.authenticated()) return;
+    if (this.countFlight) return this.countFlight;
+    const revision = this.session.revision();
+    const sequence = ++this.countSequence;
+    this.countFlight = this.api
+      .count()
+      .then((result) => {
+        if (this.valid(revision) && sequence === this.countSequence) {
+          this.countValue.set(result.unreadCount);
+          this.countKnown.set(true);
+        }
+      })
+      .catch(() => {
+        if (this.valid(revision) && sequence === this.countSequence) this.countKnown.set(false);
+      })
+      .finally(() => {
+        if (sequence === this.countSequence) this.countFlight = undefined;
+      });
+    return this.countFlight;
+  }
+
+  async refresh() {
+    this.synchronize();
+    if (!this.session.authenticated() || this.busy()) return;
+    const revision = this.session.revision();
+    const generation = ++this.generation;
+    this.loading.set(true);
+    this.loadingMore.set(false);
+    this.error.set('');
+    this.nextCursor.set(null);
+    try {
+      const [page] = await Promise.all([this.api.list(this.filter()), this.refreshCount()]);
+      if (!this.valid(revision, generation)) return;
+      this.rows.set(page.items);
+      this.nextCursor.set(page.nextCursor);
+    } catch (error) {
+      if (this.valid(revision, generation)) this.error.set(notificationError(error));
+    } finally {
+      if (this.valid(revision, generation)) this.loading.set(false);
+    }
+  }
+
+  async setFilter(filter: NotificationFilter) {
+    if (!['all', 'unread', 'read'].includes(filter) || this.busy()) return;
+    this.filter.set(filter);
+    this.rows.set([]);
+    this.message.set('');
+    await this.refresh();
+  }
+
+  async loadMore() {
+    const cursor = this.nextCursor();
+    if (!cursor || this.loading() || this.loadingMore() || this.busy()) return;
+    const revision = this.session.revision();
+    const generation = this.generation;
+    this.loadingMore.set(true);
+    this.error.set('');
+    try {
+      const page = await this.api.list(this.filter(), cursor);
+      if (!this.valid(revision, generation)) return;
+      const ids = new Set(this.rows().map((item) => item.id));
+      this.rows.update((rows) => [...rows, ...page.items.filter((item) => !ids.has(item.id))]);
+      this.nextCursor.set(page.nextCursor);
+    } catch (error) {
+      if (this.valid(revision, generation)) this.error.set(notificationError(error));
+    } finally {
+      if (this.valid(revision, generation)) this.loadingMore.set(false);
+    }
+  }
+
+  private async mutate(work: () => Promise<unknown>, success: string) {
+    if (!this.session.authenticated() || this.busy() || this.loading() || this.loadingMore())
+      return false;
+    const revision = this.session.revision();
+    const generation = ++this.generation;
+    this.busy.set(true);
+    this.error.set('');
+    this.message.set('');
+    try {
+      await work();
+      if (!this.valid(revision, generation)) return false;
+      // Read back persisted state; do not infer global counters from a partial page.
+      this.countSequence++;
+      this.countFlight = undefined;
+      this.rows.set([]);
+      this.nextCursor.set(null);
+      const [page] = await Promise.all([this.api.list(this.filter()), this.refreshCount()]);
+      if (!this.valid(revision, generation)) return false;
+      this.rows.set(page.items);
+      this.nextCursor.set(page.nextCursor);
+      this.message.set(success);
+      return true;
+    } catch (error) {
+      if (this.valid(revision, generation)) this.error.set(notificationError(error));
+      return false;
+    } finally {
+      if (this.valid(revision, generation)) this.busy.set(false);
+    }
+  }
+
+  async markRead(item: Notification) {
+    await this.mutate(() => this.api.markRead(item.id), 'Notificación marcada como leída.');
+  }
+  async markAllRead() {
+    await this.mutate(
+      () => this.api.markAllRead(),
+      'Se marcaron como leídas las notificaciones disponibles.',
+    );
+  }
+  async deleteRead() {
+    await this.mutate(() => this.api.deleteRead(), 'Se eliminaron las notificaciones leídas.');
+  }
+  async open(item: Notification) {
+    const revision = this.session.revision();
+    if (!item.readAt && !(await this.mutate(() => this.api.markRead(item.id), ''))) return;
+    if (!this.valid(revision)) return;
+    // Producers and their protected destination pages arrive in later phases.
+    // Never turn API targets into arbitrary URLs or simulate an unimplemented domain.
+    this.message.set(
+      'Esta sección todavía no está disponible. Podrás abrirla cuando se incorpore su módulo.',
+    );
+  }
+}
