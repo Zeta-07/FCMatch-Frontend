@@ -79,7 +79,7 @@ import { PageFrame } from '../../shared/identity/page-frame';
                 class="delete-read"
                 fill="clear"
                 (click)="confirmDeleteRead()"
-                [disabled]="pending()"
+                [disabled]="pending() || !notifications.canDeleteRead()"
                 >Eliminar leídas</ion-button
               >
             </div>
@@ -265,7 +265,7 @@ export class NotificationsPage extends AccessiblePage implements OnInit {
   }
 
   async confirmDeleteRead() {
-    if (this.pending()) return;
+    if (this.pending() || !this.notifications.canDeleteRead()) return;
     const revision = this.session.revision();
     this.confirming.set(true);
     try {

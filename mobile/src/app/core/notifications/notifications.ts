@@ -40,6 +40,7 @@ export class Notifications {
   private readonly rows = signal<Notification[]>([]);
   private readonly countValue = signal(0);
   private readonly countKnown = signal(false);
+  private readonly readAvailable = signal(false);
   private countFlight: Promise<void> | undefined;
   private countSequence = 0;
   private readonly current = computed(
@@ -48,6 +49,7 @@ export class Notifications {
   readonly items = computed(() => (this.current() ? this.rows() : []));
   readonly unreadCount = computed(() => (this.current() ? this.countValue() : 0));
   readonly countReady = computed(() => this.current() && this.countKnown());
+  readonly canDeleteRead = computed(() => this.current() && this.readAvailable());
   readonly countLabel = computed(() =>
     this.countReady()
       ? `Notificaciones, ${this.unreadCount()} no leídas`
@@ -82,6 +84,7 @@ export class Notifications {
     this.rows.set([]);
     this.countValue.set(0);
     this.countKnown.set(false);
+    this.readAvailable.set(false);
     this.nextCursor.set(null);
     this.filter.set('all');
     this.error.set('');
@@ -131,11 +134,17 @@ export class Notifications {
     this.loadingMore.set(false);
     this.error.set('');
     this.nextCursor.set(null);
+    this.readAvailable.set(false);
     try {
-      const [page] = await Promise.all([this.api.list(this.filter()), this.refreshCount()]);
+      const [page, , readPage] = await Promise.all([
+        this.api.list(this.filter()),
+        this.refreshCount(),
+        this.api.list('read', undefined, 1).catch(() => null),
+      ]);
       if (!this.valid(revision, generation)) return;
       this.rows.set(page.items);
       this.nextCursor.set(page.nextCursor);
+      this.readAvailable.set(Boolean(readPage?.items.length));
     } catch (error) {
       if (this.valid(revision, generation)) this.error.set(notificationError(error));
     } finally {
@@ -187,10 +196,16 @@ export class Notifications {
       this.countFlight = undefined;
       this.rows.set([]);
       this.nextCursor.set(null);
-      const [page] = await Promise.all([this.api.list(this.filter()), this.refreshCount()]);
+      this.readAvailable.set(false);
+      const [page, , readPage] = await Promise.all([
+        this.api.list(this.filter()),
+        this.refreshCount(),
+        this.api.list('read', undefined, 1).catch(() => null),
+      ]);
       if (!this.valid(revision, generation)) return false;
       this.rows.set(page.items);
       this.nextCursor.set(page.nextCursor);
+      this.readAvailable.set(Boolean(readPage?.items.length));
       this.message.set(success);
       return true;
     } catch (error) {
@@ -211,6 +226,7 @@ export class Notifications {
     );
   }
   async deleteRead() {
+    if (!this.canDeleteRead()) return;
     await this.mutate(() => this.api.deleteRead(), 'Se eliminaron las notificaciones leídas.');
   }
   async open(item: Notification) {

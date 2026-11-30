@@ -59,6 +59,8 @@ async function stub(page: Page, initial = [item(1), item(2, true)]) {
     account: 90,
     csrfToken: 'synthetic-csrf-proof',
     csrfReads: 0,
+    readChecks: 0,
+    readCheckFailed: false,
     calls: [] as { method: string; path: string; filter: string | null; cursor: string | null }[],
     list: undefined as undefined | ((route: Route) => Promise<void>),
     mutation: undefined as undefined | ((route: Route) => Promise<void>),
@@ -122,6 +124,19 @@ async function stub(page: Page, initial = [item(1), item(2, true)]) {
         { error: { code: 'NOT_FOUND', message: 'Ruta no prevista por el test.', details: [] } },
         404,
       );
+    // Existence probe is independent of the visible paginated inbox requests.
+    if (
+      url.pathname === '/api/v1/notifications' &&
+      req.method() === 'GET' &&
+      url.searchParams.get('filter') === 'read' &&
+      url.searchParams.get('limit') === '1'
+    ) {
+      state.readChecks++;
+      expect(Boolean(req.headers()['authorization'])).toBe(true);
+      if (state.readCheckFailed) return send(error, 503);
+      if (state.expired) return send(error, 401);
+      return send({ items: state.items.filter((row) => row.readAt).slice(0, 1), nextCursor: null });
+    }
     state.calls.push({
       method: req.method(),
       path: url.pathname,
@@ -192,6 +207,54 @@ test.describe('Fase 2: notificaciones, contrato interceptado explícitamente', (
   });
 
   for (const theme of ['dark', 'light']) {
+    test(`${theme}: Eliminar leídas depende de existencia global, no del filtro ni página`, async ({
+      page,
+    }) => {
+      const state = await stub(page, []);
+      await page.goto('/notificaciones');
+      const remove = action(page, 'Eliminar leídas');
+      for (const filter of ['all', 'unread', 'read']) {
+        await screen(page).locator(`ion-segment-button[value="${filter}"]`).click();
+        await expect(action(page, 'Actualizar')).toBeEnabled();
+        await expect(remove).toBeDisabled();
+      }
+      state.items = [item(1), item(2)];
+      for (const filter of ['all', 'unread', 'read']) {
+        await screen(page).locator(`ion-segment-button[value="${filter}"]`).click();
+        await expect(action(page, 'Actualizar')).toBeEnabled();
+        await expect(remove).toBeDisabled();
+      }
+      // Read row beyond the first page; unread filter must still allow deletion.
+      state.items.push(item(3, true));
+      for (const filter of ['all', 'unread', 'read']) {
+        await screen(page).locator(`ion-segment-button[value="${filter}"]`).click();
+        await expect(remove).toBeEnabled();
+      }
+      await screen(page).locator('ion-segment-button[value="unread"]').click();
+      await remove.click();
+      await page
+        .getByRole('alertdialog')
+        .getByRole('button', { name: 'Eliminar leídas', exact: true })
+        .click();
+      await expect
+        .poll(() => state.calls.filter((call) => call.method === 'DELETE').length)
+        .toBe(1);
+      await expect(action(page, 'Actualizar')).toBeEnabled();
+      await expect(remove).toBeDisabled();
+      await expect(rows(page)).toHaveCount(2);
+      expect(state.calls.filter((call) => call.method === 'DELETE')).toHaveLength(1);
+      expect(state.readChecks).toBeGreaterThan(0);
+      await rows(page)
+        .first()
+        .getByRole('button', { name: /Marcar.*leída/i })
+        .click();
+      await expect(remove).toBeEnabled();
+      state.readCheckFailed = true;
+      await action(page, 'Actualizar').click();
+      await expect(action(page, 'Actualizar')).toBeEnabled();
+      await expect(remove).toBeDisabled();
+    });
+
     test(`${theme}: carga visible, error recuperable, reintento manual y vacío`, async ({
       page,
     }) => {

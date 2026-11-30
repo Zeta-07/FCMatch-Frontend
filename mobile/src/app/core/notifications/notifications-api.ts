@@ -24,8 +24,8 @@ export class NotificationsApi {
       cache: 'no-store' as const,
     };
   }
-  list(filter: NotificationFilter, cursor?: string) {
-    let params = new HttpParams().set('filter', filter).set('limit', 20);
+  list(filter: NotificationFilter, cursor?: string, limit = 20) {
+    let params = new HttpParams().set('filter', filter).set('limit', limit);
     if (cursor) params = params.set('cursor', cursor);
     return firstValueFrom(
       this.http.get<NotificationsPage>(this.base, { ...this.options(), params }),
