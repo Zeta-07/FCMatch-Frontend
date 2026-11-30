@@ -24,18 +24,17 @@ import type {
   NumericUsersPage,
 } from './types.gen';
 
-const PROTECTED = new HttpContextToken(() => false);
+export const PROTECTED = new HttpContextToken(() => false);
 export const identityInterceptor: HttpInterceptorFn = (req, next) => {
   const base = inject(API_BASE_URL);
   if (!(req.url === base || req.url.startsWith(`${base}/`))) return next(req);
   const session = inject(Session);
+  const revision = session.revision();
   return from(
     (async () => {
       const token = req.context.get(PROTECTED) ? await session.token() : '';
-      const revision = session.revision();
       const csrf = ['GET', 'HEAD', 'OPTIONS'].includes(req.method) ? '' : await session.proof();
-      if (req.context.get(PROTECTED) && revision !== session.revision())
-        throw new Error('SESSION_CHANGED');
+      if (revision !== session.revision()) throw new Error('SESSION_CHANGED');
       return {
         request: req.clone({
           withCredentials: true,
@@ -58,8 +57,11 @@ export const identityInterceptor: HttpInterceptorFn = (req, next) => {
       ),
     ),
     catchError((error: unknown) => {
-      if (error instanceof HttpErrorResponse && error.status === 403) session.forgetProof();
-      if (req.context.get(PROTECTED)) session.failed(error);
+      // An old request must not invalidate a newly authenticated account.
+      if (revision === session.revision()) {
+        if (error instanceof HttpErrorResponse && error.status === 403) session.forgetProof();
+        if (req.context.get(PROTECTED)) session.failed(error);
+      }
       return throwError(() => error);
     }),
   );

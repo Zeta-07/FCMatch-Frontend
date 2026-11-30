@@ -1,6 +1,17 @@
-# FCMatch Frontend — Fase 0
+# FCMatch Frontend
 
-> Estado vigente: Fase 1 aprobada funcional y visualmente; publicación e integración autorizadas con CI satisfactorio. [Expediente de cierre formal](docs/publicacion-fase-1-2026-11-29.md), [historia y límites](docs/cierre-fase-1-2026-11-28.md). Catálogo público y carga independiente verificados. Los apartados iniciales siguientes conservan la fotografía histórica de Fase 0/Etapa 1.
+> Estado vigente: Fase 1 cerrada formalmente; Fase 2 añade notificaciones persistentes en Web/móvil en una rama local, sin publicación. [Entrega, verificación y límites de Notificaciones](docs/fase-2-notificaciones.md), [cierre formal de Fase 1](docs/publicacion-fase-1-2026-11-29.md). Catálogo público y carga independiente verificados. Los apartados iniciales siguientes conservan la fotografía histórica de Fase 0/Etapa 1.
+
+## Fase 2 — Notificaciones internas
+
+Campana Web y pestaña móvil → `/notificaciones`: contador global, filtros, páginas con cursor, lectura individual/masiva y eliminación confirmada de leídas. Interfaz Arena Elite en ambos temas; Backend decide autenticación, destinatarios y permisos. Sin correo/push, datos de demostración en producción ni funciones adelantadas de Amigos/Torneos.
+
+```powershell
+node scripts/sync-identity.mjs --check
+node scripts/sync-notifications.mjs --check
+```
+
+Los modelos se copian desde el OpenAPI Backend; no se importan fuentes de otra aplicación en runtime. Para la aceptación real, se indica explícitamente el fixture de pruebas Backend y su BD aislada `_test`; instrucciones y evidencia en el informe de fase. Los destinos de módulos futuros muestran su indisponibilidad, no pantallas ficticias.
 
 ## Fase 1 — Etapa 1 local
 
@@ -16,7 +27,7 @@ Dos aplicaciones Angular + Ionic independientes: `web/` y `mobile/`. Cada una ti
 
 ## Ejecutar
 
-Requiere Node.js 26.13.0 LTS y npm 12.2.2. En el espacio de trabajo original, activa herramientas con `. ../tooling/activate.ps1`. Inicia previamente la API y PostgreSQL siguiendo el README del backend.
+Requiere Node.js 26.13.1 LTS y npm 12.2.3. En el espacio de trabajo original están en `.tools/node-v26.13.1-win-x64` del workspace; no se cambia el PATH global. Inicia previamente la API y PostgreSQL siguiendo el README del backend. `PUBLIC_API_BASE_URL` en el `.env` local de cada aplicación configura su API; la revisión aislada de Fase 2 usa `http://localhost:3002/api/v1`, sin credenciales en la configuración pública.
 
 ```powershell
 npm --prefix web ci

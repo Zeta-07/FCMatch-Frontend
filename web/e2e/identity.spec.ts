@@ -53,6 +53,7 @@ test.beforeEach(async ({ context }) => {
     if (url.pathname.endsWith('/health'))
       return send({ status: 'ok', service: 'fcmatch-api', database: 'connected' });
     if (url.pathname.endsWith('/csrf')) return send(proof());
+    if (url.pathname === '/api/v1/notifications/unread-count') return send({ unreadCount: 0 });
     if (url.pathname.endsWith('/login') || url.pathname.endsWith('/refresh')) return send(grant());
     if (url.pathname === '/api/v1/users')
       return send({

@@ -48,7 +48,7 @@ Fuente: `design-system/components/` y `design-system/styles/arena.scss`; copias 
 
 Web: cabecera de marca/navegación/tema; acceso asimétrico con hero amplio y formulario contenido. Recuperación, registro y acciones de cuenta extienden esa jerarquía sin duplicar lógica. Perfil con identidad protagonista y zonas reales de contenido. Pantallas estrechas reordenan, no recortan ni ocultan contenido para simular ajuste.
 
-Móvil: componentes y scroll nativos Ionic, cabecera compacta, un solo logo en login, contenido lineal y acciones alcanzables. Se conserva la navegación existente de Fase 1; no se simulan pestañas de torneos/amigos/notificaciones pendientes. No copiar el número de pestañas de una maqueta como autorización funcional. Espacios de teclado y safe areas no se validan como nativos con una captura de navegador.
+Móvil: componentes y scroll nativos Ionic, cabecera compacta, un solo logo en login, contenido lineal y acciones alcanzables. Fase 2 incorpora la pestaña funcional Notificaciones con contador, conservando Perfil, Buscar y Ajustes hasta las fases autorizadas de su reorganización. No se simulan Torneos ni Amigos pendientes. No copiar el número de pestañas de una maqueta como autorización funcional. Espacios de teclado y safe areas no se validan como nativos con una captura de navegador.
 
 AdminWeb: identidad común y shell técnico propio; únicamente estructura existente y conectividad. Sin cuentas administrativas nuevas, paneles estadísticos, CRUD, permisos o funciones de Fase 10. No reutiliza navegación del cliente.
 
@@ -59,6 +59,14 @@ La navegación actual de Fase 1 es transitoria: conforme se implementen y autori
 ### Acceso y verificación de correo
 
 El inicio de sesión Web/móvil no contiene un enlace independiente «Verificar correo». El registro conserva la verificación obligatoria y el acceso desde el enlace recibido. El aviso y reenvío contextual aparecen **solo** ante HTTP401 con código `EMAIL_VERIFICATION_REQUIRED`: el Backend lo emite únicamente después de comprobar contraseña válida, usuario vigente y ausencia de bloqueo, cuando el correo sigue pendiente. Contraseña incorrecta y cuenta inexistente conservan el mismo error genérico `UNAUTHENTICATED`, sin aviso ni reenvío. Cambiar correo o contraseña, iniciar otro intento o abandonar la pantalla invalida la confirmación contextual; volver al valor anterior no recupera un aviso obsoleto. No se concede sesión ni tokens antes de verificar. La acción conserva el endpoint de reenvío, CSRF, límites y componentes/estilos actuales, sin modificar tipografía o campos.
+
+### Notificaciones internas — Fase 2
+
+Campana Web y pestaña móvil llevan a la misma bandeja: titular deportivo, panel único, filtros Todas/No leídas/Leídas y filas Ionic. Estado de lectura expresado con texto además del acento; fechas en horario local y contador global recibido del Backend, independiente de la página. Un contador no disponible no se sustituye por un cero ficticio. Carga, error con reintento manual, vacío, paginación y confirmación de eliminación global son parte del diseño, no estados omitidos. Los botones sensibles explican que borrar leídas afecta también a otras páginas.
+
+La campana conserva un objetivo nativo de 44 px. La selección del segmento usa el token de acción para contrastar al menos 3:1; el texto sobre el indicador iOS usa `--color-on-primary`, mientras MD conserva el texto principal sobre su superficie. Al abandonar la bandeja se retira el contenido privado antes de que Ionic cachee/desacople la vista; al entrar se reconstruye y revalida. Las acciones que retiran filas recuperan foco en el encabezado sin afectar otra página o revisión de sesión.
+
+No hay datos sintéticos en la aplicación, creación pública de avisos, correo, push ni enlaces externos extraídos de payloads. Los eventos de negocio y sus destinos protegidos se incorporarán con sus módulos según el plan. Hasta entonces la bandeja real puede estar vacía; una referencia a un destino aún no implementado informa esa limitación sin simular Amigos, torneos o partidos. No se invoca Stitch ni se generan maquetas nuevas.
 
 ## 6. Accesibilidad y regresiones
 

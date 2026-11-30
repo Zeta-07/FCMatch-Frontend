@@ -79,6 +79,13 @@ export const routes: Routes = [
     loadComponent: () => import('./features/identity-tabs').then((m) => m.IdentityTabs),
     children: [
       {
+        path: 'notificaciones',
+        title: 'Notificaciones · FCMatch',
+        canActivate: [sessionGuard],
+        loadComponent: () =>
+          import('./features/notifications/notifications-page').then((m) => m.NotificationsPage),
+      },
+      {
         path: 'perfil',
         title: 'Mi perfil · FCMatch',
         canActivate: [sessionGuard],

@@ -14,12 +14,14 @@ import {
   settingsOutline,
   logInOutline,
   personAddOutline,
+  notificationsOutline,
 } from 'ionicons/icons';
 import { BrandLogo } from '../design/brand-logo';
 import { ThemeToggle } from '../design/theme-toggle';
 import { ArenaHero } from '../design/arena-hero';
 import { Session } from '../../core/session/session';
 import { CLIENT_PLATFORM } from './client-platform';
+import { Notifications } from '../../core/notifications/notifications';
 
 @Component({
   selector: 'fc-page-frame',
@@ -83,6 +85,22 @@ import { CLIENT_PLATFORM } from './client-platform';
             </nav>
           }
           <ion-buttons class="arena-header-actions">
+            @if (platform === 'web' && session.authenticated()) {
+              <ion-button
+                routerLink="/notificaciones"
+                class="notification-bell"
+                fill="clear"
+                [attr.aria-label]="notifications.countLabel()"
+                (focus)="notifications.refreshCount()"
+              >
+                <ion-icon [icon]="notificationsIcon" aria-hidden="true" />
+                @if (notifications.countReady()) {
+                  <span class="notification-count" aria-hidden="true">{{
+                    notifications.unreadCount()
+                  }}</span>
+                }
+              </ion-button>
+            }
             @if (publicView() && !session.authenticated()) {
               <ion-button routerLink="/iniciar-sesion" fill="clear" aria-label="Iniciar sesión">
                 @if (platform === 'mobile') {
@@ -131,9 +149,16 @@ import { CLIENT_PLATFORM } from './client-platform';
     ion-content {
       flex: 1;
     }
+    .notification-bell,
+    .notification-bell::part(native) {
+      min-width: 2.75rem;
+      min-height: 2.75rem;
+    }
   `,
 })
 export class PageFrame {
+  readonly notificationsIcon = notificationsOutline;
+  readonly notifications = inject(Notifications);
   readonly loginIcon = logInOutline;
   readonly registerIcon = personAddOutline;
   readonly backIcon = arrowBackOutline;
