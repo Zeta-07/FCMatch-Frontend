@@ -71,6 +71,10 @@ Los builds actuales conservan la advertencia de presupuesto inicial de 500 kB: W
 
 # Continuidad de revisión personal — 30/11/2026
 
+## Resolución autorizada del bloqueo de promoción
+
+El fallo de foco Web bloqueó la promoción #9 después de integrar develop; Backend ya tiene main y CI final satisfactorios. El propietario autoriza diagnóstico/corrección y continuación. Se demuestra una carrera de precondiciones del arnés con foco de entrada tardío; se corrige solo la prueba y se mantienen producción y aserciones. [Informe y límite de certeza sobre la traza histórica](correccion-foco-notificaciones-ci-2026-11-30.md). Los resultados y referencias de cierre se completan en los PR, sin recrear datos ni repetir controles de candidatos intactos. No iniciar Fase 3.
+
 ## Aprobación y cierre autorizado — 30/11/2026
 
 El propietario aprueba funcional y visualmente Fase 2. Antes de publicar solicita únicamente corregir «Eliminar leídas»: deshabilitado sin leídas eliminables, cualquiera que sea el filtro. La corrección consulta existencia global en la API actual y conserva la interfaz Arena Elite, permisos y continuidad. Pruebas específicas Web/móvil en oscuro/claro, más lectura/borrado y aislamiento de cuenta; la regresión completa queda a los controles requeridos de CI, sin repetirla localmente. Publicación y fusiones feature → develop → main autorizadas **solo con CI satisfactorio**; los resultados y SHA de integración se registran en los PR y Engram. Esta autorización no equivale por sí sola a una fusión realizada ni inicia Fase 3. AdminWeb recibe solo los modelos aditivos; Backend se publica antes de los clientes. Sin credenciales, archivos locales, bases, avatares ni datos personales en Git.

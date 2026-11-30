@@ -1,5 +1,9 @@
 # Decisiones técnicas — Fase 0
 
+## Foco de notificaciones: completar entrada antes de teclado — 30/11/2026
+
+El propietario autoriza resolver el bloqueo CI y completar el cierre. Se corrige exclusivamente la precondición del arnés: esperar el foco H1 de `ionViewDidEnter`, disponibilidad tras filtrar y foco real antes de Enter; cuatro aserciones adicionales, sin retirar/modificar las anteriores ni añadir reintentos. La sonda controlada demuestra Enter en H1, cero PATCH y dos filas con el orden anterior; con entrada sincronizada hay un PATCH, una fila y foco H2. Los CI originales no conservaron artefactos y la instrumentación Linux pasó: se documenta esta limitación, no una traza histórica inexistente. [Evidencia, límites y corrección](correccion-foco-notificaciones-ci-2026-11-30.md). Producción, Arena Elite y dataset persistente intactos; continuar fusiones solo con CI satisfactorio, sin Fase 3.
+
 ## Eliminar leídas: disponibilidad global confirmada — 30/11/2026
 
 Tras la aprobación funcional/visual de Fase 2, la única corrección solicitada deshabilita «Eliminar leídas» si no hay leídas eliminables, sin depender del filtro ni de la página visible. Se consulta el endpoint existente con `filter=read&limit=1` al actualizar y después de mutaciones; no se deduce del contador de no leídas ni se añade contrato/backend. Estado desconocido o consulta fallida mantiene la acción deshabilitada; las respuestas tardías siguen sujetas a las guardas de sesión/generación existentes. Se conservan confirmación, autoridad del Backend, estilos Arena Elite y datos persistentes. Pruebas específicas en ambos temas abarcan vacío, solo no leídas, leídas fuera de página/filtro, eliminación, lectura posterior y error de consulta. El propietario autoriza publicar/crear PR/fusionar a develop y main exclusivamente con todos los controles CI satisfactorios; no autoriza Fase 3.
