@@ -265,25 +265,81 @@ test('dark: foco vuelve a la bandeja tras marcar y abrir sin destino implementad
   page,
 }) => {
   await stub(page, 'dark');
-  await page.goto('/notificaciones');
-  await expect(rows(page)).toHaveCount(2);
-  await screen(page).locator('ion-segment-button[value="unread"]').click();
-  const heading = screen(page).getByRole('heading', { name: 'Notificaciones', exact: true });
-  const firstMark = rows(page).first().locator('ion-button').nth(1).locator('button');
-  await expect(firstMark).toBeEnabled();
-  await firstMark.focus();
-  await page.keyboard.press('Enter');
-  await expect(rows(page)).toHaveCount(1);
-  await expect(heading).toBeFocused();
-  const open = rows(page).first().locator('ion-button').first().locator('button');
-  await expect(open).toBeEnabled();
-  await open.focus();
-  await page.keyboard.press('Enter');
-  await expect(
-    screen(page).getByRole('status').filter({ hasText: 'Esta sección todavía no está disponible' }),
-  ).toBeVisible();
-  await expect(heading).toBeFocused();
-  await expect(page).toHaveURL(/\/notificaciones$/);
+  const requests: string[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.startsWith('/api/v1/notifications'))
+      requests.push(`${request.method()} ${url.pathname} ${url.search}`);
+  });
+  await page.addInitScript(() => {
+    const events: unknown[] = [];
+    Object.assign(window, { focusDiagnostic: events });
+    let focused: HTMLElement | undefined;
+    for (const type of ['focusin', 'focusout', 'keydown', 'click'])
+      document.addEventListener(
+        type,
+        (event) => {
+          const target = event.composedPath()[0] as HTMLElement;
+          const action = event
+            .composedPath()
+            .find((node) => node instanceof HTMLElement && node.tagName === 'ION-BUTTON') as
+            HTMLElement | undefined;
+          if (type === 'focusin') focused = target;
+          events.push({
+            at: performance.now(),
+            type,
+            key: (event as KeyboardEvent).key,
+            target: target.tagName,
+            action: action?.getAttribute('aria-label'),
+            actionDisabled: action?.getAttribute('disabled'),
+            nativeDisabled: target instanceof HTMLButtonElement ? target.disabled : undefined,
+            text: target.textContent?.trim().slice(0, 80),
+            connected: target.isConnected,
+            busy: document.querySelector('[aria-busy]')?.getAttribute('aria-busy'),
+          });
+        },
+        true,
+      );
+    new MutationObserver(() => {
+      if (focused && !focused.isConnected) {
+        events.push({ type: 'focused-node-detached', target: focused.tagName });
+        focused = undefined;
+      }
+    }).observe(document, { subtree: true, childList: true });
+  });
+  try {
+    await page.goto('/notificaciones');
+    await expect(rows(page)).toHaveCount(2);
+    await screen(page).locator('ion-segment-button[value="unread"]').click();
+    const heading = screen(page).getByRole('heading', { name: 'Notificaciones', exact: true });
+    const firstMark = rows(page).first().locator('ion-button').nth(1).locator('button');
+    await expect(firstMark).toBeEnabled();
+    await firstMark.focus();
+    await page.keyboard.press('Enter');
+    await expect(rows(page)).toHaveCount(1);
+    await expect(heading).toBeFocused();
+    const open = rows(page).first().locator('ion-button').first().locator('button');
+    await expect(open).toBeEnabled();
+    await open.focus();
+    await page.keyboard.press('Enter');
+    await expect(
+      screen(page)
+        .getByRole('status')
+        .filter({ hasText: 'Esta sección todavía no está disponible' }),
+    ).toBeVisible();
+    await expect(heading).toBeFocused();
+    await expect(page).toHaveURL(/\/notificaciones$/);
+  } finally {
+    console.info(
+      'FOCUS_DIAGNOSTIC',
+      JSON.stringify({
+        requests,
+        events: await page.evaluate(
+          () => (window as unknown as { focusDiagnostic: unknown[] }).focusDiagnostic,
+        ),
+      }),
+    );
+  }
 });
 
 test('dark: no anuncia vacío mientras POST relee la bandeja con demora explícita', async ({
