@@ -8,7 +8,7 @@ import { Feedback } from '../../shared/identity/feedback';
 import { IdentityApi, identityError } from '../../core/api/identity-api';
 import { Session } from '../../core/session/session';
 import type { NumericPublicProfile } from '../../core/api/types.gen';
-import { SearchReturn } from '../../shared/identity/search-return';
+import { SearchReturn, TournamentProfileReturn } from '../../shared/identity/search-return';
 
 @Component({
   imports: [PageFrame, ProfileDetails, Feedback, IonButton, RouterLink],
@@ -16,8 +16,8 @@ import { SearchReturn } from '../../shared/identity/search-return';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<fc-page-frame
     [publicView]="publicView"
-    [back]="searchBack() ? '/buscar' : ''"
-    [historyBack]="searchBack()"
+    [back]="returnTo()"
+    [historyBack]="!!returnTo()"
     ><section class="profile-page-layout">
       <h1>{{ publicView ? 'Perfil' : 'Mi perfil' }}</h1>
       @if (!publicView && session.profile()) {
@@ -60,11 +60,14 @@ export class ProfilePage extends AccessiblePage {
   readonly session = inject(Session);
   readonly publicView = this.route.snapshot.data['publicView'] === true;
   private readonly searchReturn = inject(SearchReturn);
+  private readonly tournamentReturn = inject(TournamentProfileReturn);
+  private readonly profileTarget = this.route.snapshot.paramMap.get('publicId') ?? '';
   searchBack() {
-    return (
-      this.publicView &&
-      this.searchReturn.read()?.target === this.route.snapshot.paramMap.get('publicId')
-    );
+    return this.publicView && this.searchReturn.read()?.target === this.profileTarget;
+  }
+  returnTo() {
+    if (!this.publicView) return '';
+    return this.searchBack() ? '/buscar' : this.tournamentReturn.origin(this.profileTarget);
   }
   readonly publicProfile = signal<NumericPublicProfile | undefined>(undefined);
   readonly busy = signal(false);

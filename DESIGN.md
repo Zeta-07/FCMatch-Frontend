@@ -70,6 +70,14 @@ No hay datos sintéticos en la aplicación, creación pública de avisos, correo
 
 ## 6. Accesibilidad y regresiones
 
+### Torneos — Fase 4, Bloque B
+
+El bloque autorizado añade Torneos a la barra Web y como primera pestaña móvil, conservando Buscar, Perfil, Ajustes y Notificaciones hasta sus fases de reorganización. No hay pestaña Amigos ficticia. El inicio por marca abre Torneos; el login normal conserva Perfil y el acceso desde invitación vuelve únicamente a una ruta local `/join/:code` validada.
+
+Las nuevas vistas extienden Arena Elite con paneles, titulares deportivos, listas y formularios Ionic: lista privada, configuración, vista general única, miembros/administración y confirmación de ingreso/espectador. Estados de carga/error/vacío, reintento y confirmaciones sensibles forman parte de la interfaz. Los roles se muestran con texto; el Backend sigue autorizando cada acción. No hay partidos, tablas, cuadros, estadísticas ficticias, invitaciones RF-09 ni botón funcional de inicio competitivo. El origen público Web configurable permite compartir desde móvil enlaces que abren el Web Cliente.
+
+La limpieza de DOM/datos al abandonar páginas Ionic y las guardas de revisión de sesión/generación se extienden al módulo. La UI de AdminWeb no cambia: solo recibe contrato y configuración compartida sin consumir funciones deportivas. Temas y logos permanecen idénticos, sin nuevos tokens de color ni recursos visuales externos.
+
 Foco visible en la parte nativa habilitada de Ionic, nombres accesibles, etiquetas persistentes, contraste objetivo AA sobre fondos reales y movimiento reducido. Validar oscuro/claro, teclado, 320/390/768/1440 px y reflow/zoom. No usar overflow oculto para esconder pérdida de contenido. Datos largos y errores pueden aumentar altura y deben poder desplazarse.
 
 Las capturas de referencia sirven para composición/materialidad, no para imponer datos falsos ni una altura fija. Comparación visual por inspección de la aplicación, no regeneración de maquetas. Reutilizar las suites existentes, incluyendo contraseñas/S7-B-001/S7-D-002; no bajar umbrales, relajar presupuestos o modificar workflows para obtener verde. Registrar advertencias de presupuesto y límites reales del chequeo de tipos E2E. Esta documentación no certifica WCAG global ni Android/iOS nativo.

@@ -3,6 +3,40 @@ import { sessionGuard } from './core/session/session-guard';
 
 export const routes: Routes = [
   {
+    path: 'join/:code',
+    title: 'Unirse al torneo · FCMatch',
+    loadComponent: () =>
+      import('./features/tournaments/join-tournament-page').then((m) => m.JoinTournamentPage),
+  },
+  {
+    path: 'espectador/:code',
+    title: 'Torneo · FCMatch',
+    data: { spectator: true },
+    loadComponent: () =>
+      import('./features/tournaments/join-tournament-page').then((m) => m.JoinTournamentPage),
+  },
+  {
+    path: 'torneos/crear',
+    title: 'Crear torneo · FCMatch',
+    canActivate: [sessionGuard],
+    loadComponent: () =>
+      import('./features/tournaments/tournament-form-page').then((m) => m.TournamentFormPage),
+  },
+  {
+    path: 'torneos/:id/editar',
+    title: 'Editar torneo · FCMatch',
+    canActivate: [sessionGuard],
+    loadComponent: () =>
+      import('./features/tournaments/tournament-form-page').then((m) => m.TournamentFormPage),
+  },
+  {
+    path: 'torneos/:id',
+    title: 'Torneo · FCMatch',
+    canActivate: [sessionGuard],
+    loadComponent: () =>
+      import('./features/tournaments/tournament-page').then((m) => m.TournamentPage),
+  },
+  {
     path: 'iniciar-sesion',
     title: 'Iniciar sesión · FCMatch',
     data: { mode: 'login' },
@@ -73,11 +107,18 @@ export const routes: Routes = [
     title: 'Conexión · FCMatch',
     loadComponent: () => import('./features/infrastructure/status-page').then((m) => m.StatusPage),
   },
-  { path: 'inicio', redirectTo: 'perfil', pathMatch: 'full' },
+  { path: 'inicio', redirectTo: 'torneos', pathMatch: 'full' },
   {
     path: '',
     loadComponent: () => import('./features/identity-tabs').then((m) => m.IdentityTabs),
     children: [
+      {
+        path: 'torneos',
+        title: 'Mis torneos · FCMatch',
+        canActivate: [sessionGuard],
+        loadComponent: () =>
+          import('./features/tournaments/tournaments-page').then((m) => m.TournamentsPage),
+      },
       {
         path: 'notificaciones',
         title: 'Notificaciones · FCMatch',
@@ -104,7 +145,7 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/identity/settings-page').then((m) => m.SettingsPage),
       },
-      { path: '', pathMatch: 'full', redirectTo: 'perfil' },
+      { path: '', pathMatch: 'full', redirectTo: 'torneos' },
     ],
   },
   { path: '**', redirectTo: 'perfil' },

@@ -20,7 +20,8 @@
     "node": ">=26.13.0 <27"
   },
   "overrides": {
-    "minimatch": "11.0.4"
+    "minimatch": "11.0.10",
+    "tar": "8.0.4"
   },
   "packageManager": "npm@12.2.3",
   "dependencies": {

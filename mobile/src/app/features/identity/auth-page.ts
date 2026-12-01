@@ -19,6 +19,7 @@ import { passwordValid } from '../../shared/identity/validators';
 import { IdentityApi, identityError, MAIL_ACCEPTED } from '../../core/api/identity-api';
 import { Session } from '../../core/session/session';
 import { ActionLink } from '../../core/session/action-link';
+import { tournamentReturn } from '../../core/session/tournament-return';
 
 @Component({
   imports: [PageFrame, TextField, Feedback, FormField, IonButton, RouterLink],
@@ -106,7 +107,8 @@ export class AuthPage extends AccessiblePage {
   private readonly session = inject(Session);
   private readonly router = inject(Router);
   private readonly link = inject(ActionLink);
-  readonly mode = inject(ActivatedRoute).snapshot.data['mode'] as 'login' | 'register' | 'forgot';
+  private readonly route = inject(ActivatedRoute);
+  readonly mode = this.route.snapshot.data['mode'] as 'login' | 'register' | 'forgot';
   readonly title =
     this.mode === 'login'
       ? 'Iniciar sesión'
@@ -166,7 +168,9 @@ export class AuthPage extends AccessiblePage {
         if (this.mode === 'login') {
           await this.session.login({ email: value.email.trim(), password: value.password });
           await this.router.navigateByUrl(
-            this.link.read('email-change') ? '/confirmar-cambio-correo' : '/perfil',
+            this.link.read('email-change')
+              ? '/confirmar-cambio-correo'
+              : (tournamentReturn(this.route.snapshot.queryParamMap.get('volver')) ?? '/perfil'),
             { replaceUrl: true },
           );
         } else {

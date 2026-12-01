@@ -94,7 +94,27 @@
   --ion-color-warning: var(--status-warning);
   --ion-color-danger: var(--status-danger);
   --ion-color-medium: var(--status-locked);
+  // Ionic overlays (alert/action-sheet/popover) resolve most surfaces, labels,
+  // borders and pressed states from its internal step scale. Without the full
+  // scale, dark mode fell back to light-mode greys and options became invisible.
+  --ion-overlay-background-color: var(--bg-surface);
   --ion-color-step-50: var(--bg-surface);
+  --ion-color-step-100: color-mix(in srgb, var(--text-primary) 8%, var(--bg-surface));
   --ion-color-step-150: var(--border-color);
+  --ion-color-step-200: color-mix(in srgb, var(--text-primary) 14%, var(--bg-surface));
+  --ion-color-step-250: color-mix(in srgb, var(--text-primary) 18%, var(--bg-surface));
+  --ion-color-step-300: var(--border-color);
+  --ion-color-step-350: color-mix(in srgb, var(--text-primary) 26%, var(--bg-surface));
+  --ion-color-step-400: var(--text-secondary);
+  --ion-color-step-450: color-mix(in srgb, var(--text-primary) 36%, var(--bg-surface));
+  --ion-color-step-500: var(--text-secondary);
+  --ion-color-step-550: var(--text-secondary);
   --ion-color-step-600: var(--text-secondary);
+  --ion-color-step-650: var(--text-secondary);
+  --ion-color-step-700: var(--text-secondary);
+  --ion-color-step-750: var(--text-secondary);
+  --ion-color-step-800: var(--text-primary);
+  --ion-color-step-850: var(--text-primary);
+  --ion-color-step-900: var(--bg-subtle);
+  --ion-color-step-950: var(--bg-primary);
 }
