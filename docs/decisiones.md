@@ -1,5 +1,11 @@
 # Decisiones técnicas — Fase 0
 
+## Fase 4 Bloque B — integración deportiva sin competición — 01/12/2026
+
+El propietario aprueba el Backend y autoriza Web/móvil con Torneos, respaldo coherente verificable antes de migrar desarrollo y revisión local posterior con servidores activos. Se conservan RF-09/Fase 3 pendientes, inicio competitivo y Fases 5–7 sin implementar. Solo commits locales, máximo dos subagentes, sin publicación ni cierre íntegro de Fase 4. [Informe y resultados](fase-4-bloque-b.md); operación correlativa en `FCMatch-Backend/docs/fase-4-bloque-b-operacion.md`.
+
+Se mantienen Arena Elite, temas/tokens/logo y navegación existente, añadiendo Torneos; Buscar no se mueve a Amigos inexistente. `PUBLIC_WEB_BASE_URL` permite compartir desde móvil enlaces al Web Cliente. El retorno de login se restringe a rutas locales `/join/:code` válidas, nunca URLs arbitrarias. Los roles solo controlan presentación, se descubren incluso fuera de la primera página de miembros y el Backend verifica toda mutación. No se trasladan reglas, cálculos o permisos definitivos a los clientes.
+
 ## Foco de notificaciones: completar entrada antes de teclado — 30/11/2026
 
 El propietario autoriza resolver el bloqueo CI y completar el cierre. Se corrige exclusivamente la precondición del arnés: esperar el foco H1 de `ionViewDidEnter`, disponibilidad tras filtrar y foco real antes de Enter; cuatro aserciones adicionales, sin retirar/modificar las anteriores ni añadir reintentos. La sonda controlada demuestra Enter en H1, cero PATCH y dos filas con el orden anterior; con entrada sincronizada hay un PATCH, una fila y foco H2. Los CI originales no conservaron artefactos y la instrumentación Linux pasó: se documenta esta limitación, no una traza histórica inexistente. [Evidencia, límites y corrección](correccion-foco-notificaciones-ci-2026-11-30.md). Producción, Arena Elite y dataset persistente intactos; continuar fusiones solo con CI satisfactorio, sin Fase 3.
