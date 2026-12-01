@@ -19,6 +19,20 @@ Node local 26.14.0 LTS y npm 12.2.3. Web/móvil presentan auditoría inicial sin
 - El móvil comparte enlaces al origen Web configurable `PUBLIC_WEB_BASE_URL`; en revisión local se usa `http://localhost:4200`. Valor público, sin credenciales. Las fechas se envían UTC y se muestran en hora local.
 - Fuentes canónicas Web distribuidas por `sync-tournaments.mjs`, identidades y estilos mediante scripts existentes. Sin imports de fuentes entre aplicaciones/repositorios, sin tokens ni colores nuevos.
 
+## Corrección global de selectores emergentes — 02/12/2026
+
+La revisión visual detectó que la corrección anterior no resolvía los diálogos abiertos. **Causa raíz:** el tema solo definía parte de la escala interna `--ion-color-step-*` de Ionic. Los overlays (alert del selector, action sheet, popover) componen fondo, títulos, etiquetas de opción, radios, separadores y estados pulsados con esa escala; al faltar pasos, Ionic aplicaba grises de tema claro sobre el fondo oscuro (etiquetas de opción con `step-850`, mensajes con `step-550`, hover con `step-100`), dejándolos casi invisibles. No era un problema del formulario.
+
+Corrección en estilos compartidos, sin parches por pantalla:
+
+- `themes.scss` (idéntico en los tres clientes): escala completa de pasos derivada de `--text-primary`, `--text-secondary`, `--border-color` y superficies del tema mediante `color-mix`, más `--ion-overlay-background-color: var(--bg-surface)`. Sirve a ambos temas y a cualquier componente Ionic.
+- `design-system/styles/arena.scss` (compartido Web/móvil/Admin): fondo, texto, tipografía y estados de `ion-alert`, `ion-popover` y `ion-action-sheet` con tokens Arena Elite; botones, hover/foco y opción seleccionada usan `--arena-action`/`--bg-subtle`.
+- El módulo de torneos deja de duplicar pasos y conserva solo superficie, borde, color y placeholder de sus controles.
+
+Se elimina la duplicación local anterior. Los radios de la caja emergente pertenecen al contenedor interno de Ionic (4 px MD/13 px iOS) y no exponen variable pública; no se fuerzan estilos sobre el shadow DOM. Bordes, separadores, tipografía, fondos y estados sí quedan alineados.
+
+Verificación: capturas reales del selector abierto en ambos clientes, temas y modos (`select-visual-web2`, `select-visual-mobile`), inspeccionadas; `tournaments.spec` **8/8** Web y **8/8** móvil; lint, formato, sincronización y builds correctos; AdminWeb **12/12** tras recibir los mismos estilos compartidos. Sin cambios de formularios, dependencias ni Backend.
+
 ## Correcciones de revisión personal — 02/12/2026
 
 El propietario revisó la entrega local y señaló seis ajustes. Se corrigen solo Web/móvil con el sistema Arena Elite y sin dependencias nuevas ni cambios de Backend:

@@ -313,6 +313,17 @@ test.describe('Torneos F4: transporte interceptado explícito, no aceptación ba
           await select.click();
           const overlay = page.locator('ion-alert:visible');
           await expect(overlay.getByRole('radio', { name: 'Liga', exact: true })).toBeVisible();
+          const visualDir = process.env['FCMATCH_TOURNAMENTS_VISUAL_DIR'];
+          if (visualDir) {
+            // Wait for Ionic's real enter animation instead of a fixed delay.
+            await overlay.evaluate((element) =>
+              Promise.all(element.getAnimations({ subtree: true }).map((item) => item.finished)),
+            );
+            await page.screenshot({
+              path: `${visualDir}/select-${theme}-${mode}-${width}.png`,
+              fullPage: false,
+            });
+          }
           await expect(
             overlay.getByRole('button', { name: 'Cancelar', exact: true }),
           ).toBeVisible();

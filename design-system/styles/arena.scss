@@ -156,3 +156,34 @@
     bottom: -20%;
   }
 }
+
+/* Ionic overlays share the Arena Elite surface tokens. Ionic does not expose
+   shadow parts for alerts, so only its documented variables are mapped here:
+   background, text, pressed states and separators inherit from the theme. */
+ion-alert,
+ion-popover {
+  --background: var(--bg-surface);
+  --backdrop-opacity: 0.55;
+  --ion-text-color: var(--text-primary);
+  color: var(--text-primary);
+  font-family: var(--ion-font-family);
+}
+
+ion-popover {
+  --box-shadow: var(--arena-shadow);
+}
+
+ion-action-sheet {
+  --background: var(--bg-surface);
+  --color: var(--text-primary);
+  --backdrop-opacity: 0.55;
+  --button-background: var(--bg-surface);
+  --button-color: var(--text-primary);
+  --button-background-selected: var(--bg-subtle);
+  --button-color-selected: var(--arena-action);
+  --button-background-hover: var(--bg-subtle);
+  --button-background-focused: var(--bg-subtle);
+  --button-background-activated: var(--bg-subtle);
+  color: var(--text-primary);
+  font-family: var(--ion-font-family);
+}
