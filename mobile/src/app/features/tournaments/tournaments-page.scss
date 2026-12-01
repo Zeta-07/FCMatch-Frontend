@@ -3,6 +3,13 @@
   height: 100%;
   min-width: 0;
 }
+
+// PageFrame owns this Ionic control; scope its touch target to tournament pages.
+:host ::ng-deep fc-page-frame .arena-back ion-button,
+:host ::ng-deep fc-page-frame .arena-back ion-button::part(native) {
+  min-width: 44px;
+  min-height: 44px;
+}
 .tournament-heading,
 .tournament-row,
 .actions {
