@@ -37,6 +37,7 @@ import { formatLabel, statusLabel, validTournamentCode } from './tournament-labe
             >Consultar torneo</ion-button
           >
         </div>
+        <fc-feedback [error]="codeError()" />
       </section>
       <section class="arena-panel" aria-labelledby="tournaments-heading">
         <div class="tournament-heading">
@@ -87,6 +88,7 @@ export class TournamentsPage extends TournamentPageBase {
   readonly items = signal<TournamentDetail[]>([]);
   readonly total = signal(0);
   readonly code = signal('');
+  readonly codeError = signal('');
   private page = 0;
   readonly status = statusLabel;
   readonly format = formatLabel;
@@ -95,6 +97,7 @@ export class TournamentsPage extends TournamentPageBase {
     this.total.set(0);
     this.page = 0;
     this.code.set('');
+    this.codeError.set('');
   }
   async load() {
     await this.run(async (valid) => {
@@ -118,8 +121,9 @@ export class TournamentsPage extends TournamentPageBase {
   }
   openCode() {
     const code = this.code().trim();
+    this.codeError.set('');
     if (!validTournamentCode(code)) {
-      this.error.set(
+      this.codeError.set(
         'Introduce un código válido de 32 caracteres: letras, números, guion o guion bajo.',
       );
       return;

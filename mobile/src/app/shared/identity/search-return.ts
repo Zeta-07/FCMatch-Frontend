@@ -12,6 +12,11 @@ export interface SearchSnapshot {
   scrollTop: number;
 }
 
+interface TournamentSnapshot {
+  target: string;
+  origin: string;
+}
+
 // One navigation snapshot, in memory only. Never restore another session's state.
 @Injectable({ providedIn: 'root' })
 export class SearchReturn {
@@ -32,6 +37,34 @@ export class SearchReturn {
     return this.session.authenticated() && value?.revision === this.session.revision()
       ? value
       : undefined;
+  }
+  clear() {
+    this.snapshot.set(undefined);
+  }
+}
+
+// Same in-memory, session-scoped pattern for a public profile opened from a tournament.
+@Injectable({ providedIn: 'root' })
+export class TournamentProfileReturn {
+  private readonly session = inject(Session);
+  private readonly snapshot = signal<(TournamentSnapshot & { revision: number }) | undefined>(
+    undefined,
+  );
+  constructor() {
+    effect(() => {
+      if (!this.session.authenticated()) this.clear();
+    });
+  }
+  save(target: string, origin: string) {
+    this.snapshot.set({ target, origin, revision: this.session.revision() });
+  }
+  origin(target: string) {
+    const value = this.snapshot();
+    return this.session.authenticated() &&
+      value?.revision === this.session.revision() &&
+      value.target === target
+      ? value.origin
+      : '';
   }
   clear() {
     this.snapshot.set(undefined);

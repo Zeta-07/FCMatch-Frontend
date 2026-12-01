@@ -17,7 +17,7 @@ export abstract class TournamentPageBase extends AccessiblePage {
   readonly api = inject(TournamentsApi);
   readonly session = inject(Session);
   private readonly detector = inject(ChangeDetectorRef);
-  private readonly pageHost = inject<ElementRef<HTMLElement>>(ElementRef);
+  protected readonly pageHost = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly visible = signal(false);
   readonly busy = signal(false);
   readonly error = signal('');

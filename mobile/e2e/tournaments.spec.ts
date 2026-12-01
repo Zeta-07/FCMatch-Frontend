@@ -281,11 +281,44 @@ test.describe('Torneos F4: transporte interceptado explícito, no aceptación ba
                 getComputedStyle(element).getPropertyValue('--background').trim().length > 0,
             ),
           ).toBe(true);
+          // Ionic falls back to fixed greys for the chevron and helper text when
+          // these steps are unmapped; the module maps both to Arena Elite tokens.
+          const selectColors = await select.evaluate((element) => {
+            const icon = element.shadowRoot?.querySelector('.select-icon');
+            const wrapper = element.shadowRoot?.querySelector('.select-wrapper');
+            const parse = (value: string) => {
+              const rgb = (value.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+              return value.startsWith('color(') ? rgb.map((channel) => channel * 255) : rgb;
+            };
+            const luminance = (rgb: number[]) =>
+              rgb
+                .map((value) => {
+                  const n = value / 255;
+                  return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
+                })
+                .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index]!, 0);
+            const foreground = luminance(parse(getComputedStyle(icon!).color));
+            const background = luminance(parse(getComputedStyle(wrapper!).backgroundColor));
+            return {
+              ratio:
+                (Math.max(foreground, background) + 0.05) /
+                (Math.min(foreground, background) + 0.05),
+              icon: getComputedStyle(icon!).color,
+              background: getComputedStyle(wrapper!).backgroundColor,
+              step500: getComputedStyle(element).getPropertyValue('--ion-color-step-500').trim(),
+              color: getComputedStyle(element).color,
+            };
+          });
+          expect(selectColors.ratio, JSON.stringify(selectColors)).toBeGreaterThanOrEqual(3);
           await select.click();
           const overlay = page.locator('ion-alert:visible');
           await expect(overlay.getByRole('radio', { name: 'Liga', exact: true })).toBeVisible();
+          await expect(
+            overlay.getByRole('button', { name: 'Cancelar', exact: true }),
+          ).toBeVisible();
+          await expect(overlay.getByRole('button', { name: 'OK', exact: true })).toHaveCount(0);
           await overlay.getByRole('radio', { name: 'Liga', exact: true }).click();
-          await overlay.getByRole('button', { name: /^(OK|Aceptar)$/ }).click();
+          await overlay.getByRole('button', { name: 'Aceptar', exact: true }).click();
           await expect(select).toContainText('Liga');
           await expect(form.getByText('Liga: 8–20.', { exact: false })).toBeVisible();
           await expect(
@@ -322,7 +355,13 @@ test.describe('Torneos F4: transporte interceptado explícito, no aceptación ba
         .getByRole('textbox', { name: 'Código del torneo', exact: true })
         .fill('bad code');
       await action(screen(page), 'Consultar torneo').click();
-      await expect(screen(page).getByRole('alert')).toContainText('32 caracteres');
+      await expect(
+        page.getByRole('region', { name: 'Unirse por código' }).getByRole('alert'),
+      ).toContainText('32 caracteres');
+      await expect(
+        page.getByRole('region', { name: 'Mis torneos' }).getByRole('alert'),
+      ).toHaveCount(0);
+      await expect(screen(page).locator('ion-item')).toHaveCount(21);
       await screen(page)
         .getByRole('textbox', { name: 'Código del torneo', exact: true })
         .fill(code);
@@ -436,8 +475,21 @@ test.describe('Torneos F4: transporte interceptado explícito, no aceptación ba
       const state = await stub(page, theme);
       const arrived = barrier();
       const release = barrier();
+      state.members = [member(1, true)];
       await page.goto(`/torneos/${uuid(1)}`);
       await ready(page, 'Copa de prueba 1');
+      await expect(detail(page).getByText('1 miembro en total.', { exact: false })).toBeVisible();
+      await detail(page).getByRole('link', { name: 'Participantes', exact: true }).click();
+      await expect(
+        detail(page).getByRole('heading', {
+          name: 'Participantes y equipo organizador',
+          exact: true,
+        }),
+      ).toBeFocused();
+      await detail(page).getByRole('link', { name: 'Resumen', exact: true }).click();
+      await expect(
+        detail(page).getByRole('heading', { name: 'Resumen', exact: true }),
+      ).toBeFocused();
       await action(detail(page), 'Cancelar torneo').click();
       await page
         .locator('ion-alert:visible')
@@ -487,8 +539,14 @@ test.describe('Torneos F4: transporte interceptado explícito, no aceptación ba
       await page.goto(`/torneos/${uuid(1)}`);
       await ready(page, 'Copa de prueba 1');
       await expect(detail(page).getByText('Roles actualizados.', { exact: false })).toBeVisible();
+      await expect(detail(page).getByText('2 miembros en total.', { exact: false })).toBeVisible();
       await expect(action(detail(page), 'Cancelar torneo')).toHaveCount(0);
       await expect(action(detail(page), 'Editar configuración')).toHaveCount(0);
+      await detail(page).getByRole('link', { name: 'Jugador1', exact: true }).click();
+      const goBack = page.getByRole('button', { name: 'Volver', exact: true });
+      await expect(goBack).toBeVisible();
+      await goBack.click();
+      await expect(page).toHaveURL(new RegExp(`/torneos/${uuid(1)}$`));
       await page.goto(`/torneos/${uuid(1)}/editar`);
       await expect(page.getByRole('alert')).toContainText('Solo el organizador');
       await expect(

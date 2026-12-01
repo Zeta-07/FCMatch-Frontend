@@ -103,6 +103,16 @@ ion-input {
   --background: var(--arena-input-surface);
   --border-radius: var(--arena-radius-control);
   --border-color: var(--ion-border-color);
+  // Ionic derives stacked labels and helper text from these steps; the theme
+  // only maps 50/150/600, so its grey fallback lost contrast on dark surfaces.
+  --ion-color-step-300: var(--border-color);
+  --ion-color-step-500: var(--text-secondary);
+  --ion-color-step-650: var(--text-secondary);
+  --ion-color-step-700: var(--text-secondary);
+  --ion-color-step-750: var(--text-secondary);
+  --color: var(--text-primary);
+  --placeholder-color: var(--text-secondary);
+  color: var(--text-primary);
   min-height: 56px;
 }
 dl {

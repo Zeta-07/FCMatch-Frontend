@@ -19,6 +19,19 @@ Node local 26.14.0 LTS y npm 12.2.3. Web/móvil presentan auditoría inicial sin
 - El móvil comparte enlaces al origen Web configurable `PUBLIC_WEB_BASE_URL`; en revisión local se usa `http://localhost:4200`. Valor público, sin credenciales. Las fechas se envían UTC y se muestran en hora local.
 - Fuentes canónicas Web distribuidas por `sync-tournaments.mjs`, identidades y estilos mediante scripts existentes. Sin imports de fuentes entre aplicaciones/repositorios, sin tokens ni colores nuevos.
 
+## Correcciones de revisión personal — 02/12/2026
+
+El propietario revisó la entrega local y señaló seis ajustes. Se corrigen solo Web/móvil con el sistema Arena Elite y sin dependencias nuevas ni cambios de Backend:
+
+1. **Contraste de selectores.** Diagnóstico: Ionic resuelve el chevron y los textos auxiliares del `ion-select` con `--ion-color-step-500/650/700`, y el borde con `-300`; el tema solo mapeaba `50/150/600`, así que usaba grises fijos (p. ej. `#595959` en iOS oscuro, ratio ≈ 3,0 sobre la superficie de entrada). El módulo de torneos mapea esos pasos a `--text-secondary`/`--border-color` y fija `--color`/`--placeholder-color`; la prueba mide contraste real del icono en modo iOS y MD, oscuro y claro, y exige ≥ 3:1.
+2. **Botones del selector.** `CANCEL`/`OK` provenían de las propiedades `cancelText`/`okText` de `ion-select` (no de `interfaceOptions`). Se fijan `Cancelar` y `Aceptar` en Insignia, Formato y Modalidad; la prueba verifica ambos textos y la ausencia de `OK`.
+3. **Controles internos del torneo.** Los enlaces Resumen/Participantes/Administración usaban `href="#…"`, que no desplaza el contenedor propio de `ion-content`. Ahora previenen la navegación y desplazan la sección dentro de la página, moviendo el foco a su encabezado; la prueba verifica el foco tras cada control. El contenido sigue limitado al alcance de Fase 4 (sin partidos, cuadros ni inicio competitivo).
+4. **Regreso del perfil público.** Se reutiliza el patrón de Buscar con un snapshot en memoria y por sesión: al abrir un miembro desde el torneo se recuerda el origen y el perfil muestra Volver al torneo; el snapshot se descarta al volver. Buscar conserva su comportamiento.
+5. **Errores separados.** El código inválido de «Unirse por código» tiene su propio estado y alerta en esa sección; el listado «Mis torneos» mantiene su error y reintento independientes. La prueba comprueba que el fallo de código no aparece en Mis torneos.
+6. **Concordancia.** El total de miembros usa singular (`1 miembro`) y plural (`N miembros`); pruebas cubren ambos.
+
+Verificación ejecutada solo sobre lo afectado: `tournaments.spec.ts` **8/8** en Web y **8/8** en móvil; aceptación real `tournaments-real.spec.ts` **4/4** en cada cliente (PostgreSQL `_test` aislado, detenido después); lint, formato, sincronización y builds correctos. Evidencias `.local/fase4b-*`. Los servidores de revisión se reinician con `config.json` hacia API personal `3004`. No se repiten las suites intactas ni se presentan como ejecución única. Sigue sin publicarse ni iniciarse Fase 5.
+
 ## Verificación y entrega local para revisión
 
 ### Finalización local tras el apagado

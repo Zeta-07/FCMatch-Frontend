@@ -15,6 +15,7 @@ import { WEB_CLIENT_URL } from '../../core/api/api-base-url';
 import { PageFrame } from '../../shared/identity/page-frame';
 import { Feedback } from '../../shared/identity/feedback';
 import { TournamentPageBase } from './tournament-page-base';
+import { TournamentProfileReturn } from '../../shared/identity/search-return';
 import { formatLabel, statusLabel } from './tournament-labels';
 
 @Component({
@@ -37,9 +38,14 @@ import { formatLabel, statusLabel } from './tournament-labels';
       }
       @if (tournament(); as item) {
         <nav class="tournament-nav" aria-label="Secciones del torneo">
-          <a href="#tournament-summary">Resumen</a><a href="#tournament-members">Participantes</a>
+          <a href="#tournament-summary" (click)="goTo('tournament-summary', $event)">Resumen</a
+          ><a href="#tournament-members" (click)="goTo('tournament-members', $event)"
+            >Participantes</a
+          >
           @if (owner()) {
-            <a href="#tournament-admin">Administración</a>
+            <a href="#tournament-admin" (click)="goTo('tournament-admin', $event)"
+              >Administración</a
+            >
           }
         </nav>
         <section class="arena-panel" id="tournament-summary" aria-labelledby="summary-heading">
@@ -124,7 +130,7 @@ import { formatLabel, statusLabel } from './tournament-labels';
         <section class="arena-panel" id="tournament-members" aria-labelledby="members-heading">
           <h2 id="members-heading">Participantes y equipo organizador</h2>
           <p>
-            {{ membersTotal() }} miembros en total.
+            {{ membersLabel() }}
             {{ actorKnown() ? 'Roles actualizados.' : 'Comprobando tu rol…' }}
           </p>
           <ion-list aria-label="Miembros del torneo">
@@ -133,7 +139,11 @@ import { formatLabel, statusLabel } from './tournament-labels';
                 ><div class="tournament-row">
                   <div class="tournament-copy">
                     <h3>
-                      <a [routerLink]="['/usuarios', member.publicNumber]">{{ member.username }}</a>
+                      <a
+                        [routerLink]="['/usuarios', member.publicNumber]"
+                        (click)="rememberProfile(member.publicNumber, $event)"
+                        >{{ member.username }}</a
+                      >
                     </h3>
                     <p>ID {{ member.publicNumber }}</p>
                     <p>
@@ -237,6 +247,32 @@ export class TournamentPage extends TournamentPageBase {
   });
   readonly status = statusLabel;
   readonly format = formatLabel;
+  private readonly profileReturn = inject(TournamentProfileReturn);
+  membersLabel() {
+    const total = this.membersTotal();
+    return `${total} ${total === 1 ? 'miembro' : 'miembros'} en total.`;
+  }
+  goTo(id: string, event: Event) {
+    event.preventDefault();
+    const section = this.pageHost.nativeElement.querySelector<HTMLElement>(`#${id}`);
+    if (!section) return;
+    section.scrollIntoView({ block: 'start' });
+    const heading = section.querySelector<HTMLElement>('h2');
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    }
+  }
+  rememberProfile(publicNumber: string, event: MouseEvent) {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
+      return;
+    this.profileReturn.save(publicNumber, `/torneos/${this.id}`);
+  }
+  override ionViewWillEnter() {
+    // A consumed return link must not leak into an unrelated public profile later.
+    this.profileReturn.clear();
+    super.ionViewWillEnter();
+  }
   private memberPage = 0;
   get id() {
     return this.route.snapshot.paramMap.get('id') ?? '';
