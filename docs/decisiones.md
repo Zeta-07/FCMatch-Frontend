@@ -1,5 +1,21 @@
 # Decisiones técnicas — Fase 0
 
+## Fase 4 Bloque B — integración deportiva sin competición — 01/12/2026
+
+El propietario aprueba el Backend y autoriza Web/móvil con Torneos, respaldo coherente verificable antes de migrar desarrollo y revisión local posterior con servidores activos. Se conservan RF-09/Fase 3 pendientes, inicio competitivo y Fases 5–7 sin implementar. Solo commits locales, máximo dos subagentes, sin publicación ni cierre íntegro de Fase 4. [Informe y resultados](fase-4-bloque-b.md); operación correlativa en `FCMatch-Backend/docs/fase-4-bloque-b-operacion.md`.
+
+Se mantienen Arena Elite, temas/tokens/logo y navegación existente, añadiendo Torneos; Buscar no se mueve a Amigos inexistente. `PUBLIC_WEB_BASE_URL` permite compartir desde móvil enlaces al Web Cliente. El retorno de login se restringe a rutas locales `/join/:code` válidas, nunca URLs arbitrarias. Los roles solo controlan presentación, se descubren incluso fuera de la primera página de miembros y el Backend verifica toda mutación. No se trasladan reglas, cálculos o permisos definitivos a los clientes.
+
+Las vistas nuevas renderizan su contenido condicionado durante la entrada Ionic. La instrumentación detecta el H1 conectado pero sin rectángulos porque `ion-content` aún no había creado sus slots. `TournamentPageBase` conserva el render explícito y espera una vez el método público `getScrollElement()` antes del foco, comprobando generación, sesión y actividad al resolver. No se cambia `AccessiblePage` global ni se introducen sleeps/retries. El caso focal canónico pasa; esto no sustituye las verificaciones funcionales pendientes registradas en el informe.
+
+## Selectores emergentes Ionic — 02/12/2026
+
+Los diálogos de selección se veían con fondos claros y opciones ilegibles en modo oscuro. La causa no estaba en las pantallas: el tema mapeaba solo tres pasos de `--ion-color-step-*`, y los overlays de Ionic usan el resto de la escala (etiqueta de opción, mensaje, borde del radio, hover y separadores) con fallbacks de tema claro. Se define la escala completa en `themes.scss` a partir de los tokens del tema con `color-mix` (sin colores fijos nuevos) y se añade `--ion-overlay-background-color`. En `arena.scss` se asignan fondo, texto, tipografía y estados de alert, action sheet y popover a tokens Arena Elite. Alcance global y compartido por los tres clientes; los formularios no cambian. Ionic no expone variable para el radio interno de la caja (4 px MD/13 px iOS), por lo que ese valor permanece nativo y no se interviene el shadow DOM. Contraste verificado con capturas reales del selector abierto en Web/móvil, ambos temas y modos, además de la prueba automática del icono. Evidencia en `fase-4-bloque-b.md`.
+
+## Correcciones de la revisión del propietario — 02/12/2026
+
+Se ajustan seis puntos sin rediseño ni dependencias: contraste de los selectores Ionic (pasos `--ion-color-step-300/500/650/700/750` mapeados a tokens del tema), textos de botones del selector (`cancelText`/`okText` de `ion-select`), navegación interna real dentro de `ion-content` con foco al encabezado, retorno al torneo desde el perfil público mediante el patrón de snapshot de Buscar, error de código separado del listado y concordancia singular/plural de miembros. Solo se ejecutan las pruebas del módulo y la aceptación real; resultados en `fase-4-bloque-b.md`. Sin cambios de Backend, publicación ni Fase 5.
+
 ## Foco de notificaciones: completar entrada antes de teclado — 30/11/2026
 
 El propietario autoriza resolver el bloqueo CI y completar el cierre. Se corrige exclusivamente la precondición del arnés: esperar el foco H1 de `ionViewDidEnter`, disponibilidad tras filtrar y foco real antes de Enter; cuatro aserciones adicionales, sin retirar/modificar las anteriores ni añadir reintentos. La sonda controlada demuestra Enter en H1, cero PATCH y dos filas con el orden anterior; con entrada sincronizada hay un PATCH, una fila y foco H2. Los CI originales no conservaron artefactos y la instrumentación Linux pasó: se documenta esta limitación, no una traza histórica inexistente. [Evidencia, límites y corrección](correccion-foco-notificaciones-ci-2026-11-30.md). Producción, Arena Elite y dataset persistente intactos; continuar fusiones solo con CI satisfactorio, sin Fase 3.

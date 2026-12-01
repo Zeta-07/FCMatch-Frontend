@@ -1284,6 +1284,16 @@ test('sesión: un 401 retira datos propios y solicita acceso sin reintentar la o
 test('apariencia: controles sincronizados y páginas cacheadas conservan el tema', async ({
   page,
 }) => {
+  await page.route(/\/api\/v1\/tournaments(?:\?.*)?$/, (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    return route.fulfill({
+      json: { page: 1, limit: 20, total: 0, items: [] },
+      headers: {
+        'Access-Control-Allow-Origin': route.request().headers()['origin'] ?? '',
+        'Access-Control-Allow-Credentials': 'true',
+      },
+    });
+  });
   await page.goto('/ajustes');
   await expect(page.locator('main fc-theme-toggle')).toHaveCount(0);
   await expect(page.locator('fc-theme-toggle:visible')).toHaveCount(1);
@@ -1292,9 +1302,11 @@ test('apariencia: controles sincronizados y páginas cacheadas conservan el tema
   for (const toggle of await page.locator('fc-theme-toggle:visible').all())
     await expect(toggle.getByRole('button')).toHaveAccessibleName('Activar tema oscuro');
   await page.getByRole('link', { name: 'Inicio de FCMatch', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Mi perfil', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Tu próxima competición.', exact: true }),
+  ).toBeVisible();
   await page
-    .locator('app-profile-page')
+    .locator('app-tournaments-page:visible')
     .getByRole('button', { name: 'Activar tema oscuro', exact: true })
     .click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
