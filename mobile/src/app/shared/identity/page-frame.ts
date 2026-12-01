@@ -15,6 +15,7 @@ import {
   logInOutline,
   personAddOutline,
   notificationsOutline,
+  trophyOutline,
 } from 'ionicons/icons';
 import { BrandLogo } from '../design/brand-logo';
 import { ThemeToggle } from '../design/theme-toggle';
@@ -67,6 +68,11 @@ import { Notifications } from '../../core/notifications/notifications';
           </a>
           @if (platform === 'web' && session.authenticated()) {
             <nav aria-label="Principal" class="top-nav">
+              <a routerLink="/torneos" routerLinkActive="active" ariaCurrentWhenActive="page"
+                ><ion-icon [icon]="tournamentsIcon" aria-hidden="true" /><span class="nav-label"
+                  >Torneos</span
+                ></a
+              >
               <a routerLink="/buscar" routerLinkActive="active" ariaCurrentWhenActive="page"
                 ><ion-icon [icon]="searchIcon" aria-hidden="true" /><span class="nav-label"
                   >Buscar usuarios</span
@@ -157,6 +163,7 @@ import { Notifications } from '../../core/notifications/notifications';
   `,
 })
 export class PageFrame {
+  readonly tournamentsIcon = trophyOutline;
   readonly notificationsIcon = notificationsOutline;
   readonly notifications = inject(Notifications);
   readonly loginIcon = logInOutline;

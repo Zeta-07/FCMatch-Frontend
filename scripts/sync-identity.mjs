@@ -10,6 +10,7 @@ const files = [
   'core/session/action-link.ts',
   'core/session/session.ts',
   'core/session/session-guard.ts',
+  'core/session/tournament-return.ts',
 ];
 for (const folder of ['shared/identity', 'features/identity']) {
   for (const name of await readdir(resolve(root, 'web/src/app', folder)))

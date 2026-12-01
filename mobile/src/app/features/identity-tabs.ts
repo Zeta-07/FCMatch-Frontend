@@ -10,6 +10,7 @@ import {
   searchOutline,
   settingsOutline,
   notificationsOutline,
+  trophyOutline,
 } from 'ionicons/icons';
 import { Notifications } from '../core/notifications/notifications';
 
@@ -17,6 +18,11 @@ import { Notifications } from '../core/notifications/notifications';
   imports: [IonTabs, IonTabBar, IonTabButton, IonLabel, IonIcon, IonBadge],
   template: `<ion-tabs
     ><ion-tab-bar slot="bottom">
+      <ion-tab-button tab="torneos" href="/torneos"
+        ><ion-icon [icon]="tournaments" aria-hidden="true" /><ion-label
+          >Torneos</ion-label
+        ></ion-tab-button
+      >
       <ion-tab-button
         tab="notificaciones"
         href="/notificaciones"
@@ -64,6 +70,7 @@ import { Notifications } from '../core/notifications/notifications';
   `,
 })
 export class IdentityTabs {
+  readonly tournaments = trophyOutline;
   readonly notifications = inject(Notifications);
   readonly bell = notificationsOutline;
   readonly person = personOutline;
