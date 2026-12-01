@@ -204,6 +204,43 @@ async function geometry(page: Page, root: Locator) {
     expect(box?.width ?? 0, label).toBeGreaterThanOrEqual(44);
   }
 }
+async function overlayTextContrast(alert: Locator) {
+  const background = await alert
+    .locator('.alert-wrapper')
+    .evaluate((element) => getComputedStyle(element).backgroundColor);
+  const colorOf = (locator: Locator) =>
+    locator.evaluate((element) => getComputedStyle(element).color);
+  const [title, selected, unselected, cancel, accept] = await Promise.all([
+    colorOf(alert.locator('.alert-title')),
+    colorOf(alert.locator('.alert-radio-label').nth(0)),
+    colorOf(alert.locator('.alert-radio-label').nth(1)),
+    colorOf(alert.locator('.alert-button-inner').nth(0)),
+    colorOf(alert.locator('.alert-button-inner').last()),
+  ]);
+  const parse = (value: string) => {
+    const rgb = (value.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+    return value.startsWith('color(') ? rgb.map((channel) => channel * 255) : rgb;
+  };
+  const luminance = (value: string) =>
+    parse(value)
+      .map((channel) => {
+        const n = channel / 255;
+        return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
+      })
+      .reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index]!, 0);
+  const ratio = (foreground: string) => {
+    const a = luminance(foreground);
+    const b = luminance(background);
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  };
+  return {
+    title: ratio(title),
+    selected: ratio(selected),
+    unselected: ratio(unselected),
+    cancel: ratio(cancel),
+    accept: ratio(accept),
+  };
+}
 async function tokenContrast(root: Locator) {
   return root.evaluate((element) => {
     const probe = document.createElement('span');
@@ -313,6 +350,9 @@ test.describe('Torneos F4: transporte interceptado explícito, no aceptación ba
           await select.click();
           const overlay = page.locator('ion-alert:visible');
           await expect(overlay.getByRole('radio', { name: 'Liga', exact: true })).toBeVisible();
+          const wcag = await overlayTextContrast(overlay);
+          for (const [role, value] of Object.entries(wcag))
+            expect(value, `${role}: ${JSON.stringify(wcag)}`).toBeGreaterThanOrEqual(4.5);
           const visualDir = process.env['FCMATCH_TOURNAMENTS_VISUAL_DIR'];
           if (visualDir) {
             // Wait for Ionic's real enter animation instead of a fixed delay.

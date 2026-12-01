@@ -163,6 +163,10 @@
 ion-alert,
 ion-popover {
   --background: var(--bg-surface);
+  // Confirm buttons and the selected option use the primary colour; in the
+  // light theme the brand emerald does not reach 4.5:1 on white, so overlays
+  // use the accessible Arena action token instead.
+  --ion-color-primary: var(--arena-action);
   --backdrop-opacity: 0.55;
   --ion-text-color: var(--text-primary);
   color: var(--text-primary);
