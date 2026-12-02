@@ -132,13 +132,18 @@ export function tieView(
   const legs = matches
     .filter((match) => match.tieId === tie.id)
     .sort((a, b) => a.leg - b.leg)
-    .map((match) => ({
-      leg: match.leg,
-      label: legLabel(match.leg),
-      homeScore: match.homeScore,
-      awayScore: match.awayScore,
-      status: match.status,
-    }));
+    .map((match) => {
+      // La vuelta invierte localía. Se normaliza al orden del cruce para que
+      // ida, vuelta y partido adicional se lean siempre con la misma fila.
+      const homeFirst = match.homePublicId === tie.homePublicId;
+      return {
+        leg: match.leg,
+        label: legLabel(match.leg),
+        homeScore: homeFirst ? match.homeScore : match.awayScore,
+        awayScore: homeFirst ? match.awayScore : match.homeScore,
+        status: match.status,
+      };
+    });
   const totals = new Map<string, number>();
   for (const match of matches.filter(
     (item) => item.tieId === tie.id && item.status === 'confirmed',

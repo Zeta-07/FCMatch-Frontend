@@ -187,7 +187,8 @@ export class JoinTournamentPage extends TournamentPageBase {
     return publicId ? (this.names().get(publicId) ?? 'Participante') : '';
   }
   score(match: MatchView) {
-    return `${match.homeScore ?? '—'}–${match.awayScore ?? '—'}`;
+    if (match.homeScore === null || match.awayScore === null) return 'Sin resultado';
+    return `${match.homeScore}–${match.awayScore}`;
   }
   protected reset() {
     this.tournament.set(undefined);

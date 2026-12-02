@@ -192,6 +192,17 @@ ion-textarea {
   font-weight: 600;
 }
 
+.series-total {
+  margin-block: 0.75rem 0;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.series-total strong {
+  color: var(--text-secondary);
+  font-weight: 700;
+}
+
 .file-title {
   font-weight: 700;
 }

@@ -140,6 +140,10 @@ type AuditItem = {
         @if (series().length) {
           <section class="arena-panel" aria-labelledby="series-heading">
             <h2 id="series-heading">Serie</h2>
+            <p class="hint">
+              Cada partido muestra su local y visitante. El global se calcula siempre en el orden
+              del cruce: {{ seriesSides().home }}–{{ seriesSides().away }}.
+            </p>
             <ul class="leg-list">
               @for (legItem of series(); track legItem.id) {
                 <li class="leg-item">
@@ -154,12 +158,18 @@ type AuditItem = {
                     @if (legItem.homeScore !== null && legItem.awayScore !== null) {
                       {{ legItem.homeScore }}–{{ legItem.awayScore }}
                     } @else {
-                      Sin marcador
+                      Sin resultado
                     }
                   </span>
                 </li>
               }
             </ul>
+            @if (seriesTotals(); as totals) {
+              <p class="series-total">
+                <strong>Global:</strong> {{ totals.homeName }} {{ totals.home }}–{{ totals.away }}
+                {{ totals.awayName }}
+              </p>
+            }
           </section>
         }
         @if (item.status === 'pending' && isPlayer()) {
@@ -552,6 +562,47 @@ export class MatchPage extends TournamentPageBase {
   readonly tournament = signal<TournamentDetail | undefined>(undefined);
   readonly bracket = signal<Bracket | undefined>(undefined);
   readonly series = signal<MatchView[]>([]);
+  readonly seriesSides = computed(() => {
+    const tie = this.tie();
+    const first = this.series().find((row) => row.leg === 1) ?? this.series()[0];
+    return {
+      home: tie?.homePublicId
+        ? this.participantName(tie.homePublicId)
+        : (first?.homeUsername ?? 'Local'),
+      away: tie?.awayPublicId
+        ? this.participantName(tie.awayPublicId)
+        : (first?.awayUsername ?? 'Visitante'),
+    };
+  });
+  readonly seriesTotals = computed(() => {
+    const tie = this.tie();
+    const homeId = tie?.homePublicId;
+    const awayId = tie?.awayPublicId;
+    if (!homeId || !awayId) return null;
+    let home = 0;
+    let away = 0;
+    let count = 0;
+    for (const row of this.series()) {
+      if (row.status !== 'confirmed' || row.homeScore === null || row.awayScore === null) continue;
+      if (row.homePublicId === homeId) {
+        home += row.homeScore;
+        away += row.awayScore;
+      } else if (row.awayPublicId === homeId) {
+        home += row.awayScore;
+        away += row.homeScore;
+      } else {
+        continue;
+      }
+      count++;
+    }
+    if (!count) return null;
+    return {
+      home,
+      away,
+      homeName: this.participantName(homeId),
+      awayName: this.participantName(awayId),
+    };
+  });
   readonly members = signal<TournamentMember[]>([]);
   readonly profilePublicId = signal('');
   readonly evidence = signal<MatchEvidence | undefined>(undefined);
@@ -689,6 +740,11 @@ export class MatchPage extends TournamentPageBase {
   private actorNameOf(publicId: string | null) {
     if (!publicId) return 'Sistema';
     return this.members().find((member) => member.publicId === publicId)?.username ?? 'Usuario';
+  }
+  private participantName(publicId: string) {
+    return (
+      this.members().find((member) => member.publicId === publicId)?.username ?? 'Participante'
+    );
   }
   actorName(publicId: string | null) {
     return this.actorNameOf(publicId);

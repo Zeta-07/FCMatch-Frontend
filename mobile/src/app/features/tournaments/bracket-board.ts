@@ -22,8 +22,10 @@ type RoundView = {
   template: `@if (view().length) {
     <div class="bracket-frame" [class.dense]="dense()">
       <p class="bracket-hint" id="bracket-hint">
-        Desliza el cuadro en horizontal para recorrer las rondas. Cada cruce muestra ida, vuelta y,
-        si existe, el partido adicional.
+        Desliza el cuadro en horizontal para recorrer las rondas. Los marcadores de ida, vuelta y
+        partido adicional se leen siempre en el orden del cruce: primera fila–segunda fila. El
+        global se muestra etiquetado dentro de cada cruce. Un ganador pasa a la ronda siguiente
+        cuando se resuelven los dos cruces que la alimentan.
       </p>
       <div
         class="bracket-scroll"
@@ -35,7 +37,11 @@ type RoundView = {
       >
         <div class="bracket">
           @for (round of view(); track round.number) {
-            <section class="bracket-round" [attr.aria-label]="round.label">
+            <section
+              class="bracket-round"
+              [attr.aria-label]="round.label"
+              [style.--child-ties]="round.childTies"
+            >
               <h3 class="bracket-round-title">{{ round.label }}</h3>
               <div class="bracket-body">
                 @for (tie of round.ties; track tie.id) {
@@ -62,9 +68,6 @@ type RoundView = {
                         [title]="tie.homeName"
                         >{{ tie.homeName }}</span
                       >
-                      @if (tie.homeTotal !== null) {
-                        <span class="tie-total">{{ tie.homeTotal }}</span>
-                      }
                       @if (tie.winner === 'home') {
                         <ion-icon class="tie-winner" [icon]="winnerIcon" aria-hidden="true" /><span
                           class="visually-hidden"
@@ -84,9 +87,6 @@ type RoundView = {
                         [title]="tie.awayName"
                         >{{ tie.awayName }}</span
                       >
-                      @if (tie.awayTotal !== null) {
-                        <span class="tie-total">{{ tie.awayTotal }}</span>
-                      }
                       @if (tie.winner === 'away') {
                         <ion-icon class="tie-winner" [icon]="winnerIcon" aria-hidden="true" /><span
                           class="visually-hidden"
@@ -98,14 +98,22 @@ type RoundView = {
                       <span class="tie-state">{{ tie.statusLabel }}</span>
                       @if (tie.legs.length) {
                         @for (leg of tie.legs; track leg.leg) {
-                          <span class="tie-leg"
-                            >{{ leg.label }} {{ leg.homeScore ?? '—' }}–{{
-                              leg.awayScore ?? '—'
-                            }}</span
-                          >
+                          <span class="tie-leg">
+                            {{ leg.label }}
+                            @if (leg.homeScore !== null && leg.awayScore !== null) {
+                              {{ leg.homeScore }}–{{ leg.awayScore }}
+                            } @else {
+                              Sin resultado
+                            }
+                          </span>
                         }
                       } @else if (tie.note) {
                         <span class="tie-note">{{ tie.note }}</span>
+                      }
+                      @if (tie.homeTotal !== null && tie.awayTotal !== null) {
+                        <span class="tie-global"
+                          >Global {{ tie.homeTotal }}–{{ tie.awayTotal }}</span
+                        >
                       }
                     </p>
                   </article>
@@ -161,6 +169,10 @@ export class BracketBoard {
         : tie.winner === 'away'
           ? `, gana ${tie.awayName}`
           : '';
-    return `${tie.homeName} contra ${tie.awayName}. ${tie.statusLabel}${winner}.`;
+    const global =
+      tie.homeTotal !== null && tie.awayTotal !== null
+        ? `, global ${tie.homeTotal} a ${tie.awayTotal}`
+        : '';
+    return `${tie.homeName} contra ${tie.awayName}. ${tie.statusLabel}, marcadores en el orden ${tie.homeName} y ${tie.awayName}${global}${winner}.`;
   }
 }

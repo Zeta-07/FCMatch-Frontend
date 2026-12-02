@@ -7,13 +7,13 @@
   --col-gap: 2.25rem;
   --half-gap: 1.125rem;
   --col-w: 13rem;
-  --slot: 5.4rem;
+  --slot: 6.8rem;
   margin-block: 1rem 0.5rem;
 }
 
 .bracket-frame.dense {
   --col-w: 12rem;
-  --slot: 4.8rem;
+  --slot: 5.6rem;
 }
 
 .bracket-hint {
@@ -106,6 +106,8 @@
   position: absolute;
   left: calc(-1 * var(--half-gap));
   top: 50%;
+  /* Une los centros de los dos cruces que alimentan este. Sin --child-ties
+     la línea heredaba la altura de todo el cuadro y cruzaba otras tarjetas. */
   height: calc(var(--slots) * var(--slot) / var(--child-ties, 1));
   transform: translateY(-50%);
   border-left: 2px solid var(--border-color);
@@ -165,10 +167,10 @@
   font-style: italic;
 }
 
-.tie-total {
-  flex: 0 0 auto;
+.tie-global {
   font-variant-numeric: tabular-nums;
-  font-weight: 850;
+  font-weight: 800;
+  color: var(--text-primary);
 }
 
 .tie-winner {
@@ -227,17 +229,25 @@
   border: 0;
 }
 
+.bracket-frame.dense .bracket-tie {
+  font-size: 0.75rem;
+}
+
+.bracket-frame.dense .tie-avatar {
+  display: none;
+}
+
 @media (width <= 48rem) {
   .bracket-frame {
     --col-gap: 1.5rem;
     --half-gap: 0.75rem;
     --col-w: 11rem;
-    --slot: 5rem;
+    --slot: 6.2rem;
   }
 
   .bracket-frame.dense {
     --col-w: 10rem;
-    --slot: 4.4rem;
+    --slot: 5.2rem;
   }
 
   .bracket-scroll {

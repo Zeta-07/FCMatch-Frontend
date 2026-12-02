@@ -366,9 +366,6 @@ const matchFilters: { value: MatchStatus; label: string }[] = [
                             </p>
                             <p class="match-score">
                               <strong>{{ score(match) }}</strong>
-                              @if (match.confirmedAt) {
-                                <span>· Confirmado</span>
-                              }
                             </p>
                           </div>
                           <div class="actions">
@@ -612,7 +609,8 @@ export class TournamentPage extends TournamentPageBase {
     return roundLabel(this.bracket()?.rounds.length ?? 0, number);
   }
   score(match: MatchView) {
-    return `${match.homeScore ?? '—'}–${match.awayScore ?? '—'}`;
+    if (match.homeScore === null || match.awayScore === null) return 'Sin resultado';
+    return `${match.homeScore}–${match.awayScore}`;
   }
   private nameOf(publicId: string | null) {
     return publicId ? (this.names().get(publicId) ?? 'Participante') : '';
