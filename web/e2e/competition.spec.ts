@@ -413,11 +413,13 @@ async function stub(
       return answer(route, state.tournament);
     if (path.endsWith('/members')) {
       if (state.outsider) return failure(route, 403);
+      const pageNumber = Number(url.searchParams.get('page') ?? 1);
+      const limit = Number(url.searchParams.get('limit') ?? 50);
       return answer(route, {
-        page: 1,
-        limit: 50,
+        page: pageNumber,
+        limit,
         total: state.members.length,
-        items: state.members,
+        items: state.members.slice((pageNumber - 1) * limit, pageNumber * limit),
       });
     }
     if (path.endsWith('/bracket')) return answer(route, state.board);
@@ -571,13 +573,15 @@ test('organizador guarda siembra manual, reordena e inicia el cuadro', async ({ 
   await openTournament(page);
   await expect(page.getByRole('heading', { name: 'Competición', exact: true })).toBeVisible();
   await page.locator('ion-segment-button[value="manual"]').click();
-  await expect(page.getByRole('list', { name: 'Orden de siembra manual' })).toBeVisible();
+  await expect(
+    page.getByRole('list', { name: 'Organización manual de enfrentamientos' }),
+  ).toBeVisible();
   const first = page.locator('.seed-item').first();
   await first.getByRole('button', { name: /Bajar a/ }).click();
   await expect(page.locator('.seed-item').first()).toContainText('Jugador 2');
-  await page.getByRole('button', { name: 'Guardar siembra manual', exact: true }).click();
+  await page.getByRole('button', { name: 'Guardar organización manual', exact: true }).click();
   await expect(
-    page.getByRole('status').filter({ hasText: 'Siembra manual guardada' }).first(),
+    page.getByRole('status').filter({ hasText: 'Organización manual guardada' }).first(),
   ).toBeVisible();
   const seeding = state.calls.find((call) => call.path.endsWith('/seeding'));
   expect(seeding?.body).toMatchObject({ mode: 'manual' });
@@ -923,7 +927,9 @@ test('segmentos Ionic conservan contraste AA en ambos temas y modos', async ({ p
       expect(ratios.selected, `${mode} ${theme} seleccionado`).toBeGreaterThanOrEqual(4.5);
     }
     await page.locator('ion-segment-button[value="manual"]').click();
-    await expect(page.getByRole('list', { name: 'Orden de siembra manual' })).toBeVisible();
+    await expect(
+      page.getByRole('list', { name: 'Organización manual de enfrentamientos' }),
+    ).toBeVisible();
   }
 });
 
@@ -953,13 +959,109 @@ test('listado de partidos sin guiones pendientes ni Confirmado duplicado', async
   await stub(page);
   await openTournament(page);
   const list = page.getByRole('list', { name: 'Partidos del torneo' });
-  const pending = list.locator('ion-item').filter({ hasText: 'Jugador 3 vs Jugador 6' }).first();
-  await expect(pending).toContainText('Pendiente');
-  await expect(pending).toContainText('Sin resultado');
   const confirmed = list.locator('ion-item').filter({ hasText: 'Jugador 1 vs Jugador 8' }).first();
   await expect(confirmed).toContainText('Confirmado');
   const text = await confirmed.innerText();
   expect((text.match(/Confirmado/g) ?? []).length).toBe(1);
+  await expect(page.getByText('Mostrando 1–4 de 14', { exact: true })).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Paginación de partidos' })
+    .getByRole('button', { name: 'Página siguiente' })
+    .click();
+  const pending = list.locator('ion-item').filter({ hasText: 'Jugador 3 vs Jugador 6' }).first();
+  await expect(pending).toContainText('Pendiente');
+  await expect(pending).toContainText('Sin resultado');
+  await expect(page.getByText('Mostrando 5–8 de 14', { exact: true })).toBeVisible();
+});
+
+test('organización manual pagina de cuatro en cuatro y mueve entre páginas', async ({ page }) => {
+  const state = await stub(page, { status: 'open' });
+  await openTournament(page);
+  await page.locator('ion-segment-button[value="manual"]').click();
+  const list = page.getByRole('list', { name: 'Organización manual de enfrentamientos' });
+  await expect(list.locator('.seed-item')).toHaveCount(4);
+  const seedNavigation = page.getByRole('navigation', { name: 'Paginación de participantes' });
+  await expect(seedNavigation.getByText('Mostrando 1–4 de 8', { exact: true })).toBeVisible();
+  const pagination = seedNavigation;
+  await pagination.getByRole('button', { name: 'Página siguiente' }).click();
+  await expect(list.locator('.seed-item').first()).toContainText('Jugador 5');
+  await expect(list.locator('.seed-position').first()).toHaveText('5');
+  await pagination.getByRole('button', { name: 'Página anterior' }).click();
+  await list.getByRole('button', { name: 'Bajar a Jugador 4', exact: true }).click();
+  await expect(list.locator('.seed-item').first()).toContainText('Jugador 4');
+  await expect(list.locator('.seed-position').first()).toHaveText('5');
+  await pagination.getByRole('button', { name: 'Página anterior' }).click();
+  await expect(list.locator('.seed-item').last()).toContainText('Jugador 5');
+  await expect(list.locator('.seed-position').last()).toHaveText('4');
+  await page.getByRole('button', { name: 'Guardar organización manual', exact: true }).click();
+  const seeding = state.calls.find((call) => call.path.endsWith('/seeding'));
+  expect((seeding?.body as { memberIds: string[] } | undefined)?.memberIds).toEqual([
+    uuid(101),
+    uuid(102),
+    uuid(103),
+    uuid(105),
+    uuid(104),
+    uuid(106),
+    uuid(107),
+    uuid(108),
+  ]);
+});
+
+test('navegación interna usa botones con iconos, estado activo y acceso a Partidos', async ({
+  page,
+}) => {
+  await stub(page);
+  await openTournament(page);
+  const nav = page.getByRole('navigation', { name: 'Secciones del torneo' });
+  for (const name of ['Resumen', 'Competición', 'Partidos', 'Participantes', 'Administración'])
+    await expect(nav.getByRole('button', { name, exact: true })).toBeVisible();
+  const matches = nav.getByRole('button', { name: 'Partidos', exact: true });
+  await matches.click();
+  await expect(matches).toHaveAttribute('aria-current', 'location');
+  await expect(page.getByRole('heading', { name: 'Partidos', exact: true })).toBeFocused();
+  expect(await matches.evaluate((element) => getComputedStyle(element).textDecorationLine)).toBe(
+    'none',
+  );
+});
+
+test('cuadro: encabezados no fijos y tarjetas accesibles al desplazar', async ({ page }) => {
+  await stub(page);
+  await openTournament(page);
+  await page.setViewportSize({ width: 1440, height: 500 });
+  const bracket = page.locator('fc-bracket');
+  const scroll = bracket.locator('.bracket-scroll');
+  const dimensions = await scroll.evaluate((element) => ({
+    scrollHeight: element.scrollHeight,
+    clientHeight: element.clientHeight,
+  }));
+  expect(dimensions.scrollHeight).toBeGreaterThan(dimensions.clientHeight);
+  expect(
+    await bracket
+      .locator('.bracket-round-title')
+      .first()
+      .evaluate((element) => getComputedStyle(element).position),
+  ).toBe('static');
+  await scroll.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  const last = await bracket.locator('.bracket-tie').last().boundingBox();
+  const frame = await scroll.boundingBox();
+  expect(last).not.toBeNull();
+  expect(frame).not.toBeNull();
+  expect(last!.y + last!.height).toBeLessThanOrEqual(frame!.y + frame!.height + 2);
+});
+
+test('vuelve del partido con la página de partidos conservada', async ({ page }) => {
+  await stub(page);
+  await openTournament(page);
+  const pagination = page.getByRole('navigation', { name: 'Paginación de partidos' });
+  await pagination.getByRole('button', { name: 'Página siguiente' }).click();
+  await expect(page.getByText('Página 2 de 4', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Abrir partido', exact: true }).first().click();
+  await expect(page).toHaveURL(/\/partidos\//);
+  await page.goBack();
+  await expect(page.locator('app-tournament-page:visible')).toHaveCount(1);
+  await expect(page.getByText('Página 2 de 4', { exact: true })).toBeVisible();
 });
 
 test('el detalle de partido mantiene Torneos como sección activa', async ({ page }) => {

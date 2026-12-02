@@ -154,21 +154,23 @@ async function stub(page: Page, theme: 'dark' | 'light' = 'dark') {
     if (path === '/api/v1/tournaments' && request.method() === 'GET') {
       if (state.list) return state.list(route);
       const pageNumber = Number(url.searchParams.get('page') ?? 1);
+      const limit = Number(url.searchParams.get('limit') ?? 20);
       return answer(route, {
         page: pageNumber,
-        limit: 20,
+        limit,
         total: state.items.length,
-        items: state.items.slice((pageNumber - 1) * 20, pageNumber * 20),
+        items: state.items.slice((pageNumber - 1) * limit, pageNumber * limit),
       });
     }
     if (path.endsWith('/members')) {
       if (state.membersHook) return state.membersHook(route);
       const pageNumber = Number(url.searchParams.get('page') ?? 1);
+      const limit = Number(url.searchParams.get('limit') ?? 50);
       return answer(route, {
         page: pageNumber,
-        limit: 50,
+        limit,
         total: state.members.length,
-        items: state.members.slice((pageNumber - 1) * 50, pageNumber * 50),
+        items: state.members.slice((pageNumber - 1) * limit, pageNumber * limit),
       });
     }
     if (request.method() !== 'GET') {
@@ -300,7 +302,7 @@ test.describe('Torneos F4: transporte interceptado explícito, no aceptación ba
           await screen(page).getByRole('link', { name: 'Crear torneo', exact: true }).click();
           await ready(page, 'Tu torneo empieza aquí.');
           const form = page.locator('app-tournament-form-page:visible');
-          const name = form.getByRole('textbox', { name: 'Nombre del torneo', exact: true });
+          const name = form.getByRole('textbox', { name: 'Nombre del torneo *', exact: true });
           await name.focus();
           await page.keyboard.type('Copa accesible');
           await expect(name).toHaveValue('Copa accesible');
@@ -310,7 +312,7 @@ test.describe('Torneos F4: transporte interceptado explícito, no aceptación ba
           expect(contrast.text).toBeGreaterThanOrEqual(4.5);
           expect(contrast.secondary).toBeGreaterThanOrEqual(4.5);
           expect(contrast.action).toBeGreaterThanOrEqual(4.5);
-          const select = form.locator('ion-select[label="Formato"]');
+          const select = form.locator('ion-select[label="Formato *"]');
           await expect(select).toHaveClass(new RegExp(`(^|\\s)${mode}(\\s|$)`));
           expect(
             await select.evaluate(
@@ -371,7 +373,9 @@ test.describe('Torneos F4: transporte interceptado explícito, no aceptación ba
           await overlay.getByRole('radio', { name: 'Liga', exact: true }).click();
           await overlay.getByRole('button', { name: 'Aceptar', exact: true }).click();
           await expect(select).toContainText('Liga');
-          await expect(form.getByText('Liga: 8–20.', { exact: false })).toBeVisible();
+          await expect(
+            form.getByText('Liga: de 8 a 20 participantes.', { exact: false }),
+          ).toBeVisible();
           await expect(
             form.getByRole('button', { name: /Iniciar torneo|Invitar amigos/ }),
           ).toHaveCount(0);
@@ -398,9 +402,11 @@ test.describe('Torneos F4: transporte interceptado explícito, no aceptación ba
       state.list = undefined;
       state.items = Array.from({ length: 21 }, (_, index) => tournament(index + 1));
       await action(screen(page), 'Reintentar').click();
-      await expect(screen(page).locator('ion-item')).toHaveCount(20);
-      await action(screen(page), 'Cargar más torneos').click();
-      await expect(screen(page).locator('ion-item')).toHaveCount(21);
+      await expect(screen(page).locator('ion-item')).toHaveCount(4);
+      await expect(screen(page).getByText('Mostrando 1–4 de 21', { exact: true })).toBeVisible();
+      await action(screen(page), 'Página siguiente').click();
+      await expect(screen(page).locator('ion-item')).toHaveCount(4);
+      await expect(screen(page).getByText('Mostrando 5–8 de 21', { exact: true })).toBeVisible();
       expect(state.calls.some((call) => call.page === '2')).toBe(true);
       await screen(page)
         .getByRole('textbox', { name: 'Código del torneo', exact: true })
@@ -412,7 +418,7 @@ test.describe('Torneos F4: transporte interceptado explícito, no aceptación ba
       await expect(
         page.getByRole('region', { name: 'Mis torneos' }).getByRole('alert'),
       ).toHaveCount(0);
-      await expect(screen(page).locator('ion-item')).toHaveCount(21);
+      await expect(screen(page).locator('ion-item')).toHaveCount(4);
       await screen(page)
         .getByRole('textbox', { name: 'Código del torneo', exact: true })
         .fill(code);
@@ -439,16 +445,18 @@ test.describe('Torneos F4: transporte interceptado explícito, no aceptación ba
         member(1, true),
       ];
       state.membersHook = async (route) => {
-        const pageNumber = Number(new URL(route.request().url()).searchParams.get('page'));
+        const url = new URL(route.request().url());
+        const pageNumber = Number(url.searchParams.get('page'));
+        const limit = Number(url.searchParams.get('limit') ?? 50);
         if (pageNumber === 2) {
           arrived.release();
           await release.wait;
         }
         await answer(route, {
           page: pageNumber,
-          limit: 50,
+          limit,
           total: state.members.length,
-          items: state.members.slice((pageNumber - 1) * 50, pageNumber * 50),
+          items: state.members.slice((pageNumber - 1) * limit, pageNumber * limit),
         });
       };
       await page.goto(`/torneos/${uuid(1)}`);
@@ -460,9 +468,10 @@ test.describe('Torneos F4: transporte interceptado explícito, no aceptación ba
       await expect(
         detail(page).getByRole('heading', { name: 'Administración del torneo', exact: true }),
       ).toBeVisible();
-      await expect(detail(page).locator('ion-item')).toHaveCount(50);
-      await action(detail(page), 'Cargar más miembros').click();
-      await expect(detail(page).locator('ion-item')).toHaveCount(81);
+      await expect(detail(page).locator('ion-item')).toHaveCount(4);
+      for (let step = 0; step < 20; step++) await action(detail(page), 'Página siguiente').click();
+      await expect(detail(page).getByText('Página 21 de 21', { exact: true })).toBeVisible();
+      await expect(detail(page).locator('ion-item')).toHaveCount(1);
       await expect(
         detail(page).getByRole('link', { name: 'Jugador1', exact: true }),
       ).toHaveAttribute('href', '/usuarios/12345001');
@@ -529,15 +538,15 @@ test.describe('Torneos F4: transporte interceptado explícito, no aceptación ba
       state.members = [member(1, true)];
       await page.goto(`/torneos/${uuid(1)}`);
       await ready(page, 'Copa de prueba 1');
-      await expect(detail(page).getByText('1 miembro en total.', { exact: false })).toBeVisible();
-      await detail(page).getByRole('link', { name: 'Participantes', exact: true }).click();
+      await expect(detail(page).getByText('1 persona en total.', { exact: false })).toBeVisible();
+      await detail(page).getByRole('button', { name: 'Participantes', exact: true }).click();
       await expect(
         detail(page).getByRole('heading', {
           name: 'Participantes y equipo organizador',
           exact: true,
         }),
       ).toBeFocused();
-      await detail(page).getByRole('link', { name: 'Resumen', exact: true }).click();
+      await detail(page).getByRole('button', { name: 'Resumen', exact: true }).click();
       await expect(
         detail(page).getByRole('heading', { name: 'Resumen', exact: true }),
       ).toBeFocused();
@@ -589,8 +598,7 @@ test.describe('Torneos F4: transporte interceptado explícito, no aceptación ba
       state.members[1]!.isCollaborator = true;
       await page.goto(`/torneos/${uuid(1)}`);
       await ready(page, 'Copa de prueba 1');
-      await expect(detail(page).getByText('Roles actualizados.', { exact: false })).toBeVisible();
-      await expect(detail(page).getByText('2 miembros en total.', { exact: false })).toBeVisible();
+      await expect(detail(page).getByText('2 personas en total.', { exact: false })).toBeVisible();
       await expect(action(detail(page), 'Cancelar torneo')).toHaveCount(0);
       await expect(action(detail(page), 'Editar configuración')).toHaveCount(0);
       await detail(page).getByRole('link', { name: 'Jugador1', exact: true }).click();
@@ -601,7 +609,7 @@ test.describe('Torneos F4: transporte interceptado explícito, no aceptación ba
       await page.goto(`/torneos/${uuid(1)}/editar`);
       await expect(page.getByRole('alert')).toContainText('Solo el organizador');
       await expect(
-        page.getByRole('textbox', { name: 'Nombre del torneo', exact: true }),
+        page.getByRole('textbox', { name: 'Nombre del torneo *', exact: true }),
       ).toHaveCount(0);
       expect(state.calls.some((call) => call.method === 'PATCH')).toBe(false);
     });
@@ -638,4 +646,58 @@ test.describe('Torneos F4: transporte interceptado explícito, no aceptación ba
       ).toBe(false);
     });
   }
+});
+
+test('paginación oculta con cuatro elementos o menos', async ({ page }) => {
+  await stub(page, 'dark');
+  await page.goto('/torneos');
+  await ready(page, 'Tu próxima competición.');
+  await expect(page.getByRole('navigation', { name: 'Paginación de torneos' })).toHaveCount(0);
+});
+
+test('formulario: obligatorios, opcionales, rango y borrador', async ({ page }) => {
+  await stub(page, 'dark');
+  await page.goto('/torneos/crear');
+  await ready(page, 'Tu torneo empieza aquí.');
+  const form = page.locator('app-tournament-form-page:visible');
+  await expect(
+    form.getByText('* Campos obligatorios. Los campos sin asterisco son opcionales.'),
+  ).toBeVisible();
+  await expect(form.locator('ion-textarea[label="Descripción (opcional)"]')).toBeVisible();
+  await expect(form.locator('ion-select[label="Insignia (opcional)"]')).toBeVisible();
+  await expect(
+    form.locator('ion-input[label="Fecha de inicio (opcional, hora local)"]'),
+  ).toBeVisible();
+  await form.locator('ion-select[label="Formato *"]').click();
+  const overlay = page.locator('ion-alert:visible');
+  await overlay.getByRole('radio', { name: 'Liga', exact: true }).click();
+  await overlay.getByRole('button', { name: 'Aceptar', exact: true }).click();
+  const maximum = form.getByLabel('Máximo de participantes *');
+  await maximum.fill('25');
+  await page.keyboard.press('Tab');
+  await expect(
+    form.getByText('Liga admite entre 8 y 20 participantes.', { exact: false }),
+  ).toBeVisible();
+  await maximum.fill('12');
+  await page.keyboard.press('Tab');
+  await expect(
+    form.getByText('Liga admite entre 8 y 20 participantes.', { exact: false }),
+  ).toHaveCount(0);
+  await expect(form.getByRole('button', { name: 'Guardar borrador', exact: true })).toBeEnabled();
+});
+
+test('mis torneos conserva la página al volver del detalle', async ({ page }) => {
+  const state = await stub(page, 'dark');
+  state.items = Array.from({ length: 21 }, (_, index) => tournament(index + 1));
+  await page.goto('/torneos');
+  await ready(page, 'Tu próxima competición.');
+  await action(screen(page), 'Página siguiente').click();
+  await expect(screen(page).getByText('Mostrando 5–8 de 21', { exact: true })).toBeVisible();
+  await screen(page).getByRole('link', { name: 'Ver torneo', exact: true }).first().click();
+  await expect(page).toHaveURL(/\/torneos\/.+/);
+  await page.goBack();
+  await expect(
+    screen(page).getByRole('heading', { name: 'Tu próxima competición.' }),
+  ).toBeVisible();
+  await expect(screen(page).getByText('Mostrando 5–8 de 21', { exact: true })).toBeVisible();
 });
