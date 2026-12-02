@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import type {
   Bracket,
   MatchDetail,
@@ -13,6 +14,8 @@ import type {
 // confirmations) are never computed here; responses are explicit fixtures.
 const stamp = '2026-12-01T12:00:00.000Z';
 const code = 'abcdefghijklmnopqrstuvwxyz012345';
+const mobile =
+  (JSON.parse(readFileSync('package.json', 'utf8')) as { name: string }).name === 'fcmatch-mobile';
 const uuid = (n: number) => `f47ac10b-58cc-4372-a567-${String(n).padStart(12, '0')}`;
 const players = Array.from({ length: 8 }, (_, index) => index + 1);
 const playerName = (n: number) => `Jugador ${n}`;
@@ -72,7 +75,7 @@ function baseMatches(): MatchView[] {
     match(500, 11, 1, 1, 8, 'confirmed', 2, 1),
     match(501, 11, 2, 8, 1, 'confirmed', 1, 1),
     match(502, 12, 1, 4, 5, 'confirmed', 3, 0),
-    match(503, 12, 2, 5, 4, 'pending'),
+    match(503, 12, 2, 5, 4, 'reported', 3, 0),
     match(504, 13, 1, 3, 6, 'pending'),
     match(505, 13, 2, 6, 3, 'blocked'),
     match(506, 14, 1, 2, 7, 'reported', 2, 2),
@@ -858,3 +861,113 @@ for (const theme of ['dark', 'light'] as const) {
     }
   });
 }
+
+test('segmentos Ionic conservan contraste AA en ambos temas y modos', async ({ page }) => {
+  await stub(page, { status: 'open' });
+  for (const mode of ['md', 'ios'] as const) {
+    await page.goto(`/torneos/${uuid(900)}?ionic:mode=${mode}`);
+    await expect(page.locator('app-tournament-page:visible')).toHaveCount(1);
+    await expect(page.locator('ion-segment-button[value="random"]')).toBeVisible();
+    if (mode === 'ios') await expect(page.locator('html')).toHaveClass(/\bios\b/);
+    else await expect(page.locator('html')).toHaveClass(/\bmd\b/);
+    for (const theme of ['dark', 'light'] as const) {
+      await page.evaluate((value) => {
+        document.documentElement.dataset['theme'] = value;
+      }, theme);
+      // Ionic anima el color del botón durante 150 ms; medimos el estado final.
+      await page.waitForTimeout(250);
+      const ratios = await page.locator('ion-segment').evaluate((element) => {
+        const segment = element as HTMLElement;
+        const parse = (value: string) =>
+          (value.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number) as [number, number, number];
+        const luminance = ([r, g, b]: [number, number, number]) => {
+          const channel = (value: number) => {
+            const unit = value / 255;
+            return unit <= 0.03928 ? unit / 12.92 : ((unit + 0.055) / 1.055) ** 2.4;
+          };
+          return 0.2126 * channel(r!) + 0.7152 * channel(g!) + 0.0722 * channel(b!);
+        };
+        const contrast = (foreground: string, background: string) => {
+          const first = luminance(parse(foreground));
+          const second = luminance(parse(background));
+          return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+        };
+        const measure = (button: HTMLElement, selected: boolean) => {
+          const root = button.shadowRoot;
+          const text = getComputedStyle(
+            (root?.querySelector('.button-native') as HTMLElement | null) ?? button,
+          ).color;
+          let background = getComputedStyle(segment).backgroundColor;
+          if (selected && button.classList.contains('ios')) {
+            const pill = root?.querySelector(
+              '.segment-button-indicator-background',
+            ) as HTMLElement | null;
+            if (pill) background = getComputedStyle(pill).backgroundColor;
+          }
+          return contrast(text, background);
+        };
+        const buttons = Array.from(segment.querySelectorAll('ion-segment-button')) as HTMLElement[];
+        const selected = buttons.find((button) =>
+          button.classList.contains('segment-button-checked'),
+        );
+        const unselected = buttons.find(
+          (button) => !button.classList.contains('segment-button-checked'),
+        );
+        if (!selected || !unselected) throw new Error('El segmento debe tener una opción activa.');
+        return {
+          unselected: measure(unselected, false),
+          selected: measure(selected, true),
+        };
+      });
+      expect(ratios.unselected, `${mode} ${theme} no seleccionado`).toBeGreaterThanOrEqual(4.5);
+      expect(ratios.selected, `${mode} ${theme} seleccionado`).toBeGreaterThanOrEqual(4.5);
+    }
+    await page.locator('ion-segment-button[value="manual"]').click();
+    await expect(page.getByRole('list', { name: 'Orden de siembra manual' })).toBeVisible();
+  }
+});
+
+test('cuadro: ida y vuelta se leen en el orden del cruce y el global es explícito', async ({
+  page,
+}) => {
+  await stub(page);
+  await openTournament(page);
+  const bracket = page.locator('fc-bracket');
+  const resolved = bracket.locator('.bracket-tie').first();
+  await expect(resolved).toContainText('Global 3–2');
+  const series = bracket.locator('.bracket-tie').nth(1);
+  await expect(series).toContainText('Ida 3–0');
+  await expect(series).toContainText('Vuelta 0–3');
+  await expect(series).toContainText('Global 3–0');
+  expect(
+    await bracket
+      .locator('.bracket-round')
+      .nth(1)
+      .evaluate((element) => {
+        return getComputedStyle(element).getPropertyValue('--child-ties').trim();
+      }),
+  ).not.toBe('');
+});
+
+test('listado de partidos sin guiones pendientes ni Confirmado duplicado', async ({ page }) => {
+  await stub(page);
+  await openTournament(page);
+  const list = page.getByRole('list', { name: 'Partidos del torneo' });
+  const pending = list.locator('ion-item').filter({ hasText: 'Jugador 3 vs Jugador 6' }).first();
+  await expect(pending).toContainText('Pendiente');
+  await expect(pending).toContainText('Sin resultado');
+  const confirmed = list.locator('ion-item').filter({ hasText: 'Jugador 1 vs Jugador 8' }).first();
+  await expect(confirmed).toContainText('Confirmado');
+  const text = await confirmed.innerText();
+  expect((text.match(/Confirmado/g) ?? []).length).toBe(1);
+});
+
+test('el detalle de partido mantiene Torneos como sección activa', async ({ page }) => {
+  test.skip(mobile, 'La app móvil navega con pestañas fuera de la barra superior.');
+  await stub(page, { matchId: 504, account: 3 });
+  await openMatch(page, 504);
+  const navigation = page.getByRole('navigation', { name: 'Principal' });
+  const tournaments = navigation.getByRole('link', { name: 'Torneos', exact: true });
+  await expect(tournaments).toHaveAttribute('aria-current', 'page');
+  await expect(tournaments).toHaveClass(/\bactive\b/);
+});
