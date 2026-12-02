@@ -67,6 +67,9 @@ const PAN_STEP = 12;
     @if (busy()) {
       <p role="status">Procesando foto…</p>
     }
+    @if (loadError()) {
+      <p class="field-error" role="alert">{{ loadError() }}</p>
+    }
     @if (error()) {
       <p class="field-error" role="alert">{{ error() }}</p>
     }
@@ -177,6 +180,7 @@ export class AvatarEditor implements OnDestroy {
   readonly zoom = signal(1);
   readonly loading = signal(true);
   readonly ready = signal(false);
+  readonly loadError = signal('');
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
   private source?: ImageBitmap | HTMLImageElement;
@@ -295,6 +299,7 @@ export class AvatarEditor implements OnDestroy {
     this.releaseSource();
     this.ready.set(false);
     this.loading.set(true);
+    this.loadError.set('');
     this.zoom.set(1);
     this.offsetX = 0;
     this.offsetY = 0;
@@ -317,6 +322,7 @@ export class AvatarEditor implements OnDestroy {
     } catch {
       this.loading.set(false);
       this.ready.set(false);
+      this.loadError.set('No se pudo leer la imagen. Elige otra foto.');
     }
   }
 
