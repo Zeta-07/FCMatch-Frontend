@@ -257,3 +257,10 @@ Playwright comprueba los clientes contra API/PostgreSQL reales localmente. En CI
 Tras la revisión visual del propietario se comprobó que `Logo.png` tiene transparencia real: 2752 × 1536 píxeles, con 3 769 583 píxeles completamente transparentes y 70 884 parcialmente transparentes. El original y sus tres copias son binariamente idénticos. El rectángulo claro procedía de `background: var(--brand-background)` en `.brand-mark`, no del PNG ni de Ionic.
 
 Se retiran esa declaración y el token claro de ambos temas en los tres clientes. El logo se compone sobre el fondo de la página sin filtros, recoloreado, recorte, cambios de tamaño ni archivo derivado. Esta corrección sustituye únicamente la decisión anterior de añadir un soporte claro. Referencia cruzada: DT-005 de `FCMatch-AdminWeb/docs/decisiones.md`.
+
+## Imágenes de Fase 5 — una evidencia y editor de avatar (02/12/2026)
+
+- **Contrato.** Los modelos se copian del Backend y siguen idénticos en Web/móvil. Reportar o editar exige exactamente una evidencia PNG/JPEG/WebP; la lectura histórica admite dos imágenes y MIME anteriores. El avatar envía `file` y `crop` opcional como JSON estricto en píxeles ya orientados.
+- **Editor de avatar.** Componente compartido con recorte cuadrado 1:1, previsualización circular, arrastre, zoom por control/pellizco y respeto EXIF. Se envía la imagen original con la región elegida, sin guardarla ni recodificarla en el cliente. Cancelar no realiza peticiones y conserva el avatar; un fallo mantiene la foto anterior y deja reintentar.
+- **Evidencia.** La previsualización usa `object-fit: contain` para no recortar; se puede sustituir o quitar antes de enviar. La galería conserva los reportes históricos de dos imágenes.
+- **Migración.** La migración aditiva MIME se aplicó tras respaldar personal/demo y verificar la restauración de los `pg_dump` en bases temporales; también se registró un inventario SHA-256 de los objetos S3.
