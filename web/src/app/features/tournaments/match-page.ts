@@ -176,8 +176,8 @@ type AuditItem = {
           <section class="arena-panel" aria-labelledby="report-heading">
             <h2 id="report-heading">Reportar resultado</h2>
             <p class="hint">
-              Adjunta una o dos imágenes PNG o JPG de hasta 5 MiB cada una. El rival podrá confirmar
-              o disputar; sin respuesta, el resultado se confirma a las 24 horas.
+              Adjunta una imagen PNG, JPG o WebP de hasta 5 MiB. El rival podrá confirmar o
+              disputar; sin respuesta, el resultado se confirma a las 24 horas.
             </p>
             <div class="form-grid">
               <p class="hint">
@@ -204,17 +204,16 @@ type AuditItem = {
                 />
               </div>
               <div class="file-field">
-                <span class="file-title">Evidencias (1 o 2 imágenes)</span>
+                <span class="file-title">Evidencia (1 imagen)</span>
                 <input
                   #reportInput
                   class="visually-hidden"
                   id="report-evidence"
                   type="file"
-                  accept="image/png,image/jpeg"
-                  multiple
+                  accept="image/png,image/jpeg,image/webp"
                   tabindex="-1"
                   [disabled]="busy()"
-                  (change)="pickFiles($event)"
+                  (change)="pickFile($event)"
                 />
                 <div class="file-actions">
                   <ion-button
@@ -222,19 +221,24 @@ type AuditItem = {
                     [disabled]="busy()"
                     aria-describedby="report-evidence-help"
                     (click)="reportInput.click()"
-                    >Seleccionar imágenes</ion-button
+                    >{{ file() ? 'Sustituir imagen' : 'Seleccionar imagen' }}</ion-button
                   >
                   <span class="file-note" role="status">{{ filesLabel() }}</span>
                 </div>
                 <span id="report-evidence-help" class="file-note"
-                  >PNG o JPG reales, máximo 5 MiB por imagen.</span
+                  >PNG, JPG o WebP reales · máximo 5 MiB. Se conserva la imagen completa.</span
                 >
               </div>
-              @if (previews().length) {
+              @if (preview(); as source) {
                 <div class="thumbs">
-                  @for (preview of previews(); track preview) {
-                    <img class="thumb" [src]="preview" alt="Vista previa de la evidencia" />
-                  }
+                  <figure class="thumb-figure">
+                    <img class="thumb" [src]="source" alt="Vista previa de la evidencia" />
+                    <figcaption>
+                      <ion-button fill="clear" (click)="clearFile()" [disabled]="busy()"
+                        >Quitar imagen</ion-button
+                      >
+                    </figcaption>
+                  </figure>
                 </div>
               }
               <div class="match-actions">
@@ -248,7 +252,7 @@ type AuditItem = {
             <section class="arena-panel" aria-labelledby="edit-heading">
               <h2 id="edit-heading">Editar reporte</h2>
               <p class="hint">
-                Puedes corregir el marcador y las evidencias mientras el rival no haya actuado.
+                Puedes corregir el marcador y la evidencia mientras el rival no haya actuado.
                 Guardar reinicia el plazo de 24 horas y actualiza la versión del reporte.
               </p>
               <div class="form-grid">
@@ -276,17 +280,16 @@ type AuditItem = {
                   />
                 </div>
                 <div class="file-field">
-                  <span class="file-title">Nuevas evidencias (1 o 2 imágenes)</span>
+                  <span class="file-title">Nueva evidencia (1 imagen)</span>
                   <input
                     #editInput
                     class="visually-hidden"
                     id="edit-evidence"
                     type="file"
-                    accept="image/png,image/jpeg"
-                    multiple
+                    accept="image/png,image/jpeg,image/webp"
                     tabindex="-1"
                     [disabled]="busy()"
-                    (change)="pickFiles($event)"
+                    (change)="pickFile($event)"
                   />
                   <div class="file-actions">
                     <ion-button
@@ -294,19 +297,24 @@ type AuditItem = {
                       [disabled]="busy()"
                       aria-describedby="edit-evidence-help"
                       (click)="editInput.click()"
-                      >Seleccionar imágenes</ion-button
+                      >{{ file() ? 'Sustituir imagen' : 'Seleccionar imagen' }}</ion-button
                     >
                     <span class="file-note" role="status">{{ filesLabel() }}</span>
                   </div>
                   <span id="edit-evidence-help" class="file-note"
-                    >Las imágenes anteriores se sustituyen.</span
+                    >La imagen anterior se sustituye. Se conserva la imagen completa.</span
                   >
                 </div>
-                @if (previews().length) {
+                @if (preview(); as source) {
                   <div class="thumbs">
-                    @for (preview of previews(); track preview) {
-                      <img class="thumb" [src]="preview" alt="Vista previa de la evidencia" />
-                    }
+                    <figure class="thumb-figure">
+                      <img class="thumb" [src]="source" alt="Vista previa de la evidencia" />
+                      <figcaption>
+                        <ion-button fill="clear" (click)="clearFile()" [disabled]="busy()"
+                          >Quitar imagen</ion-button
+                        >
+                      </figcaption>
+                    </figure>
                   </div>
                 }
                 <div class="match-actions">
@@ -323,8 +331,8 @@ type AuditItem = {
             <section class="arena-panel" aria-labelledby="answer-heading">
               <h2 id="answer-heading">Responder al reporte</h2>
               <p class="hint">
-                Revisa el marcador y las evidencias privadas. Si no coincides, indica un motivo
-                breve. Un moderador ajeno al partido resolverá la disputa.
+                Revisa el marcador y la evidencia privada. Si no coincides, indica un motivo breve.
+                Un moderador ajeno al partido resolverá la disputa.
               </p>
               <div class="match-actions">
                 <ion-button (click)="confirmReport(report.version)" [disabled]="busy()"
@@ -614,17 +622,17 @@ export class MatchPage extends TournamentPageBase {
   readonly awayScore = signal<string>('');
   readonly reason = signal('');
   readonly delegateId = signal('');
-  readonly previews = signal<string[]>([]);
-  readonly files = signal<File[]>([]);
+  readonly preview = signal('');
+  readonly file = signal<File | null>(null);
   readonly checkIcon = checkmarkCircleOutline;
   readonly matchStatus = matchStatusLabel;
   readonly tone = matchStatusTone;
   readonly leg = legLabel;
   readonly actionLabel = auditActionLabel;
   readonly filesLabel = computed(() => {
-    const count = this.files().length;
-    if (!count) return 'Ninguna imagen seleccionada.';
-    return count === 1 ? '1 imagen seleccionada.' : `${count} imágenes seleccionadas.`;
+    const selected = this.file();
+    if (!selected) return 'Ninguna imagen seleccionada.';
+    return `1 imagen seleccionada: ${selected.name}`;
   });
   readonly displayScore = computed(() => {
     const item = this.match();
@@ -712,7 +720,7 @@ export class MatchPage extends TournamentPageBase {
     return `Serie #${tie.position} · ${this.roundName() ?? 'Eliminatoria'}`;
   });
   private auditPage = 0;
-  private objectUrls: string[] = [];
+  private previewUrl = '';
   private readonly fileInput = { current: undefined as HTMLInputElement | undefined };
   get matchId() {
     return this.route.snapshot.paramMap.get('id') ?? '';
@@ -781,8 +789,8 @@ export class MatchPage extends TournamentPageBase {
     this.awayScore.set('');
     this.reason.set('');
     this.delegateId.set('');
-    this.files.set([]);
-    this.releasePreviews();
+    this.file.set(null);
+    this.releasePreview();
     this.auditPage = 0;
   }
   protected override mapError(error: unknown) {
@@ -849,51 +857,47 @@ export class MatchPage extends TournamentPageBase {
   cancelEdit(report: NonNullable<MatchDetail['report']>) {
     this.homeScore.set(String(report.homeScore));
     this.awayScore.set(String(report.awayScore));
-    this.files.set([]);
-    this.releasePreviews();
+    this.file.set(null);
+    this.releasePreview();
     this.message.set('Cambios descartados.');
   }
-  pickFiles(event: Event) {
+  pickFile(event: Event) {
     const input = event.target as HTMLInputElement;
     this.fileInput.current = input;
-    const files = Array.from(input.files ?? []);
+    const selected = input.files?.[0];
     this.message.set('');
     this.error.set('');
-    if (!files.length) {
-      this.files.set([]);
-      this.releasePreviews();
+    if (!selected) {
+      this.clearFile();
       return;
     }
-    if (files.length > 2) {
-      this.error.set('Selecciona una o dos imágenes, no más.');
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(selected.type)) {
+      this.clearFile();
       input.value = '';
-      this.files.set([]);
-      this.releasePreviews();
+      this.error.set('Selecciona una imagen PNG, JPG o WebP.');
       return;
     }
-    const invalid = files.find(
-      (file) => !['image/png', 'image/jpeg'].includes(file.type) || file.size > 5 * 1024 * 1024,
-    );
-    if (invalid) {
-      this.error.set(
-        invalid.size > 5 * 1024 * 1024
-          ? 'Cada imagen debe pesar como máximo 5 MiB.'
-          : 'Solo se admiten imágenes PNG o JPG.',
-      );
+    if (selected.size > 5 * 1024 * 1024) {
+      this.clearFile();
       input.value = '';
-      this.files.set([]);
-      this.releasePreviews();
+      this.error.set('La imagen debe pesar como máximo 5 MiB.');
       return;
     }
-    this.files.set(files);
-    this.releasePreviews();
-    this.previews.set(files.map((file) => URL.createObjectURL(file)));
-    this.objectUrls = this.previews();
+    this.releasePreview();
+    this.file.set(selected);
+    this.previewUrl = URL.createObjectURL(selected);
+    this.preview.set(this.previewUrl);
   }
-  private releasePreviews() {
-    for (const url of this.objectUrls) URL.revokeObjectURL(url);
-    this.objectUrls = [];
-    this.previews.set([]);
+  clearFile() {
+    this.releasePreview();
+    this.file.set(null);
+    this.message.set('');
+    this.error.set('');
+  }
+  private releasePreview() {
+    if (this.previewUrl) URL.revokeObjectURL(this.previewUrl);
+    this.previewUrl = '';
+    this.preview.set('');
   }
   private scoreInput() {
     const home = Number(this.homeScore());
@@ -914,12 +918,13 @@ export class MatchPage extends TournamentPageBase {
   async report() {
     const score = this.scoreInput();
     if (!score) return;
-    if (!this.files().length) {
-      this.error.set('Adjunta una o dos imágenes como evidencia.');
+    const evidence = this.file();
+    if (!evidence) {
+      this.error.set('Adjunta una imagen como evidencia.');
       return;
     }
     await this.run(async (valid) => {
-      const result = await this.matchesApi.report(this.matchId, score, this.files());
+      const result = await this.matchesApi.report(this.matchId, score, evidence);
       if (!valid()) return;
       this.afterWrite(`Reporte enviado. Versión ${result.version} vigente.`, valid);
     });
@@ -927,15 +932,16 @@ export class MatchPage extends TournamentPageBase {
   async editReport(version: number) {
     const score = this.scoreInput();
     if (!score) return;
-    if (!this.files().length) {
-      this.error.set('Adjunta nuevas imágenes para sustituir las anteriores.');
+    const evidence = this.file();
+    if (!evidence) {
+      this.error.set('Adjunta una nueva imagen para sustituir la anterior.');
       return;
     }
     await this.run(async (valid) => {
       const result = await this.matchesApi.updateReport(
         this.matchId,
         { version, ...score },
-        this.files(),
+        evidence,
       );
       if (!valid()) return;
       this.afterWrite(
@@ -1021,8 +1027,8 @@ export class MatchPage extends TournamentPageBase {
     });
   }
   private async afterWrite(message: string, valid: () => boolean) {
-    this.releasePreviews();
-    this.files.set([]);
+    this.releasePreview();
+    this.file.set(null);
     this.reason.set('');
     if (this.fileInput.current) this.fileInput.current.value = '';
     await this.refresh(valid);

@@ -49,9 +49,9 @@ export function matchError(error: unknown): string {
       case 409:
         return 'El partido cambió de estado. Actualiza para comprobar la versión vigente.';
       case 413:
-        return 'Las imágenes superan el límite de 5 MiB por archivo.';
+        return 'La imagen supera el límite de 5 MiB.';
       case 415:
-        return 'El formato del archivo no es compatible. Usa imágenes PNG o JPG.';
+        return 'El formato del archivo no es compatible. Usa una imagen PNG, JPG o WebP.';
       case 422:
         return 'Revisa los datos enviados. No se pudieron aceptar.';
       case 429:
@@ -155,11 +155,11 @@ export class MatchesApi {
       }),
     );
   }
-  report(id: string, score: { homeScore: number; awayScore: number }, images: File[]) {
+  report(id: string, score: { homeScore: number; awayScore: number }, image: File) {
     const body = new FormData();
     body.append('homeScore', String(score.homeScore));
     body.append('awayScore', String(score.awayScore));
-    for (const image of images) body.append('evidence', image, image.name);
+    body.append('evidence', image, image.name);
     return firstValueFrom(
       this.http.post<ReportResult>(`${this.path(id)}/report`, body, this.options()),
     );
@@ -167,13 +167,13 @@ export class MatchesApi {
   updateReport(
     id: string,
     input: { version: number; homeScore: number; awayScore: number },
-    images: File[],
+    image: File,
   ) {
     const body = new FormData();
     body.append('version', String(input.version));
     body.append('homeScore', String(input.homeScore));
     body.append('awayScore', String(input.awayScore));
-    for (const image of images) body.append('evidence', image, image.name);
+    body.append('evidence', image, image.name);
     return firstValueFrom(
       this.http.patch<ReportResult>(`${this.path(id)}/report`, body, this.options()),
     );

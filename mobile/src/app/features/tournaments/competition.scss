@@ -258,12 +258,19 @@ ion-textarea {
   margin-block: 0.5rem;
 }
 
+.thumb-figure {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+}
+
 .thumb {
-  width: 5.5rem;
-  height: 5.5rem;
-  object-fit: cover;
+  width: min(100%, 12rem);
+  height: 8rem;
+  object-fit: contain;
   border-radius: 0.75rem;
   border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
 }
 
 .evidence-grid {

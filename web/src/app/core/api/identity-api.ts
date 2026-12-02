@@ -160,9 +160,10 @@ export class IdentityApi {
       }),
     );
   }
-  avatar(file: File) {
+  avatar(file: File, crop?: string) {
     const body = new FormData();
     body.append('file', file);
+    if (crop) body.append('crop', crop);
     return firstValueFrom(
       this.http.put<Avatar>(`${this.base}/users/me/avatar`, body, this.options(true)),
     );
