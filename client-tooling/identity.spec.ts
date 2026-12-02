@@ -435,9 +435,7 @@ for (const theme of ['dark', 'light']) {
     await expect(page.getByLabel('Liga (opcional)', { exact: true })).toBeEnabled();
     await field(page, 'Liga (opcional)', 'Edición no confirmada');
     await page.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
-    await expect(page.getByRole('alert')).toContainText(
-      'El servidor no confirmó los cambios enviados.',
-    );
+    await expect(page.getByRole('alert')).toContainText('No se confirmaron los cambios enviados.');
     await expect(page.getByText('Cambios guardados.', { exact: true })).toHaveCount(0);
     await expect(page.getByLabel('Liga (opcional)', { exact: true })).toHaveValue(
       'Edición no confirmada',

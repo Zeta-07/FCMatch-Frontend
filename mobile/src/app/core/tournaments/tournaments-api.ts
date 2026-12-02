@@ -31,9 +31,9 @@ export function tournamentError(error: unknown): string {
       case 413:
         return 'La solicitud es demasiado grande. Reduce el nombre o la descripción.';
       case 415:
-        return 'El formato de los datos no es compatible con el servidor.';
+        return 'No se pudieron procesar los datos enviados.';
       case 422:
-        return 'Revisa la configuración. El servidor no pudo aceptar estos datos.';
+        return 'Revisa la configuración. No se pudo guardar con estos datos.';
     }
   }
   return identityError(error);

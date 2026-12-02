@@ -177,10 +177,17 @@ const matchFilters: { value: MatchStatus; label: string }[] = [
             </div>
           </dl>
           @if (item.format === 'knockout' && item.status === 'open') {
-            <p class="notice">
-              El cuadro se generará al iniciar con el sorteo elegido. Si no guardas la organización
-              manual, se usará un sorteo automático.
-            </p>
+            @if (readyToStart()) {
+              <p class="notice" role="status">
+                Todo listo para comenzar. Organiza los enfrentamientos e inicia el torneo cuando
+                quieras.
+              </p>
+            } @else {
+              <p class="notice">
+                Reúne al menos ocho participantes para poder iniciar. Después podrás organizar los
+                enfrentamientos y comenzar.
+              </p>
+            }
           } @else if (item.format !== 'knockout') {
             <p class="notice">Por ahora no hay partidos disponibles para este formato.</p>
           }
@@ -599,6 +606,18 @@ export class TournamentPage extends TournamentPageBase {
   readonly mutable = computed(() => {
     const status = this.tournament()?.status;
     return status === 'draft' || status === 'open';
+  });
+  readonly readyToStart = computed(() => {
+    const item = this.tournament();
+    const players = this.activePlayers().length;
+    return Boolean(
+      item &&
+      item.status === 'open' &&
+      item.format === 'knockout' &&
+      item.maxParticipants !== null &&
+      players >= 8 &&
+      players <= item.maxParticipants,
+    );
   });
   readonly status = statusLabel;
   readonly format = formatLabel;

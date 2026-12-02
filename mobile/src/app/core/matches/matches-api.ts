@@ -53,7 +53,7 @@ export function matchError(error: unknown): string {
       case 415:
         return 'El formato del archivo no es compatible. Usa imágenes PNG o JPG.';
       case 422:
-        return 'Revisa los datos enviados. El servidor no pudo aceptarlos.';
+        return 'Revisa los datos enviados. No se pudieron aceptar.';
       case 429:
         return 'Demasiadas solicitudes seguidas. Espera unos minutos e inténtalo de nuevo.';
       case 503:

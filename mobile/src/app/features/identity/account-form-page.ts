@@ -247,7 +247,7 @@ export class AccountFormPage extends AccessiblePage {
       if (current())
         this.error.set(
           error instanceof Error && error.message === 'PROFILE_SAVE_MISMATCH'
-            ? 'El servidor no confirmó los cambios enviados. Revisa los datos antes de reintentar.'
+            ? 'No se confirmaron los cambios enviados. Revisa los datos antes de reintentar.'
             : identityError(error),
         );
     } finally {

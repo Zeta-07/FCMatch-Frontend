@@ -974,6 +974,26 @@ test('listado de partidos sin guiones pendientes ni Confirmado duplicado', async
   await expect(page.getByText('Mostrando 5–8 de 14', { exact: true })).toBeVisible();
 });
 
+test('resumen solo anuncia inicio cuando se cumple el mínimo de participantes', async ({
+  page,
+}) => {
+  await stub(page, { status: 'open' });
+  await openTournament(page);
+  await expect(
+    page.getByText(
+      'Todo listo para comenzar. Organiza los enfrentamientos e inicia el torneo cuando quieras.',
+      { exact: true },
+    ),
+  ).toBeVisible();
+  const incomplete = await stub(page, { status: 'open' });
+  incomplete.members = incomplete.members.slice(0, 7);
+  await openTournament(page);
+  await expect(
+    page.getByText('Reúne al menos ocho participantes para poder iniciar.', { exact: false }),
+  ).toBeVisible();
+  await expect(page.getByText('Todo listo para comenzar.', { exact: false })).toHaveCount(0);
+});
+
 test('organización manual pagina de cuatro en cuatro y mueve entre páginas', async ({ page }) => {
   const state = await stub(page, { status: 'open' });
   await openTournament(page);
