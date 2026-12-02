@@ -7,13 +7,17 @@ import type { TournamentDetail } from '../../core/api/types.gen';
 import { PageFrame } from '../../shared/identity/page-frame';
 import { Feedback } from '../../shared/identity/feedback';
 import { TextField } from '../../shared/identity/text-field';
+import { Pagination } from '../../shared/design/pagination';
+import { PaginationState } from '../../shared/design/pagination-state';
 import { TournamentPageBase } from './tournament-page-base';
 import { formatLabel, statusLabel, validTournamentCode } from './tournament-labels';
+
+const PAGE_SIZE = 4;
 
 @Component({
   selector: 'app-tournaments-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageFrame, Feedback, TextField, IonButton, IonList, IonItem, RouterLink],
+  imports: [PageFrame, Feedback, TextField, Pagination, IonButton, IonList, IonItem, RouterLink],
   styleUrl: './tournaments-page.scss',
   template: `@if (visible()) {
     <fc-page-frame
@@ -29,7 +33,7 @@ import { formatLabel, statusLabel, validTournamentCode } from './tournament-labe
         <fc-text-field
           label="Código del torneo"
           [(value)]="code"
-          helper="32 caracteres. Abrir el enlace no te inscribe automáticamente."
+          helper="Escribe el código de 32 caracteres que te compartieron."
           [disabled]="busy()"
         />
         <div class="actions">
@@ -56,8 +60,8 @@ import { formatLabel, statusLabel, validTournamentCode } from './tournament-labe
                   <h3>{{ item.name || 'Torneo sin nombre' }}</h3>
                   <p>{{ status(item.status) }} · {{ format(item.format) }}</p>
                   <p>
-                    {{ item.participantCount }} /
-                    {{ item.maxParticipants ?? 'sin definir' }} participantes
+                    {{ item.participantCount }} de
+                    {{ item.maxParticipants ?? 'participantes sin definir' }}
                   </p>
                 </div>
                 <ion-button fill="outline" [routerLink]="['/torneos', item.id]"
@@ -67,17 +71,17 @@ import { formatLabel, statusLabel, validTournamentCode } from './tournament-labe
             >
           }
         </ion-list>
+        <fc-pagination
+          [page]="page()"
+          [total]="total()"
+          [pageSize]="pageSize"
+          label="torneos"
+          (pageChange)="goToPage($event)"
+        />
         @if (!busy() && !error() && !items().length) {
           <p role="status">
             Todavía no tienes torneos. Crea uno o consulta un código para participar.
           </p>
-        }
-        @if (items().length < total()) {
-          <div class="actions">
-            <ion-button fill="outline" (click)="more()" [disabled]="busy()"
-              >Cargar más torneos</ion-button
-            >
-          </div>
         }
       </section></fc-page-frame
     >
@@ -85,39 +89,50 @@ import { formatLabel, statusLabel, validTournamentCode } from './tournament-labe
 })
 export class TournamentsPage extends TournamentPageBase {
   private readonly router = inject(Router);
+  private readonly pagination = inject(PaginationState);
+  readonly pageSize = PAGE_SIZE;
   readonly items = signal<TournamentDetail[]>([]);
   readonly total = signal(0);
+  readonly page = signal(1);
   readonly code = signal('');
   readonly codeError = signal('');
-  private page = 0;
   readonly status = statusLabel;
   readonly format = formatLabel;
+  override ionViewWillEnter() {
+    this.page.set(this.pagination.get('tournaments'));
+    super.ionViewWillEnter();
+  }
+  override ionViewWillLeave() {
+    this.pagination.set('tournaments', this.page());
+    super.ionViewWillLeave();
+  }
   protected reset() {
     this.items.set([]);
     this.total.set(0);
-    this.page = 0;
+    this.page.set(1);
     this.code.set('');
     this.codeError.set('');
   }
-  async load() {
+  async load(page = this.page()) {
     await this.run(async (valid) => {
-      const result = await this.api.list();
-      if (valid()) {
-        this.items.set(result.items);
-        this.total.set(result.total);
-        this.page = result.page;
+      let result = await this.api.list(page, PAGE_SIZE);
+      if (!valid()) return;
+      if (!result.items.length && result.total > 0 && page > 1) {
+        const last = Math.max(1, Math.ceil(result.total / PAGE_SIZE));
+        result = await this.api.list(last, PAGE_SIZE);
+        if (!valid()) return;
       }
+      this.items.set(result.items);
+      this.total.set(result.total);
+      this.page.set(result.page);
+      this.pagination.set('tournaments', result.page);
     });
   }
-  async more() {
-    await this.run(async (valid) => {
-      const result = await this.api.list(this.page + 1);
-      if (valid()) {
-        this.items.update((items) => [...items, ...result.items]);
-        this.total.set(result.total);
-        this.page = result.page;
-      }
-    });
+  goToPage(page: number) {
+    if (this.busy() || page === this.page() || page < 1) return;
+    this.page.set(page);
+    this.pagination.set('tournaments', page);
+    void this.load(page);
   }
   openCode() {
     const code = this.code().trim();

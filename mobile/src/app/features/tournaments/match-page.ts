@@ -359,8 +359,8 @@ type AuditItem = {
           <section class="arena-panel" aria-labelledby="resolve-heading">
             <h2 id="resolve-heading">Resolver disputa</h2>
             <p class="hint">
-              Solo puede resolver un moderador ajeno al partido o el tercero temporal vigente. El
-              servidor comprueba el conflicto de interés y la delegación.
+              Solo puede resolver un moderador ajeno al partido o el tercero temporal vigente. Se
+              comprueba el conflicto de interés y la delegación.
             </p>
             <p class="hint">Local: {{ item.homeUsername }} · Visitante: {{ item.awayUsername }}</p>
             <div class="field-row">
@@ -813,11 +813,11 @@ export class MatchPage extends TournamentPageBase {
     this.series.set(series);
   }
   private async loadMembers(tournamentId: string) {
-    const first = await this.api.members(tournamentId);
+    const first = await this.api.members(tournamentId, 1, 50);
     const rows = [...first.items];
     let page = first.page;
     while (rows.length < first.total) {
-      const next = await this.api.members(tournamentId, ++page);
+      const next = await this.api.members(tournamentId, ++page, 50);
       rows.push(...next.items);
       if (!next.items.length) break;
     }

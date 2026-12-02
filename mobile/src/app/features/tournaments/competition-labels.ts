@@ -161,7 +161,7 @@ export function tieView(
   const homeTotal = tie.homePublicId ? (totals.get(tie.homePublicId) ?? null) : null;
   const awayTotal = tie.awayPublicId ? (totals.get(tie.awayPublicId) ?? null) : null;
   let note = '';
-  if (tie.status === 'bye') note = 'Avanza sin jugar.';
+  if (tie.status === 'bye') note = 'Pase directo a la siguiente ronda.';
   if (tie.status === 'wo') note = 'Avanza por W.O.; no se inventan marcadores.';
   if (tie.status === 'empty') note = 'Sin participante disponible.';
   return {

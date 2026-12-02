@@ -92,9 +92,7 @@ import { legLabel, matchStatusLabel, matchStatusTone } from './competition-label
             <p class="notice">El torneo aún se está configurando.</p>
           }
           @if (item.format !== 'knockout' && item.status !== 'draft') {
-            <p class="notice">
-              La competición de {{ format(item.format) }} se habilitará en su fase correspondiente.
-            </p>
+            <p class="notice">Por ahora no hay partidos disponibles para este formato.</p>
           }
           @if (spectator && championName()) {
             <div class="competition-summary" role="status">

@@ -53,11 +53,11 @@ export class TournamentsApi {
   private path(id: string) {
     return `${this.base}/tournaments/${encodeURIComponent(id)}`;
   }
-  list(page = 1) {
+  list(page = 1, limit = 4) {
     return firstValueFrom(
       this.http.get<TournamentsPage>(`${this.base}/tournaments`, {
         ...this.options(),
-        params: { page, limit: 20 },
+        params: { page, limit },
       }),
     );
   }
@@ -72,11 +72,11 @@ export class TournamentsApi {
   update(id: string, body: TournamentConfigurationRequest) {
     return firstValueFrom(this.http.patch<TournamentDetail>(this.path(id), body, this.options()));
   }
-  members(id: string, page = 1) {
+  members(id: string, page = 1, limit = 4) {
     return firstValueFrom(
       this.http.get<TournamentMembersPage>(`${this.path(id)}/members`, {
         ...this.options(),
-        params: { page, limit: 50 },
+        params: { page, limit },
       }),
     );
   }

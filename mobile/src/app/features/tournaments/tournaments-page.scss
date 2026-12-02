@@ -97,6 +97,17 @@ ion-item {
   display: grid;
   gap: 1.25rem;
 }
+.form-legend {
+  margin: 0;
+}
+.field-error {
+  margin: -0.5rem 0 0;
+  padding-inline-start: 0.6rem;
+  border-inline-start: 3px solid var(--status-danger);
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
 ion-select,
 ion-textarea,
 ion-input {
@@ -127,9 +138,38 @@ dd {
   gap: 0.5rem;
   margin-block: 1rem;
 }
-.tournament-nav a {
-  padding: 0.75rem;
-  color: var(--arena-action);
+.nav-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 0.55rem 0.85rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--bg-transparent);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+.nav-chip ion-icon {
+  font-size: 1.1rem;
+}
+.nav-chip:hover,
+.nav-chip:focus-visible {
+  border-color: var(--arena-action);
+  color: var(--text-primary);
+}
+.nav-chip:focus-visible {
+  outline: 3px solid var(--focus-color);
+  outline-offset: 3px;
+}
+.nav-chip.active {
+  border-color: var(--arena-action);
+  background: var(--arena-action);
+  color: var(--color-on-primary);
 }
 .notice {
   border-inline-start: 3px solid var(--arena-action);
@@ -196,8 +236,6 @@ ion-segment-button {
   margin: 1rem 0;
   padding: 0;
   list-style: none;
-  max-height: 24rem;
-  overflow: auto;
 }
 .seed-item {
   display: flex;

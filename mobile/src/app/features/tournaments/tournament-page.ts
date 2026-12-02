@@ -10,7 +10,13 @@ import { IonSegment } from '@ionic/angular/ion-segment';
 import { IonSegmentButton } from '@ionic/angular/ion-segment-button';
 import { IonSelect } from '@ionic/angular/ion-select';
 import { IonSelectOption } from '@ionic/angular/ion-select-option';
-import { trophyOutline } from 'ionicons/icons';
+import {
+  informationCircleOutline,
+  listOutline,
+  peopleOutline,
+  settingsOutline,
+  trophyOutline,
+} from 'ionicons/icons';
 import type {
   Bracket,
   MatchStatus,
@@ -24,8 +30,10 @@ import { WEB_CLIENT_URL } from '../../core/api/api-base-url';
 import { MatchesApi } from '../../core/matches/matches-api';
 import { PageFrame } from '../../shared/identity/page-frame';
 import { Feedback } from '../../shared/identity/feedback';
+import { Pagination } from '../../shared/design/pagination';
 import { TournamentPageBase } from './tournament-page-base';
 import { TournamentProfileReturn } from '../../shared/identity/search-return';
+import { TournamentViewState } from './tournament-view-state';
 import { formatLabel, statusLabel } from './tournament-labels';
 import { BracketBoard } from './bracket-board';
 import { legLabel, matchStatusLabel, matchStatusTone, roundLabel } from './competition-labels';
@@ -55,6 +63,7 @@ const matchFilters: { value: MatchStatus; label: string }[] = [
     IonSelect,
     IonSelectOption,
     BracketBoard,
+    Pagination,
     RouterLink,
     DatePipe,
   ],
@@ -74,19 +83,56 @@ const matchFilters: { value: MatchStatus; label: string }[] = [
       }
       @if (tournament(); as item) {
         <nav class="tournament-nav" aria-label="Secciones del torneo">
-          <a href="#tournament-summary" (click)="goTo('tournament-summary', $event)">Resumen</a>
-          @if (item.format === 'knockout' && item.status !== 'draft') {
-            <a href="#tournament-competition" (click)="goTo('tournament-competition', $event)"
-              >Competición</a
-            >
-          }
-          <a href="#tournament-members" (click)="goTo('tournament-members', $event)"
-            >Participantes</a
+          <button
+            type="button"
+            class="nav-chip"
+            [class.active]="activeSection() === 'tournament-summary'"
+            [attr.aria-current]="activeSection() === 'tournament-summary' ? 'location' : null"
+            (click)="goTo('tournament-summary', $event)"
           >
-          @if (owner()) {
-            <a href="#tournament-admin" (click)="goTo('tournament-admin', $event)"
-              >Administración</a
+            <ion-icon [icon]="summaryIcon" aria-hidden="true" /><span>Resumen</span>
+          </button>
+          @if (item.format === 'knockout' && item.status !== 'draft') {
+            <button
+              type="button"
+              class="nav-chip"
+              [class.active]="activeSection() === 'tournament-competition'"
+              [attr.aria-current]="activeSection() === 'tournament-competition' ? 'location' : null"
+              (click)="goTo('tournament-competition', $event)"
             >
+              <ion-icon [icon]="competitionIcon" aria-hidden="true" /><span>Competición</span>
+            </button>
+          }
+          @if (bracket()) {
+            <button
+              type="button"
+              class="nav-chip"
+              [class.active]="activeSection() === 'tournament-matches'"
+              [attr.aria-current]="activeSection() === 'tournament-matches' ? 'location' : null"
+              (click)="goTo('tournament-matches', $event)"
+            >
+              <ion-icon [icon]="matchesIcon" aria-hidden="true" /><span>Partidos</span>
+            </button>
+          }
+          <button
+            type="button"
+            class="nav-chip"
+            [class.active]="activeSection() === 'tournament-members'"
+            [attr.aria-current]="activeSection() === 'tournament-members' ? 'location' : null"
+            (click)="goTo('tournament-members', $event)"
+          >
+            <ion-icon [icon]="membersIcon" aria-hidden="true" /><span>Participantes</span>
+          </button>
+          @if (owner()) {
+            <button
+              type="button"
+              class="nav-chip"
+              [class.active]="activeSection() === 'tournament-admin'"
+              [attr.aria-current]="activeSection() === 'tournament-admin' ? 'location' : null"
+              (click)="goTo('tournament-admin', $event)"
+            >
+              <ion-icon [icon]="adminIcon" aria-hidden="true" /><span>Administración</span>
+            </button>
           }
         </nav>
         <section class="arena-panel" id="tournament-summary" aria-labelledby="summary-heading">
@@ -102,8 +148,8 @@ const matchFilters: { value: MatchStatus; label: string }[] = [
               <dd>{{ format(item.format) }}</dd>
             </div>
             <div>
-              <dt>Participantes inscritos</dt>
-              <dd>{{ item.participantCount }} / {{ item.maxParticipants ?? 'sin definir' }}</dd>
+              <dt>Participantes</dt>
+              <dd>{{ item.participantCount }} de {{ item.maxParticipants ?? 'sin definir' }}</dd>
             </div>
             <div>
               <dt>Insignia</dt>
@@ -119,12 +165,12 @@ const matchFilters: { value: MatchStatus; label: string }[] = [
                       ? 'Ritmo libre'
                       : item.advanceMode === 'rounds'
                         ? 'Por jornadas'
-                        : 'No definida / no aplica'
+                        : 'Sin definir'
                 }}
               </dd>
             </div>
             <div>
-              <dt>Inicio informativo, hora local</dt>
+              <dt>Fecha de inicio (informativa)</dt>
               <dd>
                 {{ item.startDate ? (item.startDate | date: 'dd/MM/y, HH:mm') : 'Sin definir' }}
               </dd>
@@ -132,17 +178,14 @@ const matchFilters: { value: MatchStatus; label: string }[] = [
           </dl>
           @if (item.format === 'knockout' && item.status === 'open') {
             <p class="notice">
-              El cuadro se generará al iniciar con la siembra elegida. Si no guardas una siembra, el
-              servidor usará una aleatoria.
+              El cuadro se generará al iniciar con el sorteo elegido. Si no guardas la organización
+              manual, se usará un sorteo automático.
             </p>
           } @else if (item.format !== 'knockout') {
-            <p class="notice">
-              La competición de {{ format(item.format) }} se habilitará en su fase correspondiente.
-              Este torneo todavía no genera partidos.
-            </p>
+            <p class="notice">Por ahora no hay partidos disponibles para este formato.</p>
           }
-          <h3>Compartir invitación</h3>
-          <p>El enlace abre una confirmación; no inscribe automáticamente.</p>
+          <h3>Invita a tus jugadores</h3>
+          <p>Quien abra el enlace podrá confirmar su inscripción.</p>
           <code class="code">{{ item.inviteCode }}</code><a class="code" [href]="shareLink()">{{
             shareLink()
           }}</a>
@@ -186,42 +229,43 @@ const matchFilters: { value: MatchStatus; label: string }[] = [
             <h2 id="competition-heading" tabindex="-1">Competición</h2>
             @if (item.status === 'open') {
               @if (owner()) {
-                <h3>Preparar el cuadro</h3>
+                <h3>Organiza los enfrentamientos</h3>
                 <p>
-                  Elige la siembra y guarda el orden antes de iniciar. La siembra manual exige
-                  exactamente las {{ activePlayers().length }} membresías participantes activas.
+                  Elige cómo formar los cruces. El sorteo automático es la opción recomendada; la
+                  organización manual es una alternativa avanzada.
                 </p>
                 <p role="status">
-                  Participantes activos: <strong>{{ activePlayers().length }}</strong>. Mínimo para
-                  iniciar: 8. Máximo del torneo: {{ item.maxParticipants ?? 64 }}.
+                  Participantes: <strong>{{ activePlayers().length }}</strong>. Para iniciar
+                  necesitas al menos 8 y el torneo admite hasta {{ item.maxParticipants ?? 64 }}.
                 </p>
                 @if (activePlayers().length < 8) {
                   <p class="notice" role="status">
-                    Aún no hay participantes suficientes. Comparte el enlace e inscribe al menos
-                    ocho jugadores antes de iniciar.
+                    Aún no hay participantes suficientes. Comparte el enlace hasta reunir al menos
+                    ocho.
                   </p>
                 } @else {
                   <ion-segment
-                    aria-label="Método de siembra"
+                    aria-label="Organización de enfrentamientos"
                     [value]="seedingMode()"
                     [disabled]="busy()"
                     (ionChange)="changeSeedingMode($event.detail.value)"
                   >
-                    <ion-segment-button value="random">Aleatoria</ion-segment-button>
-                    <ion-segment-button value="manual">Manual</ion-segment-button>
+                    <ion-segment-button value="random">Sorteo automático</ion-segment-button>
+                    <ion-segment-button value="manual">Organización manual</ion-segment-button>
                   </ion-segment>
                   @if (seedingMode() === 'manual') {
                     <p class="hint">
-                      Orden de siembra: la primera posición recibe la mejor siembra y los byes se
-                      asignan a las mejores cuando el número no es potencia de dos.
+                      El orden define los cruces. La primera posición recibe la mejor ventaja y, si
+                      el número no es potencia de dos, los pases directos a la siguiente ronda se
+                      asignan a las primeras posiciones.
                     </p>
                     @if (seedingSaved()) {
-                      <p class="notice" role="status">Siembra manual guardada.</p>
+                      <p class="notice" role="status">Organización manual guardada.</p>
                     }
-                    <ol class="seed-list" aria-label="Orden de siembra manual">
-                      @for (player of seeding(); track player.id; let index = $index) {
+                    <ol class="seed-list" aria-label="Organización manual de enfrentamientos">
+                      @for (player of seedingRows(); track player.id; let local = $index) {
                         <li class="seed-item">
-                          <span class="seed-position">{{ index + 1 }}</span>
+                          <span class="seed-position">{{ seedIndex(local) + 1 }}</span>
                           <span class="seed-copy">
                             <strong>{{ player.username }}</strong>
                             <span>ID {{ player.publicNumber }}</span>
@@ -229,28 +273,35 @@ const matchFilters: { value: MatchStatus; label: string }[] = [
                           <span class="seed-actions">
                             <ion-button
                               fill="clear"
-                              [disabled]="busy() || index === 0"
+                              [disabled]="busy() || seedIndex(local) === 0"
                               [attr.aria-label]="'Subir a ' + player.username"
-                              (click)="moveSeed(index, -1)"
+                              (click)="moveSeed(local, -1)"
                               >Subir</ion-button
                             >
                             <ion-button
                               fill="clear"
-                              [disabled]="busy() || index === seeding().length - 1"
+                              [disabled]="busy() || seedIndex(local) === seeding().length - 1"
                               [attr.aria-label]="'Bajar a ' + player.username"
-                              (click)="moveSeed(index, 1)"
+                              (click)="moveSeed(local, 1)"
                               >Bajar</ion-button
                             >
                           </span>
                         </li>
                       }
                     </ol>
+                    <fc-pagination
+                      [page]="seedingPage()"
+                      [total]="seeding().length"
+                      label="participantes"
+                      (pageChange)="goToSeedingPage($event)"
+                    />
                   }
                   <div class="actions">
-                    <ion-button fill="outline" (click)="saveSeeding()" [disabled]="busy()"
-                      >Guardar siembra
-                      {{ seedingMode() === 'random' ? 'aleatoria' : 'manual' }}</ion-button
-                    >
+                    <ion-button fill="outline" (click)="saveSeeding()" [disabled]="busy()">{{
+                      seedingMode() === 'random'
+                        ? 'Guardar sorteo automático'
+                        : 'Guardar organización manual'
+                    }}</ion-button>
                     <ion-button
                       (click)="startTournament()"
                       [disabled]="busy() || (seedingMode() === 'manual' && !seedingSaved())"
@@ -259,20 +310,20 @@ const matchFilters: { value: MatchStatus; label: string }[] = [
                   </div>
                   @if (seedingMode() === 'manual' && !seedingSaved()) {
                     <p class="hint">
-                      Guarda la siembra manual para habilitar el inicio. Si la inscripción cambia
-                      después, el servidor pedirá actualizarla.
+                      Guarda la organización manual para habilitar el inicio. Si cambia la
+                      inscripción, vuelve a guardarla.
                     </p>
                   } @else if (seedingMode() === 'random' && !seedingSaved()) {
                     <p class="hint">
-                      Si inicias sin guardar, el servidor usará una siembra aleatoria y asignará los
-                      byes a las mejores posiciones.
+                      Si inicias sin guardar, se sortearán los cruces automáticamente y los pases
+                      directos a la siguiente ronda irán a las primeras posiciones.
                     </p>
                   }
                 }
               } @else {
                 <p class="notice" role="status">
-                  El organizador todavía no inició el torneo. Cuando lo haga, aquí aparecerán el
-                  cuadro y los partidos.
+                  El torneo aún no ha comenzado. Cuando lo haga, aquí verás el cuadro y los
+                  partidos.
                 </p>
               }
             } @else {
@@ -297,7 +348,7 @@ const matchFilters: { value: MatchStatus; label: string }[] = [
               @if (bracket(); as board) {
                 <h3>Cuadro eliminatorio</h3>
                 <fc-bracket [rounds]="board.rounds" [matches]="allMatches()" [names]="names()" />
-                <h3>Partidos</h3>
+                <h3 id="tournament-matches" tabindex="-1">Partidos</h3>
                 <div class="form-grid match-filters">
                   <ion-select
                     label="Ronda"
@@ -380,15 +431,12 @@ const matchFilters: { value: MatchStatus; label: string }[] = [
                       </ion-item>
                     }
                   </ion-list>
-                  @if (matchRows().length < matchesTotal()) {
-                    <div class="actions">
-                      <ion-button fill="outline" (click)="moreMatches()" [disabled]="busy()"
-                        >Cargar más partidos</ion-button
-                      >
-                    </div>
-                  } @else {
-                    <p class="hint">Has visto todos los partidos de este filtro.</p>
-                  }
+                  <fc-pagination
+                    [page]="matchPage()"
+                    [total]="matchesTotal()"
+                    label="partidos"
+                    (pageChange)="goToMatchPage($event)"
+                  />
                 } @else if (!busy()) {
                   <p role="status" class="empty-state">
                     No hay partidos que coincidan con estos filtros.
@@ -410,10 +458,7 @@ const matchFilters: { value: MatchStatus; label: string }[] = [
         }
         <section class="arena-panel" id="tournament-members" aria-labelledby="members-heading">
           <h2 id="members-heading">Participantes y equipo organizador</h2>
-          <p>
-            {{ membersLabel() }}
-            {{ actorKnown() ? 'Roles actualizados.' : 'Comprobando tu rol…' }}
-          </p>
+          <p>{{ membersLabel() }}</p>
           <ion-list aria-label="Miembros del torneo">
             @for (member of members(); track member.id) {
               <ion-item lines="none"
@@ -477,18 +522,17 @@ const matchFilters: { value: MatchStatus; label: string }[] = [
               >
             }
           </ion-list>
-          @if (members().length < membersTotal()) {
-            <div class="actions">
-              <ion-button fill="outline" (click)="moreMembers()" [disabled]="busy()"
-                >Cargar más miembros</ion-button
-              >
-            </div>
-          }
+          <fc-pagination
+            [page]="membersPage()"
+            [total]="membersTotal()"
+            label="miembros"
+            (pageChange)="goToMembersPage($event)"
+          />
         </section>
         @if (owner()) {
           <section class="arena-panel" id="tournament-admin" aria-labelledby="admin-heading">
             <h2 id="admin-heading">Administración del torneo</h2>
-            <p>El servidor comprueba los permisos y el estado en cada acción.</p>
+            <p>Solo el organizador puede cambiar la configuración y cancelar el torneo.</p>
             <div class="actions">
               @if (item.status === 'draft' || item.status === 'open') {
                 <ion-button [routerLink]="['/torneos', item.id, 'editar']" [disabled]="busy()"
@@ -536,7 +580,21 @@ export class TournamentPage extends TournamentPageBase {
   readonly seeding = signal<TournamentMember[]>([]);
   readonly seedingSaved = signal(false);
   readonly statusFilters = matchFilters;
+  readonly summaryIcon = informationCircleOutline;
+  readonly competitionIcon = trophyOutline;
+  readonly matchesIcon = listOutline;
+  readonly membersIcon = peopleOutline;
+  readonly adminIcon = settingsOutline;
   readonly trophyIcon = trophyOutline;
+  readonly activeSection = signal('tournament-summary');
+  readonly matchPage = signal(1);
+  readonly membersPage = signal(1);
+  readonly seedingPage = signal(1);
+  readonly seedingRows = computed(() => {
+    const start = (this.seedingPage() - 1) * 4;
+    return this.seeding().slice(start, start + 4);
+  });
+  readonly seedingPageCount = computed(() => Math.max(1, Math.ceil(this.seeding().length / 4)));
   readonly owner = computed(() => this.actorKnown() && this.actor()?.isOrganizer === true);
   readonly mutable = computed(() => {
     const status = this.tournament()?.status;
@@ -557,23 +615,85 @@ export class TournamentPage extends TournamentPageBase {
   readonly championName = computed(() => this.nameOf(this.bracket()?.championPublicId ?? null));
   readonly runnerUpName = computed(() => this.nameOf(this.bracket()?.runnerUpPublicId ?? null));
   private readonly profileReturn = inject(TournamentProfileReturn);
-  private memberPage = 0;
-  private matchPage = 0;
+  private readonly viewState = inject(TournamentViewState);
+  private pendingSection = '';
+  private scrollTarget?: HTMLElement;
+  private readonly onScroll = () => this.syncActiveSection();
   private seedingIds = '';
   membersLabel() {
     const total = this.membersTotal();
-    return `${total} ${total === 1 ? 'miembro' : 'miembros'} en total.`;
+    return `${total} ${total === 1 ? 'persona' : 'personas'} en total.`;
+  }
+  seedIndex(localIndex: number) {
+    return (this.seedingPage() - 1) * 4 + localIndex;
+  }
+  goToSeedingPage(page: number) {
+    this.seedingPage.set(Math.max(1, Math.min(page, this.seedingPageCount())));
+    this.saveViewState();
   }
   goTo(id: string, event: Event) {
     event.preventDefault();
+    this.activeSection.set(id);
+    this.scrollToSection(id);
+  }
+  private scrollToSection(id: string, focus = true) {
     const section = this.pageHost.nativeElement.querySelector<HTMLElement>(`#${id}`);
     if (!section) return;
     section.scrollIntoView({ block: 'start' });
-    const heading = section.querySelector<HTMLElement>('h2');
+    if (!focus) return;
+    const heading = section.matches('h2, h3')
+      ? section
+      : section.querySelector<HTMLElement>('h2, h3');
     if (heading) {
       heading.tabIndex = -1;
       heading.focus({ preventScroll: true });
     }
+  }
+  private syncActiveSection() {
+    const scroll = this.scrollTarget;
+    if (!scroll) return;
+    const threshold = scroll.getBoundingClientRect().top + 140;
+    const ids = [
+      'tournament-summary',
+      'tournament-competition',
+      'tournament-matches',
+      'tournament-members',
+      'tournament-admin',
+    ];
+    let active = ids[0]!;
+    for (const id of ids) {
+      const section = this.pageHost.nativeElement.querySelector<HTMLElement>(`#${id}`);
+      if (section && section.getBoundingClientRect().top <= threshold) active = id;
+    }
+    this.activeSection.set(active);
+  }
+  private async bindScrollSpy() {
+    const content = this.pageHost.nativeElement.querySelector<
+      HTMLElement & { getScrollElement(): Promise<HTMLElement> }
+    >('ion-content');
+    if (!content) return;
+    const scroll = await content.getScrollElement();
+    this.unbindScrollSpy();
+    this.scrollTarget = scroll;
+    scroll.addEventListener('scroll', this.onScroll, { passive: true });
+    this.syncActiveSection();
+  }
+  private unbindScrollSpy() {
+    if (!this.scrollTarget) return;
+    this.scrollTarget.removeEventListener('scroll', this.onScroll);
+    this.scrollTarget = undefined;
+  }
+  private saveViewState() {
+    this.viewState.save(this.id, {
+      round: this.roundFilter(),
+      participant: this.participantFilter(),
+      status: this.statusFilter(),
+      matchPage: this.matchPage(),
+      memberPage: this.membersPage(),
+      seedingPage: this.seedingPage(),
+      seedingMode: this.seedingMode(),
+      section: this.activeSection(),
+    });
   }
   rememberProfile(publicNumber: string, event: MouseEvent) {
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
@@ -583,7 +703,28 @@ export class TournamentPage extends TournamentPageBase {
   override ionViewWillEnter() {
     // A consumed return link must not leak into an unrelated public profile later.
     this.profileReturn.clear();
+    if (this.viewState.has(this.id)) {
+      const saved = this.viewState.get(this.id);
+      this.roundFilter.set(saved.round);
+      this.participantFilter.set(saved.participant);
+      this.statusFilter.set(saved.status);
+      this.matchPage.set(saved.matchPage);
+      this.membersPage.set(saved.memberPage);
+      this.seedingPage.set(saved.seedingPage);
+      this.seedingMode.set(saved.seedingMode);
+      this.activeSection.set(saved.section);
+      this.pendingSection = saved.section;
+    }
     super.ionViewWillEnter();
+  }
+  override async ionViewDidEnter() {
+    await super.ionViewDidEnter();
+    await this.bindScrollSpy();
+  }
+  override ionViewWillLeave() {
+    this.saveViewState();
+    this.unbindScrollSpy();
+    super.ionViewWillLeave();
   }
   get id() {
     return this.route.snapshot.paramMap.get('id') ?? '';
@@ -632,31 +773,53 @@ export class TournamentPage extends TournamentPageBase {
     this.seedingMode.set('random');
     this.seeding.set([]);
     this.seedingSaved.set(false);
-    this.memberPage = 0;
-    this.matchPage = 0;
+    this.matchPage.set(1);
+    this.membersPage.set(1);
+    this.seedingPage.set(1);
+    this.activeSection.set('tournament-summary');
+    this.pendingSection = '';
     this.seedingIds = '';
+  }
+  private async loadMembersPage(page: number) {
+    const requested = Math.max(1, page);
+    const first = await this.api.members(this.id, requested, 4);
+    if (!first.items.length && first.total > 0 && requested > 1) {
+      const last = Math.max(1, Math.ceil(first.total / 4));
+      return this.api.members(this.id, last, 4);
+    }
+    return first;
+  }
+  private async loadMatchesPage(page: number) {
+    const requested = Math.max(1, page);
+    const first = await this.matchesApi.matches(this.id, this.query(requested));
+    if (!first.items.length && first.total > 0 && requested > 1) {
+      const last = Math.max(1, Math.ceil(first.total / 4));
+      return this.matchesApi.matches(this.id, this.query(last));
+    }
+    return first;
   }
   private async refresh(valid: () => boolean) {
     this.actorKnown.set(false);
     this.actor.set(undefined);
-    const [item, first, profile] = await Promise.all([
+    const [item, visible, rosterFirst, profile] = await Promise.all([
       this.api.get(this.id),
-      this.api.members(this.id),
+      this.loadMembersPage(this.membersPage()),
+      this.api.members(this.id, 1, 50),
       this.session.profile() ? Promise.resolve(this.session.profile()!) : this.identity.own(),
     ]);
     if (!valid()) return;
     this.tournament.set(item);
-    this.members.set(first.items);
-    this.membersTotal.set(first.total);
-    this.memberPage = first.page;
-    // Roster completo (máx. 64): nombres del cuadro y siembra manual, sin depender
-    // de la página visible. El actor se identifica en el mismo recorrido.
-    const roster = [...first.items];
-    let self = first.items.find((member) => member.publicId === profile.profile.publicId);
-    let page = first.page;
-    let seen = first.items.length;
-    while (seen < first.total) {
-      const result = await this.api.members(this.id, ++page);
+    this.members.set(visible.items);
+    this.membersTotal.set(visible.total);
+    this.membersPage.set(visible.page);
+    // Roster completo (máx. 64): nombres del cuadro y organización manual, sin
+    // depender de la página visible. El actor se identifica en el mismo recorrido.
+    const roster = [...rosterFirst.items];
+    let self = rosterFirst.items.find((member) => member.publicId === profile.profile.publicId);
+    let page = rosterFirst.page;
+    let seen = rosterFirst.items.length;
+    while (seen < rosterFirst.total) {
+      const result = await this.api.members(this.id, ++page, 50);
       if (!valid()) return;
       roster.push(...result.items);
       self ??= result.items.find((member) => member.publicId === profile.profile.publicId);
@@ -668,6 +831,7 @@ export class TournamentPage extends TournamentPageBase {
     this.actor.set(self);
     this.actorKnown.set(true);
     this.syncSeeding();
+    this.saveViewState();
     await this.loadCompetition(valid);
   }
   private syncSeeding() {
@@ -677,6 +841,7 @@ export class TournamentPage extends TournamentPageBase {
     this.seedingIds = ids;
     this.seeding.set(players);
     this.seedingSaved.set(false);
+    this.seedingPage.set(Math.min(this.seedingPage(), Math.max(1, Math.ceil(players.length / 4))));
   }
   private async loadCompetition(valid: () => boolean) {
     const item = this.tournament();
@@ -689,7 +854,7 @@ export class TournamentPage extends TournamentPageBase {
     }
     const [board, page, all] = await Promise.all([
       this.matchesApi.bracket(this.id),
-      this.matchesApi.matches(this.id, this.query(1)),
+      this.loadMatchesPage(this.matchPage()),
       this.loadBracketMatches(),
     ]);
     if (!valid()) return;
@@ -697,7 +862,7 @@ export class TournamentPage extends TournamentPageBase {
     this.bracketMatches.set(all);
     this.matchRows.set(page.items);
     this.matchesTotal.set(page.total);
-    this.matchPage = page.page;
+    this.matchPage.set(page.page);
   }
   private async loadBracketMatches() {
     const first = await this.matchesApi.matches(this.id, { page: 1, limit: 50 });
@@ -714,7 +879,7 @@ export class TournamentPage extends TournamentPageBase {
     const status = this.statusFilter();
     return {
       page,
-      limit: 50,
+      limit: 4,
       ...(this.roundFilter() ? { round: this.roundFilter() } : {}),
       ...(this.participantFilter() ? { participant: this.participantFilter() } : {}),
       ...(status ? { status } : {}),
@@ -723,45 +888,47 @@ export class TournamentPage extends TournamentPageBase {
   async load() {
     await this.run((valid) => this.refresh(valid));
     this.focusRequestedSection();
+    if (this.pendingSection) {
+      const section = this.pendingSection;
+      this.pendingSection = '';
+      requestAnimationFrame(() => this.scrollToSection(section, false));
+    }
+    this.syncActiveSection();
   }
   private focusRequestedSection() {
     if (this.route.snapshot.queryParamMap.get('seccion') !== 'partidos') return;
-    const section =
-      this.pageHost.nativeElement.querySelector<HTMLElement>('#tournament-competition');
-    if (!section) return;
-    section.scrollIntoView({ block: 'start' });
-    const heading = section.querySelector<HTMLElement>('h2');
-    if (heading) {
-      heading.tabIndex = -1;
-      heading.focus({ preventScroll: true });
-    }
+    this.activeSection.set('tournament-competition');
+    this.scrollToSection('tournament-competition');
   }
-  async moreMembers() {
+  async goToMembersPage(page: number) {
     await this.run(async (valid) => {
-      const result = await this.api.members(this.id, this.memberPage + 1);
+      const result = await this.loadMembersPage(page);
       if (!valid()) return;
-      this.members.update((items) => [...items, ...result.items]);
+      this.members.set(result.items);
       this.membersTotal.set(result.total);
-      this.memberPage = result.page;
+      this.membersPage.set(result.page);
+      this.saveViewState();
     });
   }
-  async moreMatches() {
+  async goToMatchPage(page: number) {
     await this.run(async (valid) => {
-      const result = await this.matchesApi.matches(this.id, this.query(this.matchPage + 1));
+      const result = await this.loadMatchesPage(page);
       if (!valid()) return;
-      const ids = new Set(this.matchRows().map((match) => match.id));
-      this.matchRows.update((rows) => [...rows, ...result.items.filter((row) => !ids.has(row.id))]);
+      this.matchRows.set(result.items);
       this.matchesTotal.set(result.total);
-      this.matchPage = result.page;
+      this.matchPage.set(result.page);
+      this.saveViewState();
     });
   }
   private async reloadMatches() {
+    this.matchPage.set(1);
     await this.run(async (valid) => {
-      const page = await this.matchesApi.matches(this.id, this.query(1));
+      const result = await this.loadMatchesPage(1);
       if (!valid()) return;
-      this.matchRows.set(page.items);
-      this.matchesTotal.set(page.total);
-      this.matchPage = page.page;
+      this.matchRows.set(result.items);
+      this.matchesTotal.set(result.total);
+      this.matchPage.set(result.page);
+      this.saveViewState();
     });
   }
   changeRound(value: unknown) {
@@ -784,13 +951,16 @@ export class TournamentPage extends TournamentPageBase {
       this.message.set('');
     }
   }
-  moveSeed(index: number, delta: number) {
+  moveSeed(localIndex: number, delta: number) {
+    const index = this.seedIndex(localIndex);
     const players = [...this.seeding()];
     const target = index + delta;
     if (target < 0 || target >= players.length) return;
     [players[index], players[target]] = [players[target]!, players[index]!];
     this.seeding.set(players);
     this.seedingSaved.set(false);
+    this.seedingPage.set(Math.floor(target / 4) + 1);
+    this.saveViewState();
   }
   async saveSeeding() {
     if (!this.owner()) return;
@@ -805,8 +975,8 @@ export class TournamentPage extends TournamentPageBase {
       this.seedingSaved.set(true);
       this.message.set(
         mode === 'random'
-          ? 'Siembra aleatoria guardada. Ya puedes iniciar el torneo.'
-          : 'Siembra manual guardada. Ya puedes iniciar el torneo.',
+          ? 'Sorteo automático guardado. Ya puedes iniciar el torneo.'
+          : 'Organización manual guardada. Ya puedes iniciar el torneo.',
       );
     });
   }
@@ -818,7 +988,7 @@ export class TournamentPage extends TournamentPageBase {
       const alert = await this.alerts.create({
         header: '¿Iniciar el torneo?',
         message:
-          'Se generará el cuadro con byes a las mejores siembras y todas las series a ida y vuelta, incluida la final. El torneo pasará a En curso y los participantes recibirán el aviso de fase.',
+          'Se generará el cuadro con pases directos a la siguiente ronda para las mejores posiciones y todas las series a ida y vuelta, incluida la final. El torneo pasará a En curso y los participantes recibirán un aviso.',
         buttons: [
           { text: 'Volver', role: 'cancel' },
           { text: 'Iniciar torneo', role: 'confirm' },
@@ -926,7 +1096,7 @@ export class TournamentPage extends TournamentPageBase {
           : '¿Descalificar participante?',
       reason === 'withdrawn'
         ? 'Si el torneo está en curso, tu rival avanzará por W.O. y se conservarán los partidos ya confirmados. No se inventan marcadores.'
-        : 'Esta acción cambia la participación en el torneo. El servidor conservará el historial y aplicará los efectos correspondientes. Los roles de organización y colaboración se conservan cuando corresponda.',
+        : 'Esta acción cambia la participación en el torneo. Se conservará el historial y se aplicarán los efectos correspondientes. Los roles de organización y colaboración se conservan cuando corresponda.',
       () => this.api.remove(this.id, member.id, reason),
     );
   }
