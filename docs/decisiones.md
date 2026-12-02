@@ -4,6 +4,19 @@
 
 El propietario autoriza exclusivamente el Bloque B sobre el Backend de Fase 5 ya verificado. Se implementa la competición de eliminación directa en Web y móvil con una sola vista general ampliada, sin duplicar reglas, permisos, avance ni resolución de empates: el cuadro, los ganadores, los byes/W.O., el partido adicional y el campeón proceden del Backend. Liga y grupos muestran un aviso de fase pendiente y no generan datos ficticios. [Informe y resultados](fase-5-bloque-b.md).
 
+## Correcciones de revisión visual Fase 5 Bloque B - 02/12/2026
+
+La revisión personal del propietario sobre el demo aislado detectó seis ajustes de presentación. No cambian reglas, permisos ni contrato.
+
+- **Segmentos Ionic.** Ionic 9 declara `--color: initial` en `ion-segment-button`; fuera de una toolbar eso deja el texto no seleccionado en un tono casi negro sobre la superficie oscura. Se crea una capa global reutilizable en `src/styles/arena.scss` (idéntica en Web/móvil) con `--text-secondary` inactivo, `--text-primary` activo, `--arena-action` como indicador y `--color-on-primary` para el indicador iOS. La bandeja de notificaciones deja de duplicar esos tokens. Contraste medido AA en ambos temas y modos: inactivo 12,90:1/6,89:1; activo MD 18,33:1/16,12:1; iOS 14,27:1/5,48:1.
+- **Cuadro.** La separación vertical usa 6,8 rem (6,2 móvil; 5,6/5,2 denso). Cada ronda publica `--child-ties`; la línea vertical se dimensiona con `--slots × --slot / --child-ties` y une los centros de los dos cruces de origen. Sin ese valor la altura caía a la del cuadro completo y atravesaba otras tarjetas.
+- **Avance.** DERCAS 6.4 exige habilitar la ronda cuando se resuelven **los cruces que la alimentan**. El Backend mantiene el cruce siguiente en `waiting` hasta que ambos orígenes son terminales y solo entonces crea los partidos; mostrar un participante aislado en la siguiente ronda no se implementa para no activar un W.O. ficticio. La ayuda del cuadro explica esta regla.
+- **Marcadores.** Ida, vuelta y adicional se normalizan al orden del cruce aunque la vuelta invierta la localía; el total se etiqueta «Global». La serie del detalle muestra local/visitante por partido y un global con nombres.
+- **Texto de resultados.** Se elimina el «Confirmado» duplicado del listado y los guiones pendientes se sustituyen por «Sin resultado», también en el cuadro y la serie.
+- **Navegación.** En Web, Torneos queda activo con `aria-current="page"` en `/torneos/*` y `/partidos/*`. En móvil el detalle conserva su ruta de pantalla completa y el retorno al torneo; la pestaña Torneos mantiene el estado al volver.
+
+Verificación focalizada `competition`: 18/18 Web, 17/18 + 1 omitida móvil (barra superior exclusiva de Web). Capturas reales en `.local/demo/review/` y contraste calculado; lint, format, `check-colors` y builds correctos.
+
 - **Contrato.** `types.gen.ts` se copia del Backend aprobado (mismo generador Hey API) y se mantiene idéntico en Web/móvil; AdminWeb no consume endpoints deportivos y no requiere sincronización de tipos. El nuevo `MatchesApi` centraliza cuadro, partidos, detalle, reporte multipart, confirmación, disputa, resolución, resultado directo, tercero temporal, evidencias y auditoría.
 - **Cuadro.** El componente `fc-bracket` compone la estructura de `GET /bracket` con los marcadores de `GET /matches`; el total por jugador solo suma partidos confirmados y el ganador siempre es `winnerPublicId`. No se calcula clasificación ni desempate en el cliente. Los conectores son CSS con tokens; el panel desplaza en horizontal y las rondas se etiquetan desde el total (máximo 6).
 - **Identidad y privacidad.** El bracket solo recibe `publicId`; los nombres se resuelven con el roster completo de miembros (máx. 64). En la vista pública se usa el nombre de los partidos confirmados y «Participante» cuando el contrato aún no lo expone; nunca se muestran UUID. Las evidencias usan URL firmadas y se ocultan tras Finalizado.
