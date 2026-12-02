@@ -1,5 +1,17 @@
 # Decisiones técnicas — Fase 0
 
+## Fase 5 Bloque B — competición eliminatoria Web/móvil — 02/12/2026
+
+El propietario autoriza exclusivamente el Bloque B sobre el Backend de Fase 5 ya verificado. Se implementa la competición de eliminación directa en Web y móvil con una sola vista general ampliada, sin duplicar reglas, permisos, avance ni resolución de empates: el cuadro, los ganadores, los byes/W.O., el partido adicional y el campeón proceden del Backend. Liga y grupos muestran un aviso de fase pendiente y no generan datos ficticios. [Informe y resultados](fase-5-bloque-b.md).
+
+- **Contrato.** `types.gen.ts` se copia del Backend aprobado (mismo generador Hey API) y se mantiene idéntico en Web/móvil; AdminWeb no consume endpoints deportivos y no requiere sincronización de tipos. El nuevo `MatchesApi` centraliza cuadro, partidos, detalle, reporte multipart, confirmación, disputa, resolución, resultado directo, tercero temporal, evidencias y auditoría.
+- **Cuadro.** El componente `fc-bracket` compone la estructura de `GET /bracket` con los marcadores de `GET /matches`; el total por jugador solo suma partidos confirmados y el ganador siempre es `winnerPublicId`. No se calcula clasificación ni desempate en el cliente. Los conectores son CSS con tokens; el panel desplaza en horizontal y las rondas se etiquetan desde el total (máximo 6).
+- **Identidad y privacidad.** El bracket solo recibe `publicId`; los nombres se resuelven con el roster completo de miembros (máx. 64). En la vista pública se usa el nombre de los partidos confirmados y «Participante» cuando el contrato aún no lo expone; nunca se muestran UUID. Las evidencias usan URL firmadas y se ocultan tras Finalizado.
+- **Acciones.** Visibilidad de reportar/editar/confirmar/disputar/resolver/registrar según rol y estado, siempre con verificación final del Backend. El moderador implicado no confirma ni resuelve; el tercero temporal se elige entre miembros activos ajenos al cruce. Los mensajes de error de negocio del servidor (por ejemplo, siembra desactualizada) se muestran sin trazas.
+- **Formularios.** El selector nativo de archivos mostraba textos en inglés del navegador; se sustituye por un botón «Seleccionar imágenes», recuento accesible y ayuda, conservando la validación real de tipo/tamaño. Los campos usan «Goles del local/visitante» con contexto de nombres para no truncar usuarios largos en móvil.
+- **Notificaciones.** `match` abre `/partidos/:id` y `tournament.section=matches` abre la sección Competición; amistades/invitaciones siguen informando su fase pendiente. El destino es un identificador tipado, nunca una URL.
+- **Tema y estados.** Se conservan tokens y `themes.scss`; no se añaden colores. La disputa usa danger, el campeón success y el marcador confirmado/reportado se distingue con texto. Se elimina la duplicación del campeón en Resumen y los textos de «se confirmará» una vez confirmado.
+
 ## Fase 4 Bloque B — integración deportiva sin competición — 01/12/2026
 
 El propietario aprueba el Backend y autoriza Web/móvil con Torneos, respaldo coherente verificable antes de migrar desarrollo y revisión local posterior con servidores activos. Se conservan RF-09/Fase 3 pendientes, inicio competitivo y Fases 5–7 sin implementar. Solo commits locales, máximo dos subagentes, sin publicación ni cierre íntegro de Fase 4. [Informe y resultados](fase-4-bloque-b.md); operación correlativa en `FCMatch-Backend/docs/fase-4-bloque-b-operacion.md`.
