@@ -56,3 +56,8 @@ Se inspeccionaron capturas reales de inicio/siembra, cuadro de 8 y de 64, report
 - Servidores de revisión Web `4200` y móvil `8100` apuntan a la API personal `3004`; el móvil comparte enlaces al Web `4200`. Los servidores de aceptación `4300/4301` y la API aislada `3052` se detienen al entregar.
 - No se publica, no se abren Pull Requests, no se fusionan ramas y no se inicia Fase 6. RF-09/Fase 3, Liga, Grupos, estadísticas/resumen completo (Fase 8), R2 real y validación nativa Capacitor siguen pendientes.
 - La consulta pública del cuadro solo dispone de identificadores; los nombres se resuelven con los partidos confirmados y se usa «Participante» cuando el contrato aún no los expone. Es una limitación del contrato actual, no un dato simulado.
+
+## Revisión de seguridad focal
+
+Alcance limitado a las superficies nuevas de este bloque, no una auditoría global ni una garantía de ausencia de vulnerabilidades. Se comprobó: sin `innerHTML` ni `bypassSecurityTrust`; interpolación Angular para nombres, motivos y mensajes del servidor; destinos de notificación tipados (`match`/`tournament`) sin URLs arbitrarias; solo se aceptan IDs hacia rutas del router; ningún acceso a evidencias sin URL firmada del Backend; validación de tipo/tamaño en cliente con autoridad final del servidor; `localStorage` sigue limitado a `fcmatch-theme`; no se añaden tokens a logs, URLs ni almacenamiento; los errores de negocio se recortan a 240 caracteres y se muestran como texto; sin secretos ni dependencias nuevas. El análisis de los archivos modificados no sustituye una revisión de seguridad integral del producto.
+
