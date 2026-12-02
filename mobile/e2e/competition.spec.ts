@@ -441,6 +441,25 @@ async function stub(
       state.tournament = tournament('in_progress');
       return answer(route, state.tournament);
     }
+    if (path.endsWith('/cancel') && request.method() === 'POST') {
+      state.status = 'cancelled';
+      state.tournament = tournament('cancelled');
+      state.matches = state.matches.map((item) =>
+        ['confirmed', 'wo', 'cancelled'].includes(item.status)
+          ? item
+          : { ...item, status: 'cancelled' },
+      );
+      return answer(route, state.tournament);
+    }
+    const removal = /\/members\/([^/]+)\/removal$/.exec(path);
+    if (removal && request.method() === 'POST') {
+      const index = state.members.findIndex((item) => item.id === removal[1]);
+      if (index < 0) return failure(route, 404);
+      const reason = (body as { reason: TournamentMember['status'] }).reason;
+      const updated = { ...state.members[index]!, status: reason };
+      state.members[index] = updated;
+      return answer(route, updated);
+    }
     if (path.endsWith('/matches') && request.method() === 'GET') {
       let rows = [...state.matches];
       const round = Number(url.searchParams.get('round') ?? 0);
@@ -888,6 +907,93 @@ test('error de red: estado con reintento y sin contenido ficticio', async ({ pag
   await expect(page.locator('app-tournament-page:visible')).toHaveCount(1);
   await expect(page.locator('app-tournament-page').getByRole('alert')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Reintentar', exact: true })).toBeVisible();
+});
+
+test('organizador cancela en curso con confirmación, consecuencias y sin acciones posteriores', async ({
+  page,
+}) => {
+  const state = await stub(page);
+  await openTournament(page);
+  const cancel = page
+    .locator('app-tournament-page')
+    .getByRole('button', { name: 'Cancelar torneo', exact: true });
+  await expect(cancel).toBeVisible();
+  await cancel.click();
+  let alert = page.locator('ion-alert:visible');
+  await expect(alert).toContainText('La competición se detendrá');
+  await expect(alert).toContainText('resultados confirmados');
+  await expect(alert).toContainText('historial');
+  await expect(alert).toContainText('auditoría');
+  await expect(alert).toContainText('evidencias privadas');
+  await alert.getByRole('button', { name: 'Volver', exact: true }).click();
+  await expect(page.locator('ion-alert:visible')).toHaveCount(0);
+  expect(state.calls.some((call) => call.path.endsWith('/cancel'))).toBe(false);
+  await cancel.click();
+  alert = page.locator('ion-alert:visible');
+  await alert.getByRole('button', { name: 'Cancelar torneo', exact: true }).click();
+  await expect(page.getByText('El torneo está cancelado.', { exact: false })).toBeVisible();
+  await expect(cancel).toHaveCount(0);
+  expect(state.calls.some((call) => call.method === 'POST' && call.path.endsWith('/cancel'))).toBe(
+    true,
+  );
+  expect(
+    state.matches.every((item) => ['confirmed', 'wo', 'cancelled'].includes(item.status)),
+  ).toBe(true);
+  expect(state.matches.some((item) => item.status === 'cancelled')).toBe(true);
+  await expect(page.getByRole('button', { name: 'Enviar reporte', exact: true })).toHaveCount(0);
+});
+
+test('participante en curso se retira con confirmación de W.O. y conserva roles', async ({
+  page,
+}) => {
+  const state = await stub(page, { account: 2 });
+  await openTournament(page);
+  const withdraw = page.getByRole('button', { name: 'Retirarme del torneo', exact: true });
+  await expect(withdraw).toBeVisible();
+  await expect(
+    page.getByText('Tu rival avanzará por W.O. en los cruces pendientes.', { exact: false }),
+  ).toBeVisible();
+  await withdraw.click();
+  let alert = page.locator('ion-alert:visible');
+  await expect(alert).toContainText('avanzará por W.O.');
+  await expect(alert).toContainText('partidos confirmados');
+  await expect(alert).toContainText('auditoría');
+  await expect(alert).toContainText('conservarás ese rol');
+  await alert.getByRole('button', { name: 'Volver', exact: true }).click();
+  await expect(page.locator('ion-alert:visible')).toHaveCount(0);
+  expect(state.calls.some((call) => call.path.endsWith('/removal'))).toBe(false);
+  await withdraw.click();
+  alert = page.locator('ion-alert:visible');
+  await alert.getByRole('button', { name: 'Retirarme', exact: true }).click();
+  await expect(page.getByText('Cambio guardado.', { exact: true })).toBeVisible();
+  const removal = state.calls.find((call) => call.path.endsWith('/removal'));
+  expect(removal?.method).toBe('POST');
+  expect(removal?.body).toMatchObject({ reason: 'withdrawn', confirm: true });
+  await expect(withdraw).toHaveCount(0);
+});
+
+test('permisos de cancelación y retirada según rol y participación', async ({ page }) => {
+  const state = await stub(page, { account: 2 });
+  await openTournament(page);
+  await expect(page.getByRole('button', { name: 'Cancelar torneo', exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Retirarme del torneo', exact: true }),
+  ).toBeVisible();
+  state.members[1] = { ...state.members[1]!, isParticipant: false, isCollaborator: true };
+  await page.reload();
+  await openTournament(page);
+  await expect(page.getByRole('button', { name: 'Retirarme del torneo', exact: true })).toHaveCount(
+    0,
+  );
+  await expect(page.getByRole('button', { name: 'Cancelar torneo', exact: true })).toHaveCount(0);
+  await stub(page, { status: 'open', account: 1 });
+  await page.goto('/torneos');
+  await openTournament(page);
+  await expect(page.getByRole('button', { name: 'Cancelar torneo', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Retirarme del torneo', exact: true }).click();
+  const alert = page.locator('ion-alert:visible');
+  await expect(alert).toContainText('liberará tu cupo');
+  await expect(alert).toContainText('conservarás ese rol');
 });
 
 for (const theme of ['dark', 'light'] as const) {

@@ -564,7 +564,7 @@ test.describe('Torneos F4: transporte interceptado explícito, no aceptación ba
       await action(detail(page), 'Cancelar torneo').click();
       await page
         .locator('ion-alert:visible')
-        .getByRole('button', { name: 'Confirmar', exact: true })
+        .getByRole('button', { name: 'Cancelar torneo', exact: true })
         .click();
       await arrived.wait;
       await expect(action(detail(page), 'Cancelar torneo')).toBeDisabled();
@@ -575,7 +575,7 @@ test.describe('Torneos F4: transporte interceptado explícito, no aceptación ba
         await action(detail(page), 'Cancelar torneo').click();
         await page
           .locator('ion-alert:visible')
-          .getByRole('button', { name: 'Confirmar', exact: true })
+          .getByRole('button', { name: 'Cancelar torneo', exact: true })
           .click();
         await expect(detail(page).getByRole('alert')).toBeVisible();
         await expect(action(detail(page), 'Actualizar')).toBeEnabled();
@@ -584,7 +584,7 @@ test.describe('Torneos F4: transporte interceptado explícito, no aceptación ba
       await action(detail(page), 'Cancelar torneo').click();
       await page
         .locator('ion-alert:visible')
-        .getByRole('button', { name: 'Confirmar', exact: true })
+        .getByRole('button', { name: 'Cancelar torneo', exact: true })
         .click();
       await expect(page).toHaveURL(/\/iniciar-sesion$/);
       await expect(page.locator('app-tournament-page ion-item')).toHaveCount(0);
