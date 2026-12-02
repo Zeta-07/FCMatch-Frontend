@@ -108,6 +108,9 @@ ion-item {
   font-size: 0.875rem;
   line-height: 1.5;
 }
+.field-invalid {
+  --border-color: var(--status-danger);
+}
 ion-select,
 ion-textarea,
 ion-input {
