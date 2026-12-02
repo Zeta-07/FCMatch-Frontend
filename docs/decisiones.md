@@ -17,6 +17,18 @@ La revisión personal del propietario sobre el demo aislado detectó seis ajuste
 
 Verificación focalizada `competition`: 18/18 Web, 17/18 + 1 omitida móvil (barra superior exclusiva de Web). Capturas reales en `.local/demo/review/` y contraste calculado; lint, format, `check-colors` y builds correctos.
 
+## Mejoras de usabilidad de Fase 5 Bloque B - 02/12/2026
+
+Segunda revisión personal. Sin cambios de reglas, contrato ni motor competitivo.
+
+- **Paginación común.** Nuevo componente `fc-pagination` y servicio `PaginationState`: cuatro elementos por página, Anterior/Siguiente, página actual y «Mostrando 1–4 de N»; se oculta con cuatro o menos. Se usa en Mis torneos, Partidos, Participantes y Organización manual. Las tres listas de API piden `limit=4` al Backend y conservan su página; la organización manual pagina en cliente sobre el orden global. La página se reinicia al cambiar filtros y se ajusta si el total baja.
+- **Estado al volver de un detalle.** `TournamentViewState` guarda por torneo filtros, páginas de partidos/miembros/organización, modo de organización y sección activa. `PaginationState` conserva la página de Mis torneos. Ninguna página se comparte entre torneos.
+- **Formulario.** Asteriscos y leyenda de obligatorios; descripción, insignia y fecha marcadas como opcionales; límites por formato; errores junto al campo; botón «Guardar borrador» mientras falten datos. Se retiran referencias a servidor, membresías y fases.
+- **Terminología.** «Sorteo automático» y «Organización manual»; «pases directos a la siguiente ronda» en lugar de «byes»; textos de invitación y administración orientados al usuario.
+- **Navegación interna.** Chips con icono, estado activo y `aria-current`; Partidos como acceso directo cuando existe cuadro. La sección activa sigue el desplazamiento y se restaura al volver del detalle.
+- **Cuadro.** Encabezados de ronda en flujo, sin `position: sticky`, para que no tapen tarjetas; altura máxima de 85vh en Web y scroll horizontal conservado. No se pagina el cuadro.
+- **Verificación.** `tournaments` y `competition` focalizadas: 33/33 Web y 32/32 + 1 omitida móvil. Capturas reales en `.local/demo/review/`. Builds, ESLint, Stylelint, `check-colors` y Prettier correctos.
+
 - **Contrato.** `types.gen.ts` se copia del Backend aprobado (mismo generador Hey API) y se mantiene idéntico en Web/móvil; AdminWeb no consume endpoints deportivos y no requiere sincronización de tipos. El nuevo `MatchesApi` centraliza cuadro, partidos, detalle, reporte multipart, confirmación, disputa, resolución, resultado directo, tercero temporal, evidencias y auditoría.
 - **Cuadro.** El componente `fc-bracket` compone la estructura de `GET /bracket` con los marcadores de `GET /matches`; el total por jugador solo suma partidos confirmados y el ganador siempre es `winnerPublicId`. No se calcula clasificación ni desempate en el cliente. Los conectores son CSS con tokens; el panel desplaza en horizontal y las rondas se etiquetan desde el total (máximo 6).
 - **Identidad y privacidad.** El bracket solo recibe `publicId`; los nombres se resuelven con el roster completo de miembros (máx. 64). En la vista pública se usa el nombre de los partidos confirmados y «Participante» cuando el contrato aún no lo expone; nunca se muestran UUID. Las evidencias usan URL firmadas y se ocultan tras Finalizado.
