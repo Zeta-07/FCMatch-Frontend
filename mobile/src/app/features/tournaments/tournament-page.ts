@@ -11,6 +11,8 @@ import { IonSegmentButton } from '@ionic/angular/ion-segment-button';
 import { IonSelect } from '@ionic/angular/ion-select';
 import { IonSelectOption } from '@ionic/angular/ion-select-option';
 import {
+  closeCircleOutline,
+  exitOutline,
   informationCircleOutline,
   listOutline,
   peopleOutline,
@@ -213,17 +215,27 @@ const matchFilters: { value: MatchStatus; label: string }[] = [
                 >
               </div>
             }
-            @if (self.isParticipant && self.status === 'active' && item.status === 'open') {
+            @if (canWithdraw()) {
               <div class="actions">
                 <ion-button
                   class="danger"
                   fill="outline"
                   (click)="remove(self, 'withdrawn')"
                   [disabled]="busy()"
-                  >Dejar de participar</ion-button
+                >
+                  <ion-icon slot="start" [icon]="withdrawIcon" aria-hidden="true" />Retirarme del
+                  torneo</ion-button
                 >
               </div>
-              <p>Si eres organizador o colaborador, conservarás ese rol al dejar de jugar.</p>
+              <p>
+                @if (item.status === 'in_progress') {
+                  Tu rival avanzará por W.O. en los cruces pendientes. Se conservan los partidos
+                  confirmados y el historial.
+                } @else {
+                  Dejarás de ocupar tu cupo en el torneo.
+                }
+                Si eres organizador o colaborador, conservarás ese rol al dejar de jugar.
+              </p>
             }
           }
         </section>
@@ -539,23 +551,28 @@ const matchFilters: { value: MatchStatus; label: string }[] = [
         @if (owner()) {
           <section class="arena-panel" id="tournament-admin" aria-labelledby="admin-heading">
             <h2 id="admin-heading">Administración del torneo</h2>
-            <p>Solo el organizador puede cambiar la configuración y cancelar el torneo.</p>
+            <p>
+              Solo el organizador puede cambiar la configuración, cancelar el torneo y gestionar las
+              bajas.
+            </p>
             <div class="actions">
               @if (item.status === 'draft' || item.status === 'open') {
                 <ion-button [routerLink]="['/torneos', item.id, 'editar']" [disabled]="busy()"
                   >Editar configuración</ion-button
                 >
               }
-              @if (mutable()) {
-                <ion-button class="danger" fill="outline" (click)="cancel()" [disabled]="busy()"
-                  >Cancelar torneo</ion-button
+              @if (cancellable()) {
+                <ion-button class="danger" fill="outline" (click)="cancel()" [disabled]="busy()">
+                  <ion-icon slot="start" [icon]="cancelIcon" aria-hidden="true" />Cancelar
+                  torneo</ion-button
                 >
               }
             </div>
             @if (item.status === 'in_progress') {
               <p>
                 Con el torneo en curso, los resultados confirmados son inmutables. Los retiros y
-                descalificaciones se gestionan desde la lista de participantes.
+                descalificaciones se gestionan desde la lista de participantes. Si cancelas el
+                torneo, la competición se detiene y se conservan resultados, historial y auditoría.
               </p>
             }
           </section>
@@ -588,6 +605,8 @@ export class TournamentPage extends TournamentPageBase {
   readonly seedingSaved = signal(false);
   readonly statusFilters = matchFilters;
   readonly summaryIcon = informationCircleOutline;
+  readonly withdrawIcon = exitOutline;
+  readonly cancelIcon = closeCircleOutline;
   readonly competitionIcon = trophyOutline;
   readonly matchesIcon = listOutline;
   readonly membersIcon = peopleOutline;
@@ -606,6 +625,21 @@ export class TournamentPage extends TournamentPageBase {
   readonly mutable = computed(() => {
     const status = this.tournament()?.status;
     return status === 'draft' || status === 'open';
+  });
+  readonly cancellable = computed(() => {
+    const status = this.tournament()?.status;
+    return status === 'draft' || status === 'open' || status === 'in_progress';
+  });
+  readonly canWithdraw = computed(() => {
+    const item = this.tournament();
+    const self = this.actor();
+    return Boolean(
+      item &&
+      self &&
+      self.isParticipant &&
+      self.status === 'active' &&
+      (item.status === 'open' || item.status === 'in_progress'),
+    );
   });
   readonly readyToStart = computed(() => {
     const item = this.tournament();
@@ -1058,14 +1092,19 @@ export class TournamentPage extends TournamentPageBase {
         );
     });
   }
-  private async confirm(header: string, message: string, work: () => Promise<unknown>) {
+  private async confirm(
+    header: string,
+    message: string,
+    work: () => Promise<unknown>,
+    confirmText = 'Confirmar',
+  ) {
     await this.run(async (valid) => {
       const alert = await this.alerts.create({
         header,
         message,
         buttons: [
           { text: 'Volver', role: 'cancel' },
-          { text: 'Confirmar', role: 'confirm' },
+          { text: confirmText, role: 'confirm' },
         ],
       });
       this.dismissAlert = () => alert.dismiss(undefined, 'cancel');
@@ -1107,24 +1146,32 @@ export class TournamentPage extends TournamentPageBase {
   }
   async remove(member: TournamentMember, reason: TournamentRemovalRequest['reason']) {
     if (reason !== 'withdrawn' && !this.owner()) return;
+    const inProgress = this.tournament()?.status === 'in_progress';
     await this.confirm(
       reason === 'withdrawn'
-        ? '¿Dejar de participar?'
+        ? '¿Retirarte del torneo?'
         : reason === 'expelled'
           ? '¿Expulsar participante?'
           : '¿Descalificar participante?',
       reason === 'withdrawn'
-        ? 'Si el torneo está en curso, tu rival avanzará por W.O. y se conservarán los partidos ya confirmados. No se inventan marcadores.'
+        ? inProgress
+          ? 'Tu rival avanzará por W.O. en los cruces pendientes. Se conservan los partidos confirmados, el historial y la auditoría; no se inventan marcadores. Si eres organizador o colaborador, conservarás ese rol.'
+          : 'Dejarás de participar y se liberará tu cupo. Si eres organizador o colaborador, conservarás ese rol.'
         : 'Esta acción cambia la participación en el torneo. Se conservará el historial y se aplicarán los efectos correspondientes. Los roles de organización y colaboración se conservan cuando corresponda.',
       () => this.api.remove(this.id, member.id, reason),
+      reason === 'withdrawn' ? 'Retirarme' : reason === 'expelled' ? 'Expulsar' : 'Descalificar',
     );
   }
   async cancel() {
     if (!this.owner()) return;
+    const inProgress = this.tournament()?.status === 'in_progress';
     await this.confirm(
       '¿Cancelar el torneo?',
-      'El torneo quedará cancelado y no se podrá continuar la competición. Los resultados confirmados se conservan. Esta acción no se puede deshacer.',
+      inProgress
+        ? 'La competición se detendrá y los partidos sin confirmar se cancelarán. Se conservan los resultados confirmados, el historial y la auditoría; las evidencias privadas se mantienen mientras el torneo esté cancelado. Esta acción no se puede deshacer.'
+        : 'El torneo quedará cancelado y no se podrá continuar la competición. Se conservan el historial y la auditoría. Esta acción no se puede deshacer.',
       () => this.api.cancel(this.id),
+      'Cancelar torneo',
     );
   }
 }
