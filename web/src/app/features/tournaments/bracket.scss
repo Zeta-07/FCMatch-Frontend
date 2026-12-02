@@ -1,0 +1,256 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.bracket-frame {
+  --col-gap: 2.25rem;
+  --half-gap: 1.125rem;
+  --col-w: 13rem;
+  --slot: 5.4rem;
+  margin-block: 1rem 0.5rem;
+}
+
+.bracket-frame.dense {
+  --col-w: 12rem;
+  --slot: 4.8rem;
+}
+
+.bracket-hint {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  margin-block: 0 0.75rem;
+}
+
+.bracket-scroll {
+  overflow: auto;
+  max-height: 70vh;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--arena-radius-panel);
+  background: var(--bg-subtle);
+  padding: 0.75rem;
+  scrollbar-gutter: stable;
+}
+
+.bracket-scroll:focus-visible {
+  outline: 3px solid var(--focus-color);
+  outline-offset: 3px;
+}
+
+.bracket {
+  display: flex;
+  align-items: stretch;
+  gap: var(--col-gap);
+  min-width: max-content;
+  padding-block-end: 1.5rem;
+}
+
+.bracket-round {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 var(--col-w);
+  min-width: 0;
+}
+
+.bracket-round-title {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 0 0.75rem;
+  padding-block: 0.35rem;
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.bracket-body {
+  position: relative;
+  flex: 1;
+  min-height: calc(var(--slots) * var(--slot));
+}
+
+.bracket-tie {
+  position: absolute;
+  left: 0;
+  right: 0;
+  transform: translateY(-50%);
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.45rem 0.6rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.85rem;
+  box-shadow: var(--arena-shadow);
+  font-size: 0.82rem;
+}
+
+.bracket-tie.has-winner {
+  border-color: color-mix(in srgb, var(--status-success) 45%, var(--border-subtle));
+}
+
+.bracket-tie:not(.is-last)::after {
+  content: '';
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  width: var(--half-gap);
+  border-top: 2px solid var(--border-color);
+}
+
+.bracket-tie:not(.is-first)::before {
+  content: '';
+  position: absolute;
+  left: calc(-1 * var(--half-gap));
+  top: 50%;
+  height: calc(var(--slots) * var(--slot) / var(--child-ties, 1));
+  transform: translateY(-50%);
+  border-left: 2px solid var(--border-color);
+}
+
+.tie-in {
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  width: var(--half-gap);
+  border-top: 2px solid var(--border-color);
+}
+
+.tie-side {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  color: var(--text-primary);
+}
+
+.tie-side.winner {
+  color: var(--status-success);
+  font-weight: 800;
+}
+
+.tie-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 50%;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 0.6rem;
+  font-weight: 800;
+}
+
+.tie-side.winner .tie-avatar {
+  border-color: var(--status-success);
+  color: var(--status-success);
+}
+
+.tie-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.25;
+}
+
+.tie-name.unknown {
+  color: var(--text-secondary);
+  font-style: italic;
+}
+
+.tie-total {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+  font-weight: 850;
+}
+
+.tie-winner {
+  flex: 0 0 auto;
+  font-size: 1rem;
+}
+
+.tie-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.5rem;
+  margin: 0.1rem 0 0;
+  color: var(--text-secondary);
+  font-size: 0.66rem;
+  line-height: 1.35;
+}
+
+.tie-state {
+  font-weight: 800;
+}
+
+.tone-success .tie-state {
+  color: var(--status-success);
+}
+
+.tone-warning .tie-state {
+  color: var(--status-warning);
+}
+
+.tone-danger .tie-state {
+  color: var(--status-danger);
+}
+
+.tone-neutral .tie-state {
+  color: var(--status-locked);
+}
+
+.tone-muted .tie-state {
+  color: var(--text-secondary);
+}
+
+.tie-leg {
+  font-variant-numeric: tabular-nums;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (width <= 48rem) {
+  .bracket-frame {
+    --col-gap: 1.5rem;
+    --half-gap: 0.75rem;
+    --col-w: 11rem;
+    --slot: 5rem;
+  }
+
+  .bracket-frame.dense {
+    --col-w: 10rem;
+    --slot: 4.4rem;
+  }
+
+  .bracket-scroll {
+    max-height: none;
+    padding: 0.5rem;
+  }
+
+  /* Más ancho útil para el nombre: en móvil el avatar no aporta identidad. */
+  .tie-avatar {
+    display: none;
+  }
+
+  .tie-side {
+    gap: 0.3rem;
+  }
+}

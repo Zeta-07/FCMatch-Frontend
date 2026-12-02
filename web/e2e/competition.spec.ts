@@ -1,0 +1,860 @@
+import { test, expect, type Page, type Route } from '@playwright/test';
+import type {
+  Bracket,
+  MatchDetail,
+  MatchView,
+  Notification,
+  NumericOwnProfile,
+  TournamentDetail,
+  TournamentMember,
+} from '../src/app/core/api/types.gen';
+
+// Synthetic TRANSPORT cases only: real business decisions (bracket, winner,
+// confirmations) are never computed here; responses are explicit fixtures.
+const stamp = '2026-12-01T12:00:00.000Z';
+const code = 'abcdefghijklmnopqrstuvwxyz012345';
+const uuid = (n: number) => `f47ac10b-58cc-4372-a567-${String(n).padStart(12, '0')}`;
+const players = Array.from({ length: 8 }, (_, index) => index + 1);
+const playerName = (n: number) => `Jugador ${n}`;
+const member = (n: number, organizer = false): TournamentMember => ({
+  id: uuid(n + 100),
+  publicId: uuid(n),
+  publicNumber: String(12345000 + n),
+  username: playerName(n),
+  isParticipant: true,
+  isOrganizer: organizer,
+  isCollaborator: false,
+  status: 'active',
+  createdAt: stamp,
+  updatedAt: stamp,
+});
+const tournament = (status: TournamentDetail['status'] = 'open'): TournamentDetail => ({
+  id: uuid(900),
+  name: 'Copa eliminatoria',
+  description: 'Ocho jugadores, eliminación directa.',
+  badge: 'trophy',
+  format: 'knockout',
+  maxParticipants: 8,
+  advanceMode: null,
+  startDate: null,
+  status,
+  participantCount: 8,
+  createdAt: stamp,
+  updatedAt: stamp,
+  inviteCode: code,
+  joinLink: `/join/${code}`,
+});
+const match = (
+  id: number,
+  tie: number,
+  leg: number,
+  home: number,
+  away: number,
+  status: MatchView['status'],
+  homeScore: number | null = null,
+  awayScore: number | null = null,
+): MatchView => ({
+  id: uuid(id),
+  tournamentId: uuid(900),
+  tieId: uuid(tie),
+  leg,
+  homePublicId: uuid(home),
+  awayPublicId: uuid(away),
+  homeUsername: playerName(home),
+  awayUsername: playerName(away),
+  status,
+  homeScore,
+  awayScore,
+  confirmedAt: status === 'confirmed' ? stamp : null,
+});
+function baseMatches(): MatchView[] {
+  return [
+    match(500, 11, 1, 1, 8, 'confirmed', 2, 1),
+    match(501, 11, 2, 8, 1, 'confirmed', 1, 1),
+    match(502, 12, 1, 4, 5, 'confirmed', 3, 0),
+    match(503, 12, 2, 5, 4, 'pending'),
+    match(504, 13, 1, 3, 6, 'pending'),
+    match(505, 13, 2, 6, 3, 'blocked'),
+    match(506, 14, 1, 2, 7, 'reported', 2, 2),
+    match(507, 14, 2, 7, 2, 'blocked'),
+    match(508, 21, 1, 1, 4, 'pending'),
+    match(509, 21, 2, 4, 1, 'blocked'),
+    match(510, 22, 1, 3, 2, 'blocked'),
+    match(511, 22, 2, 2, 3, 'blocked'),
+    match(512, 31, 1, 1, 3, 'blocked'),
+    match(513, 31, 2, 3, 1, 'blocked'),
+  ];
+}
+function bracket(): Bracket {
+  return {
+    championPublicId: null,
+    runnerUpPublicId: null,
+    rounds: [
+      {
+        number: 1,
+        ties: [
+          {
+            id: uuid(11),
+            position: 1,
+            homePublicId: uuid(1),
+            awayPublicId: uuid(8),
+            winnerPublicId: uuid(1),
+            status: 'resolved',
+          },
+          {
+            id: uuid(12),
+            position: 2,
+            homePublicId: uuid(4),
+            awayPublicId: uuid(5),
+            winnerPublicId: null,
+            status: 'playing',
+          },
+          {
+            id: uuid(13),
+            position: 3,
+            homePublicId: uuid(3),
+            awayPublicId: uuid(6),
+            winnerPublicId: null,
+            status: 'playing',
+          },
+          {
+            id: uuid(14),
+            position: 4,
+            homePublicId: uuid(2),
+            awayPublicId: uuid(7),
+            winnerPublicId: null,
+            status: 'playing',
+          },
+        ],
+      },
+      {
+        number: 2,
+        ties: [
+          {
+            id: uuid(21),
+            position: 1,
+            homePublicId: uuid(1),
+            awayPublicId: uuid(4),
+            winnerPublicId: null,
+            status: 'waiting',
+          },
+          {
+            id: uuid(22),
+            position: 2,
+            homePublicId: uuid(3),
+            awayPublicId: uuid(2),
+            winnerPublicId: null,
+            status: 'waiting',
+          },
+        ],
+      },
+      {
+        number: 3,
+        ties: [
+          {
+            id: uuid(31),
+            position: 1,
+            homePublicId: uuid(1),
+            awayPublicId: uuid(3),
+            winnerPublicId: null,
+            status: 'waiting',
+          },
+        ],
+      },
+    ],
+  };
+}
+function bigBracket(): Bracket {
+  const first = Array.from({ length: 32 }, (_, index) => ({
+    id: uuid(1000 + index),
+    position: index + 1,
+    homePublicId: uuid(index + 1),
+    awayPublicId: uuid(64 - index),
+    winnerPublicId: null,
+    status: 'waiting' as const,
+  }));
+  const second = Array.from({ length: 16 }, (_, index) => ({
+    id: uuid(1100 + index),
+    position: index + 1,
+    homePublicId: null,
+    awayPublicId: null,
+    winnerPublicId: null,
+    status: 'waiting' as const,
+  }));
+  return {
+    championPublicId: null,
+    runnerUpPublicId: null,
+    rounds: [
+      { number: 1, ties: first },
+      { number: 2, ties: second },
+      {
+        number: 3,
+        ties: Array.from({ length: 8 }, (_, index) => ({
+          id: uuid(1200 + index),
+          position: index + 1,
+          homePublicId: null,
+          awayPublicId: null,
+          winnerPublicId: null,
+          status: 'waiting' as const,
+        })),
+      },
+      {
+        number: 4,
+        ties: Array.from({ length: 4 }, (_, index) => ({
+          id: uuid(1300 + index),
+          position: index + 1,
+          homePublicId: null,
+          awayPublicId: null,
+          winnerPublicId: null,
+          status: 'waiting' as const,
+        })),
+      },
+      {
+        number: 5,
+        ties: Array.from({ length: 2 }, (_, index) => ({
+          id: uuid(1400 + index),
+          position: index + 1,
+          homePublicId: null,
+          awayPublicId: null,
+          winnerPublicId: null,
+          status: 'waiting' as const,
+        })),
+      },
+      {
+        number: 6,
+        ties: [
+          {
+            id: uuid(1500),
+            position: 1,
+            homePublicId: null,
+            awayPublicId: null,
+            winnerPublicId: null,
+            status: 'waiting',
+          },
+        ],
+      },
+    ],
+  };
+}
+function answer(route: Route, json: unknown, status = 200) {
+  return route.fulfill({
+    status,
+    json,
+    headers: {
+      'Access-Control-Allow-Origin': route.request().headers()['origin'] ?? '',
+      'Access-Control-Allow-Credentials': 'true',
+      'Access-Control-Allow-Headers': 'authorization,content-type,x-csrf-token,accept',
+      'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
+    },
+  });
+}
+const failure = (route: Route, status: number) =>
+  answer(
+    route,
+    { error: { code: 'TEST_TRANSPORT_ERROR', message: 'Fallo controlado.', details: [] } },
+    status,
+  );
+
+type State = {
+  account: number;
+  status: TournamentDetail['status'];
+  outsider: boolean;
+  calls: { method: string; path: string; body?: unknown }[];
+  tournament: TournamentDetail;
+  members: TournamentMember[];
+  board: Bracket;
+  matches: MatchView[];
+  report?: MatchDetail['report'];
+  dispute?: MatchDetail['dispute'];
+  evidenceCalls: number;
+  matchId: number;
+  notifications: Notification[];
+};
+
+async function stub(
+  page: Page,
+  options: {
+    account?: number;
+    status?: TournamentDetail['status'];
+    matchId?: number;
+    outsider?: boolean;
+    theme?: 'dark' | 'light';
+    notifications?: Notification[];
+  } = {},
+) {
+  await page.addInitScript(
+    (theme) => localStorage.setItem('fcmatch-theme', theme),
+    options.theme ?? 'dark',
+  );
+  const state: State = {
+    account: options.account ?? 1,
+    status: options.status ?? 'in_progress',
+    outsider: options.outsider ?? false,
+    calls: [],
+    tournament: tournament(options.status ?? 'in_progress'),
+    members: players.map((n) => member(n, n === 1)),
+    board: bracket(),
+    matches: baseMatches(),
+    evidenceCalls: 0,
+    matchId: options.matchId ?? 506,
+    notifications: options.notifications ?? [],
+  };
+  const detailOf = () => {
+    const found = state.matches.find((item) => item.id === uuid(state.matchId))!;
+    const view = { ...found } as MatchDetail;
+    const reportStatus = found.status === 'reported' || found.status === 'disputed';
+    if (reportStatus) {
+      view.report = state.report ?? {
+        version: 2,
+        homeScore: found.homeScore ?? 2,
+        awayScore: found.awayScore ?? 2,
+        autoConfirmAt: new Date(Date.now() + 12 * 3600000).toISOString(),
+        reporterPublicId: found.homePublicId,
+      };
+    }
+    if (found.status === 'disputed')
+      view.dispute = state.dispute ?? { id: uuid(700), reason: 'Marcador incorrecto' };
+    return view;
+  };
+  await page.context().route('**/*', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname;
+    if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
+      return route.abort('blockedbyclient');
+    if (!path.startsWith('/api/v1/')) return route.fallback();
+    if (request.method() === 'OPTIONS') return answer(route, undefined, 204);
+    const proof = {
+      csrfToken: 'synthetic-competition-csrf',
+      csrfExpiresAt: new Date(Date.now() + 3600000).toISOString(),
+    };
+    if (path.endsWith('/health'))
+      return answer(route, { status: 'ok', service: 'fcmatch-api', database: 'connected' });
+    if (path.endsWith('/auth/csrf')) return answer(route, proof);
+    if (/\/auth\/(refresh|login)$/.test(path))
+      return answer(route, {
+        ...proof,
+        accessToken: 'synthetic.competition.access',
+        tokenType: 'Bearer',
+        expiresIn: 900,
+        sessionExpiresAt: new Date(Date.now() + 86400000).toISOString(),
+      });
+    if (/\/auth\/logout(-all)?$/.test(path)) return answer(route, undefined, 204);
+    if (path === '/api/v1/users/me') {
+      const n = state.outsider ? 99 : state.account;
+      const profile: NumericOwnProfile = {
+        email: 'synthetic@fcmatch.test',
+        emailVerifiedAt: stamp,
+        profile: {
+          publicId: uuid(n),
+          publicNumber: String(12345000 + n),
+          username: n === 99 ? 'Tercero temporal' : playerName(n),
+          avatar: null,
+          leagueName: null,
+          statistics: null,
+          history: [],
+        },
+      };
+      return answer(route, profile);
+    }
+    const body = (() => {
+      if (!['POST', 'PUT', 'PATCH'].includes(request.method())) return undefined;
+      const buffer = request.postDataBuffer();
+      if (!buffer) return undefined;
+      if (request.headers()['content-type']?.includes('application/json')) {
+        try {
+          return JSON.parse(buffer.toString('utf8'));
+        } catch {
+          return undefined;
+        }
+      }
+      const raw = buffer.toString('latin1');
+      const field = (name: string) =>
+        raw.match(new RegExp(`name="${name}"\\r\\n\\r\\n([^\\r]+)`))?.[1];
+      return {
+        multipart: buffer.length,
+        fields: {
+          homeScore: field('homeScore'),
+          awayScore: field('awayScore'),
+          version: field('version'),
+          files: (raw.match(/name="evidence"/g) ?? []).length,
+        },
+      };
+    })();
+    state.calls.push({ method: request.method(), path, body });
+    const publicRead = path.includes('/spectate/') || path.includes('/join/');
+    if (!publicRead) {
+      expect(request.headers()['authorization']).toBeTruthy();
+      if (request.method() !== 'GET')
+        expect(request.headers()['x-csrf-token']).toBe(proof.csrfToken);
+    }
+    if (path === '/api/v1/notifications/unread-count') return answer(route, { unreadCount: 0 });
+    if (path === '/api/v1/notifications')
+      return answer(route, { items: state.notifications, nextCursor: null });
+    if (/\/notifications\/[^/]+\/read$/.test(path) && request.method() === 'PATCH') {
+      const id = path.split('/').at(-2);
+      const found = state.notifications.find((item) => item.id === id);
+      if (!found) return failure(route, 404);
+      found.readAt = stamp;
+      return answer(route, found);
+    }
+    if (path === '/api/v1/tournaments' && request.method() === 'GET')
+      return answer(route, { page: 1, limit: 20, total: 1, items: [state.tournament] });
+    if (/^\/api\/v1\/tournaments\/spectate\/[^/]+$/.test(path)) {
+      const { inviteCode: omittedCode, joinLink: omittedLink, ...view } = state.tournament;
+      void omittedCode;
+      void omittedLink;
+      return answer(route, { ...view, canJoin: false, access: 'spectator' });
+    }
+    if (path === `/api/v1/tournaments/${uuid(900)}` && request.method() === 'GET')
+      return answer(route, state.tournament);
+    if (path.endsWith('/members')) {
+      if (state.outsider) return failure(route, 403);
+      return answer(route, {
+        page: 1,
+        limit: 50,
+        total: state.members.length,
+        items: state.members,
+      });
+    }
+    if (path.endsWith('/bracket')) return answer(route, state.board);
+    if (path.endsWith('/seeding') && request.method() === 'PUT') {
+      return answer(route, {
+        mode: (body as { mode: string }).mode,
+        memberIds: state.members.map((m) => m.id),
+      });
+    }
+    if (path.endsWith('/start') && request.method() === 'POST') {
+      state.status = 'in_progress';
+      state.tournament = tournament('in_progress');
+      return answer(route, state.tournament);
+    }
+    if (path.endsWith('/matches') && request.method() === 'GET') {
+      let rows = [...state.matches];
+      const round = Number(url.searchParams.get('round') ?? 0);
+      const status = url.searchParams.get('status');
+      const participant = url.searchParams.get('participant');
+      if (round) {
+        const tieIds = new Set(
+          state.board.rounds.find((item) => item.number === round)?.ties.map((tie) => tie.id),
+        );
+        rows = rows.filter((item) => tieIds.has(item.tieId));
+      }
+      if (status) rows = rows.filter((item) => item.status === status);
+      if (participant)
+        rows = rows.filter(
+          (item) => item.homePublicId === participant || item.awayPublicId === participant,
+        );
+      if (path.includes('/spectate/'))
+        rows = rows.filter((item) => ['confirmed', 'wo', 'cancelled'].includes(item.status));
+      const pageNumber = Number(url.searchParams.get('page') ?? 1);
+      const limit = Number(url.searchParams.get('limit') ?? 50);
+      return answer(route, {
+        page: pageNumber,
+        limit,
+        total: rows.length,
+        items: rows.slice((pageNumber - 1) * limit, pageNumber * limit),
+      });
+    }
+    if (/^\/api\/v1\/matches\/[^/]+$/.test(path)) {
+      if (state.outsider && !state.matches.some((item) => item.id === path.split('/').pop()))
+        return failure(route, 404);
+      return answer(route, detailOf());
+    }
+    if (path.endsWith('/evidence')) {
+      state.evidenceCalls++;
+      return answer(route, {
+        items: [
+          {
+            id: uuid(800),
+            contentType: 'image/png',
+            size: 68,
+            url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
+            expiresAt: new Date(Date.now() + 60000).toISOString(),
+          },
+        ],
+      });
+    }
+    if (path.endsWith('/audit'))
+      return answer(route, {
+        page: 1,
+        limit: 20,
+        items: [
+          {
+            id: uuid(810),
+            action: 'reported',
+            actorPublicId: uuid(7),
+            data: { homeScore: 2, awayScore: 2, version: 1 },
+            createdAt: stamp,
+          },
+          { id: uuid(811), action: 'confirmed', actorPublicId: null, data: {}, createdAt: stamp },
+        ],
+      });
+    if (path.endsWith('/report') && (request.method() === 'POST' || request.method() === 'PATCH')) {
+      const found = state.matches.find((item) => item.id === uuid(state.matchId))!;
+      const fields = (body as { fields?: Record<string, string | undefined> }).fields ?? {};
+      found.status = 'reported';
+      found.homeScore =
+        fields.homeScore !== undefined ? Number(fields.homeScore) : (found.homeScore ?? 2);
+      found.awayScore =
+        fields.awayScore !== undefined ? Number(fields.awayScore) : (found.awayScore ?? 2);
+      state.report = {
+        version: request.method() === 'PATCH' ? Number(fields.version ?? 2) + 1 : 1,
+        homeScore: found.homeScore,
+        awayScore: found.awayScore,
+        autoConfirmAt: new Date(Date.now() + 24 * 3600000).toISOString(),
+        reporterPublicId: uuid(state.account),
+      };
+      return answer(route, {
+        id: found.id,
+        status: 'reported',
+        version: state.report.version,
+        autoConfirmAt: state.report.autoConfirmAt,
+      });
+    }
+    if (path.endsWith('/confirm') || path.endsWith('/resolve') || path.endsWith('/result')) {
+      const found = state.matches.find((item) => item.id === uuid(state.matchId))!;
+      found.status = 'confirmed';
+      found.confirmedAt = stamp;
+      if (body && typeof body === 'object' && 'homeScore' in body) {
+        found.homeScore = Number((body as { homeScore: number }).homeScore);
+        found.awayScore = Number((body as { awayScore: number }).awayScore);
+      }
+      return answer(route, { id: found.id, status: 'confirmed' });
+    }
+    if (path.endsWith('/dispute')) {
+      const found = state.matches.find((item) => item.id === uuid(state.matchId))!;
+      found.status = 'disputed';
+      state.dispute = { id: uuid(700), reason: String((body as { reason: string }).reason) };
+      return answer(route, { id: state.dispute.id });
+    }
+    if (path.endsWith('/delegation'))
+      return answer(route, {
+        disputeId: uuid(700),
+        publicId: (body as { publicId: string }).publicId,
+      });
+    return failure(route, 404);
+  });
+  return state;
+}
+async function openTournament(page: Page) {
+  await page.goto(`/torneos/${uuid(900)}`);
+  await expect(page.locator('app-tournament-page:visible')).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: 'Copa eliminatoria', exact: true })).toBeVisible();
+}
+async function openMatch(page: Page, matchId = 506) {
+  await page.goto(`/partidos/${uuid(matchId)}`);
+  await expect(page.locator('app-match-page:visible')).toHaveCount(1);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+}
+async function confirmOverlay(page: Page, label = 'Confirmar') {
+  const alert = page.locator('ion-alert:visible');
+  await expect(alert).toBeVisible();
+  await alert.getByRole('button', { name: label, exact: true }).click();
+}
+function png() {
+  return {
+    name: 'evidencia.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
+      'base64',
+    ),
+  };
+}
+
+test('organizador guarda siembra manual, reordena e inicia el cuadro', async ({ page }) => {
+  const state = await stub(page, { status: 'open' });
+  await openTournament(page);
+  await expect(page.getByRole('heading', { name: 'Competición', exact: true })).toBeVisible();
+  await page.locator('ion-segment-button[value="manual"]').click();
+  await expect(page.getByRole('list', { name: 'Orden de siembra manual' })).toBeVisible();
+  const first = page.locator('.seed-item').first();
+  await first.getByRole('button', { name: /Bajar a/ }).click();
+  await expect(page.locator('.seed-item').first()).toContainText('Jugador 2');
+  await page.getByRole('button', { name: 'Guardar siembra manual', exact: true }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Siembra manual guardada' }).first(),
+  ).toBeVisible();
+  const seeding = state.calls.find((call) => call.path.endsWith('/seeding'));
+  expect(seeding?.body).toMatchObject({ mode: 'manual' });
+  expect((seeding?.body as { memberIds: string[] }).memberIds).toHaveLength(8);
+  await page.getByRole('button', { name: 'Iniciar torneo', exact: true }).click();
+  await confirmOverlay(page, 'Iniciar torneo');
+  await expect(
+    page.getByRole('heading', { name: 'Cuadro eliminatorio', exact: true }),
+  ).toBeVisible();
+  await expect(page.locator('fc-bracket')).toBeVisible();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Torneo iniciado' }).first(),
+  ).toBeVisible();
+  expect(state.calls.some((call) => call.method === 'POST' && call.path.endsWith('/start'))).toBe(
+    true,
+  );
+});
+
+test('cuadro muestra rondas, conexiones, marcadores, estados y ganador', async ({ page }) => {
+  await stub(page);
+  await openTournament(page);
+  const bracket = page.locator('fc-bracket');
+  await expect(
+    bracket.getByRole('heading', { name: 'Cuartos de final', exact: true }),
+  ).toBeVisible();
+  await expect(bracket.getByRole('heading', { name: 'Semifinal', exact: true })).toBeVisible();
+  await expect(bracket.getByRole('heading', { name: 'Final', exact: true })).toBeVisible();
+  const resolved = bracket.locator('.bracket-tie').first();
+  await expect(resolved).toContainText('Jugador 1');
+  await expect(resolved).toContainText('Jugador 8');
+  await expect(resolved).toContainText('Resuelto');
+  await expect(resolved).toContainText('3');
+  await expect(resolved.getByText('Ganador', { exact: true })).toHaveCount(1);
+  await expect(bracket.locator('.bracket-tie').nth(1)).toContainText('En juego');
+  await expect(bracket.locator('.bracket-tie:not(.is-first):not(.is-last)')).toHaveCount(2);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const scroll = bracket.locator('.bracket-scroll');
+  expect(await scroll.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(
+    true,
+  );
+});
+
+test('cuadro grande de 64 mantiene las seis rondas y desplaza solo el panel', async ({ page }) => {
+  const state = await stub(page);
+  state.board = bigBracket();
+  await page.setViewportSize({ width: 320, height: 844 });
+  await openTournament(page);
+  const bracket = page.locator('fc-bracket');
+  for (const name of [
+    'Ronda de 64',
+    'Ronda de 32',
+    'Octavos de final',
+    'Cuartos de final',
+    'Semifinal',
+    'Final',
+  ]) {
+    await expect(bracket.getByRole('heading', { name, exact: true })).toBeVisible();
+  }
+  await expect(bracket.locator('.bracket-tie')).toHaveCount(63);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(
+    true,
+  );
+  const scroll = bracket.locator('.bracket-scroll');
+  expect(await scroll.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+  await scroll.focus();
+  await expect(scroll).toBeFocused();
+});
+
+test('partido pendiente: valida evidencias y reporta multipart', async ({ page }) => {
+  const state = await stub(page, { matchId: 504, account: 3 });
+  await openMatch(page, 504);
+  await expect(
+    page.getByRole('heading', { name: 'Reportar resultado', exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Enviar reporte', exact: true }).click();
+  await expect(page.locator('app-match-page').getByRole('alert')).toContainText(
+    'Adjunta una o dos imágenes',
+  );
+  await page.getByLabel('Goles del local').fill('4');
+  await page.getByLabel('Goles del visitante').fill('1');
+  await page.locator('#report-evidence').setInputFiles(png());
+  await expect(page.locator('.thumb')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Enviar reporte', exact: true }).click();
+  await expect(
+    page.locator('app-match-page').getByRole('status').filter({ hasText: 'Reporte enviado' }),
+  ).toBeVisible();
+  const report = state.calls.find(
+    (call) => call.path.endsWith('/report') && call.method === 'POST',
+  );
+  expect(report?.body).toBeDefined();
+  const payload = report?.body as {
+    multipart: number;
+    fields: { homeScore: string; awayScore: string; version?: string; files: number };
+  };
+  expect(payload.multipart).toBeGreaterThan(100);
+  expect(payload.fields).toEqual({
+    homeScore: '4',
+    awayScore: '1',
+    version: undefined,
+    files: 1,
+  });
+  await expect(page.getByText('Reporte v1: 4–1', { exact: false })).toBeVisible();
+});
+
+test('rival confirma o disputa el reporte y no puede confirmar el autor', async ({ page }) => {
+  const state = await stub(page, { matchId: 506, account: 7 });
+  await openMatch(page);
+  await expect(
+    page.getByRole('heading', { name: 'Responder al reporte', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Editar reporte', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Disputar resultado', exact: true }).click();
+  await expect(page.locator('app-match-page').getByRole('alert')).toContainText(
+    'Escribe un motivo',
+  );
+  await page.getByLabel('Motivo de la disputa').fill('El marcador real fue 1-3');
+  await page.getByRole('button', { name: 'Disputar resultado', exact: true }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Disputa abierta' }).first(),
+  ).toBeVisible();
+  expect(state.calls.some((call) => call.path.endsWith('/dispute'))).toBe(true);
+});
+
+test('autor edita su reporte con versión y nuevas evidencias', async ({ page }) => {
+  await stub(page, { matchId: 506, account: 2 });
+  await openMatch(page);
+  await expect(page.getByRole('heading', { name: 'Editar reporte', exact: true })).toBeVisible();
+  await page.getByLabel('Goles del visitante').fill('3');
+  await page.locator('#edit-evidence').setInputFiles(png());
+  await page.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Reporte actualizado' }).first(),
+  ).toBeVisible();
+});
+
+test('moderador ajeno registra resultado directo y resuelve disputa', async ({ page }) => {
+  const state = await stub(page, { matchId: 504, account: 1 });
+  await openMatch(page, 504);
+  await expect(
+    page.getByRole('heading', { name: 'Registro directo de moderación', exact: true }),
+  ).toBeVisible();
+  await page.getByLabel('Goles del local').fill('1');
+  await page.getByLabel('Goles del visitante').fill('0');
+  await page.getByRole('button', { name: 'Registrar y confirmar', exact: true }).click();
+  await confirmOverlay(page);
+  await expect(page.locator('.match-status')).toContainText('Confirmado');
+  expect(state.calls.some((call) => call.path.endsWith('/result'))).toBe(true);
+});
+
+test('disputa: moderador resuelve, designa tercero y consulta evidencias y auditoría', async ({
+  page,
+}) => {
+  const state = await stub(page, { matchId: 506, account: 1 });
+  state.matches.find((item) => item.id === uuid(506))!.status = 'disputed';
+  state.dispute = { id: uuid(700), reason: 'Marcador incorrecto' };
+  await openMatch(page);
+  await expect(page.getByRole('heading', { name: 'Resolver disputa', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Tercero de confianza temporal', exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Ver evidencias', exact: true }).click();
+  await expect(page.locator('.evidence-figure img')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Ver historial', exact: true }).click();
+  await expect(page.locator('.audit-item')).toHaveCount(2);
+  await expect(page.getByText('Motivo de la disputa: Marcador incorrecto')).toBeVisible();
+  await page.getByLabel('Goles del local').fill('1');
+  await page.getByLabel('Goles del visitante').fill('2');
+  await page.getByRole('button', { name: 'Confirmar marcador final', exact: true }).click();
+  await confirmOverlay(page);
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Disputa resuelta' }).first(),
+  ).toBeVisible();
+  expect(state.calls.some((call) => call.path.endsWith('/resolve'))).toBe(true);
+});
+
+test('tercero temporal no miembro resuelve sin cargar torneo privado', async ({ page }) => {
+  const state = await stub(page, { matchId: 506, account: 3, outsider: true });
+  state.matches.find((item) => item.id === uuid(506))!.status = 'disputed';
+  await openMatch(page);
+  await expect(page.getByRole('heading', { name: 'Resolver disputa', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Tercero de confianza temporal', exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole('button', { name: 'Ver evidencias', exact: true }).click();
+  await expect(page.locator('.evidence-figure img')).toHaveCount(1);
+  expect(state.evidenceCalls).toBe(1);
+});
+
+test('espectador ve cuadro y resultados confirmados sin acciones privadas', async ({ page }) => {
+  await stub(page);
+  await page.goto(`/espectador/${code}`);
+  const screen = page.locator('app-join-tournament-page:visible');
+  await expect(screen).toHaveCount(1);
+  await expect(
+    screen.getByRole('heading', { name: 'Cuadro eliminatorio', exact: true }),
+  ).toBeVisible();
+  await expect(
+    screen.getByRole('heading', { name: 'Resultados confirmados', exact: true }),
+  ).toBeVisible();
+  await expect(
+    screen.getByRole('button', { name: /Registrar|Resolver|Reportar|Confirmar/ }),
+  ).toHaveCount(0);
+  await expect(screen.getByText('Jugador 1 vs Jugador 8')).toBeVisible();
+});
+
+test('notificaciones abren partido y sección de partidos del torneo', async ({ page }) => {
+  const state = await stub(page, {
+    matchId: 504,
+    account: 3,
+    notifications: [
+      {
+        id: uuid(950),
+        type: 'match_created',
+        target: { kind: 'match', id: uuid(504) },
+        readAt: null,
+        createdAt: stamp,
+        updatedAt: stamp,
+      },
+      {
+        id: uuid(951),
+        type: 'round_started',
+        target: { kind: 'tournament', id: uuid(900), section: 'matches' },
+        readAt: stamp,
+        createdAt: stamp,
+        updatedAt: stamp,
+      },
+    ],
+  });
+  await page.goto('/notificaciones');
+  const rows = page.locator('app-notifications-page ion-item');
+  await expect(rows).toHaveCount(2);
+  await rows
+    .first()
+    .getByRole('button', { name: /Abrir:/ })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/partidos/${uuid(504)}$`));
+  await expect(page.locator('app-match-page:visible')).toHaveCount(1);
+  await page.goBack();
+  await expect(rows).toHaveCount(2);
+  await rows
+    .nth(1)
+    .getByRole('button', { name: /Abrir:/ })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/torneos/${uuid(900)}\\?seccion=partidos$`));
+  await expect(page.getByRole('heading', { name: 'Competición', exact: true })).toBeFocused();
+  expect(state.calls.every((call) => !call.path.includes('/evidence'))).toBe(true);
+});
+
+test('error de red: estado con reintento y sin contenido ficticio', async ({ page }) => {
+  const state = await stub(page);
+  state.board = bracket();
+  await page.route('**/api/v1/tournaments/**', async (route) => {
+    if (route.request().method() === 'GET' && route.request().url().includes('/bracket'))
+      return failure(route, 500);
+    return route.fallback();
+  });
+  await page.goto(`/torneos/${uuid(900)}`);
+  await expect(page.locator('app-tournament-page:visible')).toHaveCount(1);
+  await expect(page.locator('app-tournament-page').getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reintentar', exact: true })).toBeVisible();
+});
+
+for (const theme of ['dark', 'light'] as const) {
+  test(`matriz ${theme}: 1440 y 390 sin desbordamiento de página`, async ({ page }) => {
+    await stub(page, { theme });
+    for (const viewport of [
+      { width: 1440, height: 1000 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto(`/partidos/${uuid(504)}`);
+      await expect(page.locator('app-match-page:visible')).toHaveCount(1);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+      ).toBe(true);
+      for (const button of await page.locator('app-match-page ion-button:visible').all()) {
+        const box = await button.boundingBox();
+        if (box) expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      }
+    }
+  });
+}

@@ -1,4 +1,5 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Session } from '../session/session';
 import { NotificationsApi, type NotificationFilter } from './notifications-api';
@@ -35,6 +36,7 @@ function notificationError(error: unknown) {
 export class Notifications {
   private readonly api = inject(NotificationsApi);
   private readonly session = inject(Session);
+  private readonly router = inject(Router);
   private readonly epoch = signal(-1);
   private generation = 0;
   private readonly rows = signal<Notification[]>([]);
@@ -233,8 +235,19 @@ export class Notifications {
     const revision = this.session.revision();
     if (!item.readAt && !(await this.mutate(() => this.api.markRead(item.id), ''))) return;
     if (!this.valid(revision)) return;
-    // Producers and their protected destination pages arrive in later phases.
-    // Never turn API targets into arbitrary URLs or simulate an unimplemented domain.
+    // El destino es un identificador tipado, nunca una URL: el recurso protege
+    // sus permisos al abrirse. Amigos e invitaciones siguen en fases pendientes.
+    const target = item.target;
+    if (target.kind === 'match') {
+      await this.router.navigate(['/partidos', target.id]);
+      return;
+    }
+    if (target.kind === 'tournament') {
+      await this.router.navigate(['/torneos', target.id], {
+        queryParams: target.section === 'matches' ? { seccion: 'partidos' } : {},
+      });
+      return;
+    }
     this.message.set(
       'Esta sección todavía no está disponible. Podrás abrirla cuando se incorpore su módulo.',
     );

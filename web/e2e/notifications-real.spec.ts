@@ -315,17 +315,19 @@ test.describe('Fase 2 REAL: UI API PostgreSQL', () => {
         await expect(inbox(page)).toContainText('3 sin leer en total');
         await expect(inbox(page)).not.toContainText('Un partido requiere revisión');
         await expect(inbox(page)).not.toContainText(accounts[0].email);
-        // Opening an existing real notification must honestly disclose missing modules.
+        // Abrir un aviso real de partido lleva al recurso protegido; el
+        // identificador sintético de la fixture no existe y se informa sin inventar datos.
         await rows(page)
           .first()
           .getByRole('button', { name: /Abrir:/ })
           .click();
-        await expect(
-          inbox(page)
-            .getByRole('status')
-            .filter({ hasText: /todavía no está disponible/i }),
-        ).toBeVisible();
-        await expect(page).toHaveURL(/\/notificaciones$/);
+        await expect(page).toHaveURL(/\/partidos\//);
+        await expect(page.locator('app-match-page:visible')).toHaveCount(1);
+        await expect(page.locator('app-match-page').getByRole('alert')).toContainText(
+          /No se encontró el partido/i,
+        );
+        await page.goBack();
+        await expect(rows(page)).toHaveCount(3);
         const isolated = await snapshot();
         expect(isolated[0]).toEqual({ total: 26, active: 1, read: 0, unread: 1, deleted: 25 });
         expect(isolated[1]).toEqual({ total: 3, active: 3, read: 1, unread: 2, deleted: 0 });

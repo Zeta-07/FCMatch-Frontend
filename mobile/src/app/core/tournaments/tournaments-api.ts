@@ -13,6 +13,8 @@ import type {
   TournamentMember,
   JoinTournamentResult,
   TournamentRemovalRequest,
+  SeedingRequest,
+  SeedingResponse,
 } from '../api/types.gen';
 
 export function tournamentError(error: unknown): string {
@@ -133,6 +135,16 @@ export class TournamentsApi {
         { confirm: true },
         this.options(),
       ),
+    );
+  }
+  setSeeding(id: string, body: SeedingRequest) {
+    return firstValueFrom(
+      this.http.put<SeedingResponse>(`${this.path(id)}/seeding`, body, this.options()),
+    );
+  }
+  start(id: string) {
+    return firstValueFrom(
+      this.http.post<TournamentDetail>(`${this.path(id)}/start`, {}, this.options()),
     );
   }
 }

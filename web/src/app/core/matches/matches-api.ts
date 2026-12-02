@@ -1,0 +1,218 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+import { API_BASE_URL } from '../api/api-base-url';
+import { PROTECTED, identityError } from '../api/identity-api';
+import type {
+  Bracket,
+  MatchAuditPage,
+  MatchDetail,
+  MatchEvidence,
+  MatchStatus,
+  MatchesPage,
+} from '../api/types.gen';
+
+export type MatchQuery = {
+  page?: number;
+  limit?: number;
+  participant?: string;
+  round?: number;
+  status?: MatchStatus;
+};
+
+export type ReportResult = {
+  id: string;
+  status: 'reported';
+  version: number;
+  autoConfirmAt: string;
+};
+
+export type ConfirmedResult = { id: string; status: 'confirmed' };
+
+export type DelegationResult = { disputeId: string; publicId: string };
+
+/**
+ * Reglas de presentación del resultado de una llamada de partidos. El servidor
+ * decide permisos, estados y marcadores; aquí solo se traduce el fallo a texto.
+ */
+export function matchError(error: unknown): string {
+  if (error instanceof HttpErrorResponse) {
+    const detail = serverDetail(error);
+    if (detail) return detail;
+    switch (error.status) {
+      case 400:
+        return 'La solicitud no es válida. Revisa el marcador y vuelve a intentarlo.';
+      case 403:
+        return 'No tienes permiso para esta acción sobre el partido.';
+      case 404:
+        return 'No se encontró el partido o ya no está disponible.';
+      case 409:
+        return 'El partido cambió de estado. Actualiza para comprobar la versión vigente.';
+      case 413:
+        return 'Las imágenes superan el límite de 5 MiB por archivo.';
+      case 415:
+        return 'El formato del archivo no es compatible. Usa imágenes PNG o JPG.';
+      case 422:
+        return 'Revisa los datos enviados. El servidor no pudo aceptarlos.';
+      case 429:
+        return 'Demasiadas solicitudes seguidas. Espera unos minutos e inténtalo de nuevo.';
+      case 503:
+        return 'El almacenamiento de evidencias no está disponible. Inténtalo más tarde.';
+    }
+  }
+  return identityError(error);
+}
+
+/**
+ * Mensaje de negocio ya redactado por la API (por ejemplo, si la inscripción
+ * cambió después de guardar la siembra). Nunca se muestran trazas ni códigos.
+ */
+function serverDetail(error: HttpErrorResponse) {
+  if (![403, 409, 422].includes(error.status)) return '';
+  const body: unknown = error.error;
+  if (!body || typeof body !== 'object' || !('error' in body)) return '';
+  const detail = (body as { error?: { message?: unknown } }).error?.message;
+  if (typeof detail !== 'string') return '';
+  const clean = detail.trim().replace(/\s+/g, ' ');
+  return clean.length > 0 && clean.length <= 240 ? clean : '';
+}
+
+@Injectable({ providedIn: 'root' })
+export class MatchesApi {
+  private readonly http = inject(HttpClient);
+  private readonly base = inject(API_BASE_URL);
+  private options() {
+    return {
+      context: new HttpContext().set(PROTECTED, true),
+      timeout: 30000,
+      cache: 'no-store' as const,
+    };
+  }
+  private publicOptions() {
+    return {
+      context: new HttpContext().set(PROTECTED, false),
+      timeout: 30000,
+      cache: 'no-store' as const,
+    };
+  }
+  private params(query: MatchQuery) {
+    return {
+      page: query.page ?? 1,
+      limit: query.limit ?? 50,
+      ...(query.participant ? { participant: query.participant } : {}),
+      ...(query.round ? { round: query.round } : {}),
+      ...(query.status ? { status: query.status } : {}),
+    };
+  }
+  private path(id: string) {
+    return `${this.base}/matches/${encodeURIComponent(id)}`;
+  }
+  bracket(tournamentId: string) {
+    return firstValueFrom(
+      this.http.get<Bracket>(
+        `${this.base}/tournaments/${encodeURIComponent(tournamentId)}/bracket`,
+        this.options(),
+      ),
+    );
+  }
+  matches(tournamentId: string, query: MatchQuery = {}) {
+    return firstValueFrom(
+      this.http.get<MatchesPage>(
+        `${this.base}/tournaments/${encodeURIComponent(tournamentId)}/matches`,
+        { ...this.options(), params: this.params(query) },
+      ),
+    );
+  }
+  spectatorBracket(code: string) {
+    return firstValueFrom(
+      this.http.get<Bracket>(
+        `${this.base}/tournaments/spectate/${encodeURIComponent(code)}/bracket`,
+        this.publicOptions(),
+      ),
+    );
+  }
+  spectatorMatches(code: string, query: MatchQuery = {}) {
+    return firstValueFrom(
+      this.http.get<MatchesPage>(
+        `${this.base}/tournaments/spectate/${encodeURIComponent(code)}/matches`,
+        { ...this.publicOptions(), params: this.params(query) },
+      ),
+    );
+  }
+  detail(id: string) {
+    return firstValueFrom(this.http.get<MatchDetail>(this.path(id), this.options()));
+  }
+  evidence(id: string) {
+    return firstValueFrom(
+      this.http.get<MatchEvidence>(`${this.path(id)}/evidence`, this.options()),
+    );
+  }
+  audit(id: string, page = 1) {
+    return firstValueFrom(
+      this.http.get<MatchAuditPage>(`${this.path(id)}/audit`, {
+        ...this.options(),
+        params: { page, limit: 20 },
+      }),
+    );
+  }
+  report(id: string, score: { homeScore: number; awayScore: number }, images: File[]) {
+    const body = new FormData();
+    body.append('homeScore', String(score.homeScore));
+    body.append('awayScore', String(score.awayScore));
+    for (const image of images) body.append('evidence', image, image.name);
+    return firstValueFrom(
+      this.http.post<ReportResult>(`${this.path(id)}/report`, body, this.options()),
+    );
+  }
+  updateReport(
+    id: string,
+    input: { version: number; homeScore: number; awayScore: number },
+    images: File[],
+  ) {
+    const body = new FormData();
+    body.append('version', String(input.version));
+    body.append('homeScore', String(input.homeScore));
+    body.append('awayScore', String(input.awayScore));
+    for (const image of images) body.append('evidence', image, image.name);
+    return firstValueFrom(
+      this.http.patch<ReportResult>(`${this.path(id)}/report`, body, this.options()),
+    );
+  }
+  confirm(id: string, version: number) {
+    return firstValueFrom(
+      this.http.post<ConfirmedResult>(`${this.path(id)}/confirm`, { version }, this.options()),
+    );
+  }
+  dispute(id: string, version: number, reason: string) {
+    return firstValueFrom(
+      this.http.post<{ id: string }>(
+        `${this.path(id)}/dispute`,
+        { version, reason },
+        this.options(),
+      ),
+    );
+  }
+  resolve(id: string, homeScore: number, awayScore: number) {
+    return firstValueFrom(
+      this.http.post<ConfirmedResult>(
+        `${this.path(id)}/resolve`,
+        { homeScore, awayScore },
+        this.options(),
+      ),
+    );
+  }
+  result(id: string, homeScore: number, awayScore: number) {
+    return firstValueFrom(
+      this.http.put<ConfirmedResult>(
+        `${this.path(id)}/result`,
+        { homeScore, awayScore },
+        this.options(),
+      ),
+    );
+  }
+  delegate(id: string, publicId: string) {
+    return firstValueFrom(
+      this.http.post<DelegationResult>(`${this.path(id)}/delegation`, { publicId }, this.options()),
+    );
+  }
+}

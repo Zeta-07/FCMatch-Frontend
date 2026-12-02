@@ -37,6 +37,12 @@ export const routes: Routes = [
       import('./features/tournaments/tournament-page').then((m) => m.TournamentPage),
   },
   {
+    path: 'partidos/:id',
+    title: 'Partido — FCMatch',
+    canActivate: [sessionGuard],
+    loadComponent: () => import('./features/tournaments/match-page').then((m) => m.MatchPage),
+  },
+  {
     path: 'iniciar-sesion',
     title: 'Iniciar sesión · FCMatch',
     data: { mode: 'login' },
