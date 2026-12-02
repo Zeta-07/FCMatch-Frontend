@@ -264,3 +264,9 @@ Se retiran esa declaración y el token claro de ambos temas en los tres clientes
 - **Editor de avatar.** Componente compartido con recorte cuadrado 1:1, previsualización circular, arrastre, zoom por control/pellizco y respeto EXIF. Se envía la imagen original con la región elegida, sin guardarla ni recodificarla en el cliente. Cancelar no realiza peticiones y conserva el avatar; un fallo mantiene la foto anterior y deja reintentar.
 - **Evidencia.** La previsualización usa `object-fit: contain` para no recortar; se puede sustituir o quitar antes de enviar. La galería conserva los reportes históricos de dos imágenes.
 - **Migración.** La migración aditiva MIME se aplicó tras respaldar personal/demo y verificar la restauración de los `pg_dump` en bases temporales; también se registró un inventario SHA-256 de los objetos S3.
+
+## Cancelación y retirada en curso (02/12/2026)
+
+El Backend ya aplicaba las reglas del DERCAS: cancelar en curso detiene los partidos no confirmados y conserva confirmados, W.O., historial y auditoría; retirarse en curso resuelve el cruce por W.O. y conserva los confirmados. La Web/móvil ocultaban ambas acciones y la descripción OpenAPI seguía redactada para un incremento anterior.
+
+Se exponen «Cancelar torneo» al organizador en borrador, abierto o en curso, y «Retirarme del torneo» al participante activo en abierto o en curso, con confirmaciones que describen las consecuencias y etiquetas de acción específicas. Quien se retira conserva su rol si es organizador o colaborador. No se duplicó lógica deportiva en el cliente ni se añadieron notificaciones no previstas por el DERCAS.
