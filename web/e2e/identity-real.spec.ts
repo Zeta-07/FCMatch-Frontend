@@ -465,6 +465,12 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
       mimeType: 'image/png',
       buffer: imageBytes,
     });
+    const editor = page.locator('fc-avatar-editor');
+    await expect(
+      editor.getByRole('heading', { name: 'Ajusta tu foto', exact: true }),
+    ).toBeVisible();
+    await expect(editor.locator('canvas')).toBeVisible();
+    await page.getByRole('button', { name: 'Guardar foto', exact: true }).click();
     await expect(page.getByRole('status')).toHaveText('Foto actualizada.');
     const firstAvatar = await persistedAvatar(page, address);
     await reload(page);
@@ -478,12 +484,30 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
       mimeType: 'image/png',
       buffer: await resizeImage(imageBytes).resize(48, 48).png().toBuffer(),
     });
+    await expect(
+      editor.getByRole('heading', { name: 'Ajusta tu foto', exact: true }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Guardar foto', exact: true }).click();
     await expect(page.getByRole('status')).toHaveText('Foto actualizada.');
     const secondAvatar = await persistedAvatar(page, address);
     expect(secondAvatar.key !== firstAvatar.key && secondAvatar.hash !== firstAvatar.hash).toBe(
       true,
     );
     expect((await page.request.get(firstAvatar.url)).status()).toBe(404);
+    await page.locator('input[type="file"]').setInputFiles({
+      name: 'cancelada.png',
+      mimeType: 'image/png',
+      buffer: await resizeImage(imageBytes).resize(64, 64).png().toBuffer(),
+    });
+    await expect(
+      editor.getByRole('heading', { name: 'Ajusta tu foto', exact: true }),
+    ).toBeVisible();
+    await editor.getByRole('button', { name: 'Cancelar', exact: true }).click();
+    await expect(page.getByRole('status')).toHaveText('Cambio de foto cancelado.');
+    const cancelledAvatar = await persistedAvatar(page, address);
+    expect(
+      cancelledAvatar.key === secondAvatar.key && cancelledAvatar.hash === secondAvatar.hash,
+    ).toBe(true);
     await page.getByRole('button', { name: 'Quitar foto', exact: true }).click();
     await expect(page.getByRole('status')).toHaveText('Foto eliminada.');
     expect((await user(address)).avatar_key).toBeNull();

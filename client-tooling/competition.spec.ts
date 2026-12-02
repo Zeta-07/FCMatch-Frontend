@@ -272,6 +272,13 @@ type State = {
   evidenceCalls: number;
   matchId: number;
   notifications: Notification[];
+  evidenceItems?: {
+    id: string;
+    contentType: 'image/png' | 'image/jpeg' | 'image/webp';
+    size: number;
+    url: string;
+    expiresAt: string;
+  }[];
 };
 
 async function stub(
@@ -469,7 +476,7 @@ async function stub(
     if (path.endsWith('/evidence')) {
       state.evidenceCalls++;
       return answer(route, {
-        items: [
+        items: state.evidenceItems ?? [
           {
             id: uuid(800),
             contentType: 'image/png',
@@ -659,10 +666,15 @@ test('partido pendiente: valida evidencias y reporta multipart', async ({ page }
   ).toBeVisible();
   await page.getByRole('button', { name: 'Enviar reporte', exact: true }).click();
   await expect(page.locator('app-match-page').getByRole('alert')).toContainText(
-    'Adjunta una o dos imágenes',
+    'Adjunta una imagen como evidencia.',
   );
   await page.getByLabel('Goles del local').fill('4');
   await page.getByLabel('Goles del visitante').fill('1');
+  await page.locator('#report-evidence').setInputFiles(png());
+  await expect(page.locator('.thumb')).toHaveCount(1);
+  await expect(page.getByRole('status').filter({ hasText: 'evidencia.png' })).toBeVisible();
+  await page.getByRole('button', { name: 'Quitar imagen', exact: true }).click();
+  await expect(page.locator('.thumb')).toHaveCount(0);
   await page.locator('#report-evidence').setInputFiles(png());
   await expect(page.locator('.thumb')).toHaveCount(1);
   await page.getByRole('button', { name: 'Enviar reporte', exact: true }).click();
@@ -756,6 +768,39 @@ test('disputa: moderador resuelve, designa tercero y consulta evidencias y audit
     page.getByRole('status').filter({ hasText: 'Disputa resuelta' }).first(),
   ).toBeVisible();
   expect(state.calls.some((call) => call.path.endsWith('/resolve'))).toBe(true);
+});
+
+test('evidencias históricas: dos imágenes se conservan completas y visibles', async ({ page }) => {
+  const state = await stub(page, { matchId: 506, account: 1 });
+  state.matches.find((item) => item.id === uuid(506))!.status = 'disputed';
+  state.dispute = { id: uuid(700), reason: 'Marcador incorrecto' };
+  state.evidenceItems = [
+    {
+      id: uuid(801),
+      contentType: 'image/png',
+      size: 68,
+      url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
+      expiresAt: new Date(Date.now() + 60000).toISOString(),
+    },
+    {
+      id: uuid(802),
+      contentType: 'image/jpeg',
+      size: 68,
+      url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
+      expiresAt: new Date(Date.now() + 60000).toISOString(),
+    },
+  ];
+  await openMatch(page);
+  await page.getByRole('button', { name: 'Ver evidencias', exact: true }).click();
+  await expect(page.locator('.evidence-figure img')).toHaveCount(2);
+  await expect(page.getByText('Imagen 1 · caduca', { exact: false })).toBeVisible();
+  await expect(page.getByText('Imagen 2 · caduca', { exact: false })).toBeVisible();
+  expect(
+    await page
+      .locator('.evidence-figure img')
+      .first()
+      .evaluate((image) => getComputedStyle(image).objectFit),
+  ).toBe('contain');
 });
 
 test('tercero temporal no miembro resuelve sin cargar torneo privado', async ({ page }) => {

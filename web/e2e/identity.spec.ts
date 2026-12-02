@@ -80,6 +80,26 @@ test.beforeEach(async ({ context }) => {
   });
 });
 
+async function generatedPng(page: Page, width: number, height: number) {
+  const base64 = await page.evaluate(
+    ([w, h]) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const context = canvas.getContext('2d')!;
+      const style = getComputedStyle(document.documentElement);
+      const gradient = context.createLinearGradient(0, 0, w, h);
+      gradient.addColorStop(0, style.getPropertyValue('--color-primary').trim());
+      gradient.addColorStop(1, style.getPropertyValue('--bg-primary').trim());
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, w, h);
+      return canvas.toDataURL('image/png').split(',')[1]!;
+    },
+    [width, height] as const,
+  );
+  return Buffer.from(base64, 'base64');
+}
+
 async function field(page: Page, name: string, value: string) {
   await page.getByLabel(name, { exact: true }).fill(value);
 }
@@ -1024,6 +1044,136 @@ test('sesiones: confirmación cerrada inicialmente, cancelable y cierre explíci
     .getByRole('button', { name: 'Cerrar todas', exact: true })
     .click();
   await expect(page).toHaveURL(/iniciar-sesion$/);
+});
+
+test('editor de foto: recorte 1:1 en imágenes vertical, horizontal y cuadrada', async ({
+  page,
+}) => {
+  await page.goto('/editar-perfil');
+  await expect(page.getByRole('button', { name: 'Cambiar foto', exact: true })).toBeEnabled();
+  const crops: { left: number; top: number; size: number }[] = [];
+  await page.route('**/api/v1/users/me/avatar', async (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    const body = route.request().postDataBuffer()?.toString('utf8') ?? '';
+    expect((body.match(/name="file"/g) ?? []).length).toBe(1);
+    const crop = /name="crop"\r\n\r\n(\{[^}]*\})/.exec(body);
+    expect(crop).not.toBeNull();
+    crops.push(JSON.parse(crop![1]!));
+    return route.fulfill({
+      json: {
+        key: 'synthetic.webp',
+        url: 'data:image/webp;base64,UklGRg==',
+        contentType: 'image/webp',
+        expiresAt: new Date(Date.now() + 60000).toISOString(),
+      },
+    });
+  });
+  const shots: [number, number][] = [
+    [300, 600],
+    [600, 300],
+    [400, 400],
+  ];
+  for (const [width, height] of shots) {
+    await page.locator('input[type="file"]').setInputFiles({
+      name: `synthetic-${width}x${height}.png`,
+      mimeType: 'image/png',
+      buffer: await generatedPng(page, width, height),
+    });
+    const stage = page.getByRole('application', { name: 'Área de recorte de la foto' });
+    await expect(stage).toBeVisible();
+    await expect(
+      page.getByText('La foto se guarda cuadrada y se muestra en círculo.'),
+    ).toBeVisible();
+    await stage.press('ArrowRight');
+    await stage.press('=');
+    await page.getByRole('button', { name: 'Guardar foto', exact: true }).click();
+    await expect(page.getByText('Foto actualizada.', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Ajusta tu foto', exact: true })).toHaveCount(0);
+  }
+  expect(crops).toHaveLength(3);
+  for (const [index, [width, height]] of shots.entries()) {
+    const crop = crops[index]!;
+    expect(crop.size).toBeLessThanOrEqual(Math.min(width, height));
+    expect(crop.left).toBeGreaterThanOrEqual(0);
+    expect(crop.top).toBeGreaterThanOrEqual(0);
+    expect(crop.left + crop.size).toBeLessThanOrEqual(width);
+    expect(crop.top + crop.size).toBeLessThanOrEqual(height);
+  }
+  expect(crops[0]!.size).toBeLessThan(300);
+  expect(crops[2]!.size).toBeLessThan(400);
+});
+
+test('editor de foto: respeta la orientación EXIF al calcular el recorte', async ({ page }) => {
+  const exifJpeg = Buffer.from(
+    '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',
+    'base64',
+  );
+  await page.goto('/editar-perfil');
+  await expect(page.getByRole('button', { name: 'Cambiar foto', exact: true })).toBeEnabled();
+  let crop: { left: number; top: number; size: number } | undefined;
+  await page.route('**/api/v1/users/me/avatar', async (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    const body = route.request().postDataBuffer()?.toString('utf8') ?? '';
+    const match = /name="crop"\r\n\r\n(\{[^}]*\})/.exec(body);
+    expect(match).not.toBeNull();
+    crop = JSON.parse(match![1]!);
+    return route.fulfill({
+      json: {
+        key: 'synthetic.webp',
+        url: 'data:image/webp;base64,UklGRg==',
+        contentType: 'image/webp',
+        expiresAt: new Date(Date.now() + 60000).toISOString(),
+      },
+    });
+  });
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'orientacion.jpg',
+    mimeType: 'image/jpeg',
+    buffer: exifJpeg,
+  });
+  await page.getByRole('application', { name: 'Área de recorte de la foto' }).waitFor();
+  await page.getByRole('button', { name: 'Guardar foto', exact: true }).click();
+  await expect(page.getByText('Foto actualizada.', { exact: true })).toBeVisible();
+  // La imagen física es 300x100 con orientación 6: al orientarla queda 100x300.
+  expect(crop!.left).toBeLessThan(5);
+  expect(crop!.top).toBeGreaterThan(90);
+  expect(crop!.size).toBeLessThanOrEqual(100);
+});
+
+test('editor de foto: cancelar conserva el avatar y un error mantiene el editor', async ({
+  page,
+}) => {
+  await page.goto('/editar-perfil');
+  await expect(page.getByRole('button', { name: 'Cambiar foto', exact: true })).toBeEnabled();
+  let requests = 0;
+  await page.route('**/api/v1/users/me/avatar', async (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    requests++;
+    return route.fulfill({
+      status: 500,
+      json: { error: { code: 'INTERNAL', message: 'Fallo sintético', details: [] } },
+    });
+  });
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'vertical.png',
+    mimeType: 'image/png',
+    buffer: await generatedPng(page, 300, 600),
+  });
+  const editor = page.locator('fc-avatar-editor');
+  await expect(editor.getByRole('heading', { name: 'Ajusta tu foto', exact: true })).toBeVisible();
+  await editor.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  await expect(editor).toHaveCount(0);
+  expect(requests).toBe(0);
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'horizontal.png',
+    mimeType: 'image/png',
+    buffer: await generatedPng(page, 600, 300),
+  });
+  await page.getByRole('button', { name: 'Guardar foto', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('El servicio no está disponible.');
+  await expect(editor.getByRole('heading', { name: 'Ajusta tu foto', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Guardar foto', exact: true })).toBeEnabled();
+  expect(requests).toBe(1);
 });
 
 test('mutación fallida no se reintenta y conserva un mensaje breve de error', async ({ page }) => {
