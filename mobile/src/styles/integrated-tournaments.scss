@@ -1,0 +1,276 @@
+.tr-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.35rem 0 1rem;
+}
+
+.tr-page-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 8.5vw, 2.6rem);
+  font-style: italic;
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.035em;
+}
+
+.tr-meta {
+  margin: 0.35rem 0 0;
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+}
+
+.tr-primary {
+  --background: var(--arena-action);
+  --color: var(--color-on-primary);
+  flex: none;
+  min-height: 44px;
+  font-weight: 700;
+}
+
+.tr-toolbar {
+  margin-bottom: 0.85rem;
+}
+
+.tr-join {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 0.9rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.95rem;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tr-join ion-icon {
+  color: var(--arena-action);
+  font-size: 1rem;
+}
+
+.tr-filter {
+  margin: 0 -0.25rem 0.85rem;
+  padding-inline: 0.25rem;
+}
+
+.tr-filter ion-segment-button {
+  font-size: 0.75rem;
+  letter-spacing: -0.015em;
+  --padding-start: 0.35rem;
+  --padding-end: 0.35rem;
+  --background-checked: transparent;
+  --indicator-color: var(--arena-action);
+  --indicator-height: 3px;
+  --color-checked: var(--text-primary);
+}
+
+.tr-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.tr-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.85rem;
+  width: 100%;
+  min-height: 100px;
+  padding: 0.9rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 1.2rem;
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--bg-surface) 96%, var(--color-secondary)),
+    var(--bg-surface) 55%
+  );
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tr-card:focus-visible,
+.tr-join:focus-visible {
+  outline: 3px solid var(--focus-color);
+  outline-offset: 3px;
+}
+
+.tr-emblem {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3.3rem;
+  border: 1px solid color-mix(in srgb, var(--badge-tone) 40%, var(--border-subtle));
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--badge-tone) 26%, var(--bg-surface)),
+    color-mix(in srgb, var(--badge-tone) 8%, var(--bg-surface))
+  );
+  color: color-mix(in srgb, var(--badge-tone) 72%, var(--text-primary));
+  clip-path: polygon(50% 0%, 100% 14%, 100% 70%, 50% 100%, 0% 70%, 0% 14%);
+  font-size: 1.35rem;
+}
+
+.badge-generic {
+  --badge-tone: var(--color-primary);
+}
+
+.badge-shield {
+  --badge-tone: var(--color-secondary);
+}
+
+.badge-trophy {
+  --badge-tone: var(--status-warning);
+}
+
+.tr-card__body {
+  min-width: 0;
+}
+
+.tr-card__name {
+  display: block;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tr-card__meta {
+  display: block;
+  margin-top: 0.3rem;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.tr-card__foot {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  margin-top: 0.5rem;
+}
+
+.tr-card__note {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tr-status {
+  --tone: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex: none;
+  padding: 0.26rem 0.55rem;
+  border: 1px solid color-mix(in srgb, var(--tone) 32%, var(--bg-transparent));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tone) 10%, var(--bg-transparent));
+  color: color-mix(in srgb, var(--tone) 64%, var(--text-primary));
+  font-size: 0.74rem;
+  font-weight: 750;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.tr-dot {
+  width: 0.38rem;
+  height: 0.38rem;
+  border-radius: 50%;
+  background: var(--tone);
+}
+
+.tone-live {
+  --tone: var(--color-primary);
+}
+
+.tone-info {
+  --tone: var(--color-secondary);
+}
+
+.tone-success {
+  --tone: var(--status-success);
+}
+
+.tone-warning {
+  --tone: var(--status-warning);
+}
+
+.tone-danger {
+  --tone: var(--status-danger);
+}
+
+.tone-locked {
+  --tone: var(--status-locked);
+}
+
+.tr-chevron {
+  color: var(--text-secondary);
+  font-size: 1rem;
+}
+
+.tr-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 2rem 1rem;
+  border: 1px dashed var(--border-subtle);
+  border-radius: 1.1rem;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.tr-empty ion-icon {
+  font-size: 1.7rem;
+}
+
+.tr-empty p {
+  margin: 0;
+}
+
+fc-pagination {
+  display: block;
+  margin-top: 1rem;
+}
+
+@media (max-width: 360px) {
+  .tr-card {
+    gap: 0.65rem;
+    padding: 0.8rem;
+  }
+
+  .tr-emblem {
+    width: 2.7rem;
+    height: 3rem;
+  }
+
+  .tr-card__name {
+    font-size: 1.18rem;
+  }
+
+  .tr-filter ion-segment-button {
+    font-size: 0.7rem;
+    --padding-start: 0.25rem;
+    --padding-end: 0.25rem;
+  }
+}
