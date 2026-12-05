@@ -1451,10 +1451,10 @@ test('apariencia: controles sincronizados y páginas cacheadas conservan el tema
     await expect(toggle.getByRole('button')).toHaveAccessibleName('Activar tema oscuro');
   await page.getByRole('link', { name: 'Inicio de FCMatch', exact: true }).click();
   await expect(
-    page.getByRole('heading', { name: 'Tu próxima competición.', exact: true }),
+    page.getByRole('heading', { name: 'Tus torneos', exact: true }),
   ).toBeVisible();
   await page
-    .locator('app-tournaments-page:visible')
+    .locator('app-integrated-tournaments-page:visible')
     .getByRole('button', { name: 'Activar tema oscuro', exact: true })
     .click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');

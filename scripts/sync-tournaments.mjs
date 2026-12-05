@@ -31,7 +31,7 @@ for (const file of process.argv.includes('--tests-only') ? [] : files) {
     await cp(source, destination);
   }
 }
-for (const app of ['web', 'mobile']) {
+for (const app of ['web']) {
   for (const file of ['tournaments.spec.ts', 'tournaments-real.spec.ts', 'competition.spec.ts']) {
     const source = resolve(root, 'client-tooling', file);
     const destination = resolve(root, app, 'e2e', file);
@@ -50,5 +50,5 @@ if (check) {
   if (!web.equals(mobile)) throw new Error('Los modelos generados Web/móvil difieren.');
 }
 console.info(
-  `${check ? 'Verificados' : 'Distribuidos'} ${process.argv.includes('--tests-only') ? 'los tests' : 'las fuentes y los tests'} de torneos Web/móvil.`,
+  `${check ? 'Verificados' : 'Distribuidos'} ${process.argv.includes('--tests-only') ? 'los tests' : 'las fuentes'} de torneos Web y los tests compartidos de Web; móvil conserva su suite integrada.`,
 );

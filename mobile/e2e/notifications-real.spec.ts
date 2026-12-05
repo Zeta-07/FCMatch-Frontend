@@ -322,8 +322,8 @@ test.describe('Fase 2 REAL: UI API PostgreSQL', () => {
           .getByRole('button', { name: /Abrir:/ })
           .click();
         await expect(page).toHaveURL(/\/partidos\//);
-        await expect(page.locator('app-match-page:visible')).toHaveCount(1);
-        await expect(page.locator('app-match-page').getByRole('alert')).toContainText(
+        await expect(page.locator('app-integrated-match-page:visible')).toHaveCount(1);
+        await expect(page.locator('app-integrated-match-page').getByRole('alert')).toContainText(
           /No se encontró el partido/i,
         );
         await page.goBack();
