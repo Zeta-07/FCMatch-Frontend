@@ -2,7 +2,8 @@ export type TournamentStatus = 'draft' | 'open' | 'in_progress' | 'finished' | '
 export type TournamentFormat = 'league' | 'knockout' | 'groups';
 export type TournamentBadge = 'generic' | 'shield' | 'trophy';
 export type AdvanceMode = 'free' | 'rounds';
-export type MatchStatus = 'pending' | 'reported' | 'confirmed' | 'disputed' | 'cancelled' | 'wo';
+export type MatchStatus =
+  'pending' | 'blocked' | 'reported' | 'confirmed' | 'disputed' | 'cancelled' | 'wo';
 export type MatchLeg = 'Ida' | 'Vuelta' | 'Adicional';
 export type PrototypeRole = 'organizer' | 'collaborator' | 'participant' | 'spectator';
 export type StandingTone = 'success' | 'warning' | 'danger' | 'locked' | 'live' | 'info';
@@ -73,6 +74,8 @@ export interface Tournament {
   organizerId: string;
   collaboratorIds: string[];
   participants: Player[];
+  /** Jugadores activos e inactivos, para conservar su identidad en Jugadores. */
+  roster: Player[];
   /** Identidades de todos los miembros, incluidas bajas y expulsiones. */
   identities: Record<string, PlayerIdentity>;
   rounds: string[];
@@ -132,6 +135,7 @@ export const STATUS_LABELS: Record<TournamentStatus, string> = {
 
 export const MATCH_STATUS_LABELS: Record<MatchStatus, string> = {
   pending: 'Pendiente',
+  blocked: 'Bloqueado',
   reported: 'Reportado',
   confirmed: 'Confirmado',
   disputed: 'En disputa',

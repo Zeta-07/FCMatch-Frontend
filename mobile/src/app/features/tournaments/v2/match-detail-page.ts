@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { ActionSheetController } from '@ionic/angular/action-sheet-controller';
 import { IonBackButton } from '@ionic/angular/ion-back-button';
@@ -35,6 +36,7 @@ import {
 } from 'ionicons/icons';
 import { MATCH_STATUS_LABELS, Match } from '../../../core/proto/models';
 import type { MatchDetail, MatchEvidence } from '../../../core/api/types.gen';
+import { matchError } from '../../../core/matches/matches-api';
 import { auditActionLabel } from '../competition-labels';
 import { PrototypeStore } from '../../../core/tournaments/tournaments-store';
 import {
@@ -728,7 +730,14 @@ export class MatchDetailPage {
   );
   readonly canViewEvidence = computed(() => {
     const m = this.match();
-    if (!m || m.status === 'pending' || m.status === 'cancelled' || m.status === 'wo') return false;
+    if (
+      !m ||
+      m.status === 'blocked' ||
+      m.status === 'pending' ||
+      m.status === 'cancelled' ||
+      m.status === 'wo'
+    )
+      return false;
     if (this.store.isModerator()) return true;
     return this.isPlayer();
   });
@@ -869,6 +878,8 @@ export class MatchDetailPage {
   }
 
   statusNote(m: Match): string {
+    if (m.status === 'blocked')
+      return 'Este partido aún no está habilitado. Se activará cuando se confirmen los partidos previos que lo alimentan.';
     if (m.status === 'pending')
       return 'Sin resultado. Cualquiera de los dos jugadores puede reportarlo.';
     if (m.status === 'reported') return 'Marcador reportado, pendiente de confirmación.';
@@ -900,6 +911,7 @@ export class MatchDetailPage {
   }
 
   lockedLabel(m: Match): string {
+    if (m.status === 'blocked') return 'Bloqueado hasta habilitarse';
     if (m.status === 'confirmed') return 'Confirmado y bloqueado';
     if (m.status === 'cancelled') return 'Partido cancelado';
     if (m.status === 'disputed') {
@@ -1009,6 +1021,12 @@ export class MatchDetailPage {
   async submitScore(): Promise<void> {
     const m = this.match();
     if (!m) return;
+    if (m.status === 'blocked') {
+      this.scoreError.set(
+        'El partido está bloqueado. Se habilitará cuando se confirmen los partidos previos que lo alimentan.',
+      );
+      return;
+    }
     this.normalizeScore('home');
     this.normalizeScore('away');
     this.scoreError.set('');
@@ -1059,7 +1077,7 @@ export class MatchDetailPage {
       this.scoreOpen.set(false);
       if (this.canViewEvidence()) void this.loadEvidence();
     } catch (error) {
-      this.store.notifyError(error, 'No se pudo guardar el resultado.');
+      this.notifyFailure(error, 'No se pudo guardar el resultado.');
     }
   }
 
@@ -1087,7 +1105,7 @@ export class MatchDetailPage {
       await this.refreshDetail();
       await this.ui.notify('Resultado confirmado', 'success');
     } catch (error) {
-      this.store.notifyError(error, 'No se pudo confirmar el resultado.');
+      this.notifyFailure(error, 'No se pudo confirmar el resultado.');
     }
   }
 
@@ -1123,7 +1141,7 @@ export class MatchDetailPage {
       this.disputeTouched.set(false);
       void this.ui.notify('Disputa enviada', 'success');
     } catch (error) {
-      this.store.notifyError(error, 'No se pudo enviar la disputa.');
+      this.notifyFailure(error, 'No se pudo enviar la disputa.');
     }
   }
 
@@ -1146,7 +1164,7 @@ export class MatchDetailPage {
       void this.ui.notify('Tercero designado', 'success');
       await this.refreshDetail();
     } catch (error) {
-      this.store.notifyError(error, 'No se pudo designar al tercero.');
+      this.notifyFailure(error, 'No se pudo designar al tercero.');
     }
   }
 
@@ -1189,6 +1207,16 @@ export class MatchDetailPage {
     const reason = data['reason'];
     if (typeof reason === 'string' && reason.trim()) return `Motivo: ${reason.trim()}`;
     return '';
+  }
+
+  private notifyFailure(error: unknown, fallback: string): void {
+    const message =
+      error instanceof HttpErrorResponse
+        ? matchError(error)
+        : error instanceof Error && error.message.trim()
+          ? error.message
+          : fallback;
+    void this.ui.notify(message || fallback, 'danger');
   }
 
   private async refreshDetail(): Promise<void> {

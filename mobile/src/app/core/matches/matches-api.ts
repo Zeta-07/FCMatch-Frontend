@@ -39,8 +39,13 @@ export type DelegationResult = { disputeId: string; publicId: string };
  */
 export function matchError(error: unknown): string {
   if (error instanceof HttpErrorResponse) {
-    const detail = serverDetail(error);
-    if (detail) return detail;
+    const failure = serverFailure(error);
+    if (failure?.code === 'MATCH_STATE_CONFLICT') {
+      if (!failure.message || failure.message === 'El estado o la versión del partido ha cambiado.')
+        return 'El partido no admite esa acción en su estado actual: puede estar bloqueado, ya reportado o confirmado. Actualiza para ver el estado vigente.';
+      return failure.message;
+    }
+    if (failure?.message) return failure.message;
     switch (error.status) {
       case 400:
         return 'La solicitud no es válida. Revisa el marcador y vuelve a intentarlo.';
@@ -66,17 +71,19 @@ export function matchError(error: unknown): string {
 }
 
 /**
- * Mensaje de negocio ya redactado por la API (por ejemplo, si la inscripción
- * cambió después de guardar la siembra). Nunca se muestran trazas ni códigos.
+ * Mensaje y código de negocio ya redactados por la API (por ejemplo, si el
+ * partido no admite la acción en su estado actual). Nunca se muestran trazas.
  */
-function serverDetail(error: HttpErrorResponse) {
-  if (![403, 409, 422].includes(error.status)) return '';
+function serverFailure(error: HttpErrorResponse): { code: string; message: string } | null {
+  if (![403, 409, 422].includes(error.status)) return null;
   const body: unknown = error.error;
-  if (!body || typeof body !== 'object' || !('error' in body)) return '';
-  const detail = (body as { error?: { message?: unknown } }).error?.message;
-  if (typeof detail !== 'string') return '';
+  if (!body || typeof body !== 'object' || !('error' in body)) return null;
+  const failure = (body as { error?: { code?: unknown; message?: unknown } }).error;
+  const code = typeof failure?.code === 'string' ? failure.code : '';
+  const detail = typeof failure?.message === 'string' ? failure.message : '';
   const clean = detail.trim().replace(/\s+/g, ' ');
-  return clean.length > 0 && clean.length <= 240 ? clean : '';
+  if (!clean || clean.length > 240) return null;
+  return { code, message: clean };
 }
 
 @Injectable({ providedIn: 'root' })

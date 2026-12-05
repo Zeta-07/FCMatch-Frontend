@@ -31,9 +31,10 @@ const priority: Record<MatchStatus, number> = {
   disputed: 0,
   reported: 1,
   pending: 2,
-  confirmed: 3,
-  cancelled: 4,
-  wo: 4,
+  blocked: 3,
+  confirmed: 4,
+  cancelled: 5,
+  wo: 5,
 };
 
 @Component({

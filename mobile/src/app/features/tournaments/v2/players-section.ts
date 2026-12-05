@@ -15,6 +15,7 @@ import {
 import { Player, PrototypeRole } from '../../../core/proto/models';
 import type { TournamentVM } from '../../../core/tournaments/tournaments-store';
 import { PrototypeStore } from '../../../core/tournaments/tournaments-store';
+import { playerFlag, playerFlagTone } from '../../../core/proto/selectors';
 import { UiService } from '../../../core/proto/ui';
 import { TournamentProfileReturn } from '../../../shared/identity/search-return';
 import { Avatar } from '../../../shared/proto/avatar';
@@ -32,6 +33,9 @@ import { Pager } from '../../../shared/proto/pager';
           <div class="player-row__body">
             <span class="player-row__name">
               {{ member.username }}
+              @if (flag(member); as label) {
+                <span [class]="'player-flag tone-' + flagTone(member)">{{ label }}</span>
+              }
               @if (member.id === sessionPlayerId()) {
                 <span class="me-tag">Tú</span>
               }
@@ -100,9 +104,10 @@ export class PlayersSection implements OnInit {
 
   readonly sorted = computed(() => {
     const t = this.tournament();
+    const list = t.roster.length ? t.roster : t.participants;
     const weight = (p: Player) =>
       p.id === t.organizerId ? 0 : t.collaboratorIds.includes(p.id) ? 1 : 2;
-    return [...t.participants].sort((a, b) => weight(a) - weight(b));
+    return [...list].sort((a, b) => weight(a) - weight(b));
   });
 
   readonly visible = computed(() => {
@@ -130,13 +135,23 @@ export class PlayersSection implements OnInit {
     return this.tournament().collaboratorIds.includes(member.id);
   }
 
+  flag(member: Player): string {
+    return playerFlag(this.tournament(), member.id);
+  }
+
+  flagTone(member: Player): string {
+    return playerFlagTone(this.tournament(), member.id);
+  }
+
   recordLabel(member: Player): string {
+    if (member.status && member.status !== 'active') return 'Sin registro activo';
     const record = this.tournament().records[member.id];
     return record ? `${record.pj} PJ · ${record.g} G` : 'Sin partidos';
   }
 
   canWithdraw(member: Player): boolean {
     if (member.id !== this.sessionPlayerId()) return false;
+    if (member.status !== 'active') return false;
     return !['finished', 'cancelled'].includes(this.tournament().status);
   }
 
@@ -147,7 +162,11 @@ export class PlayersSection implements OnInit {
       icon?: string;
     }> = [{ text: 'Ver perfil', role: 'profile', icon: this.personIcon }];
 
-    if (this.canManage() && member.id !== this.tournament().organizerId) {
+    if (
+      this.canManage() &&
+      member.id !== this.tournament().organizerId &&
+      member.status === 'active'
+    ) {
       buttons.push({
         text: this.isCollaborator(member) ? 'Quitar colaborador' : 'Hacer colaborador',
         role: this.isCollaborator(member) ? 'remove-collaborator' : 'add-collaborator',

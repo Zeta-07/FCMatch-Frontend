@@ -73,7 +73,7 @@ export type TournamentVM = Tournament & {
 };
 
 const MATCH_STATUS: Record<MatchView['status'], MatchStatus> = {
-  blocked: 'pending',
+  blocked: 'blocked',
   pending: 'pending',
   reported: 'reported',
   confirmed: 'confirmed',
@@ -293,7 +293,7 @@ export class PrototypeStore {
   private toVM(backend: TournamentBackend): TournamentVM {
     const { detail, members, matches, bracket, standings, groups } = backend;
     const activeMembers = members.filter((member) => member.status === 'active');
-    const players: Player[] = activeMembers
+    const rosterPlayers: Player[] = members
       .filter((member) => member.isParticipant)
       .map((member) => ({
         id: member.publicId,
@@ -302,7 +302,8 @@ export class PrototypeStore {
         tone: toneFor(member.publicId),
         status: member.status,
       }));
-    const uniquePlayers = [...new Map(players.map((player) => [player.id, player])).values()];
+    const uniqueRoster = [...new Map(rosterPlayers.map((player) => [player.id, player])).values()];
+    const uniquePlayers = uniqueRoster.filter((player) => player.status === 'active');
     const identities: Record<string, PlayerIdentity> = {};
     for (const member of members) {
       identities[member.publicId] = {
@@ -484,6 +485,7 @@ export class PrototypeStore {
       organizerId: organizer?.publicId ?? '',
       collaboratorIds: collaborators.map((member) => member.publicId),
       participants: uniquePlayers,
+      roster: uniqueRoster,
       identities,
       rounds,
       matches: mappedMatches,
