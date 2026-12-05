@@ -833,6 +833,32 @@ test('expulsión: el organizador confirma motivo y la API recibe la intención',
   await expect(page.locator('.identity-meta').getByText('7 jugadores')).toBeVisible();
 });
 
+test('retiro voluntario: organizador y colaborador conservan identidad y permisos', async ({
+  page,
+}) => {
+  const state = await stub(page, { status: 'in_progress' });
+  // El Backend deja isParticipant=false y status=active al retirarse un
+  // organizador o colaborador; los partidos son la evidencia de que participó.
+  state.members[0]!.isParticipant = false;
+  state.members[1]!.isParticipant = false;
+  state.members[1]!.isCollaborator = true;
+  // Un participante normal conserva isParticipant=true y status=withdrawn.
+  state.members[2]!.status = 'withdrawn';
+  await openTournament(page);
+  await segment(page, 'Jugadores').click();
+  const players = page.locator('fc-players-section');
+  const flags = players.locator('.player-flag').filter({ hasText: 'Retirado' });
+  await expect(flags).toHaveCount(3);
+  await expect(players.getByText('Organizador', { exact: true })).toBeVisible();
+  await expect(players.getByText('Colaborador', { exact: true })).toBeVisible();
+  await expect(page.locator('.identity-meta').getByText('5 jugadores')).toBeVisible();
+  await expect(segment(page, 'Gestión')).toBeVisible();
+  await page.getByRole('button', { name: 'Acciones para Jugador 2' }).click();
+  await expect(page.getByRole('button', { name: 'Expulsar del torneo' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Hacer colaborador' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+});
+
 test('grupos: la distribución manual oculta el sorteo y conserva el borrador', async ({ page }) => {
   const state = await stub(page, { mode: 'groups', status: 'open' });
   state.groupStatus = 'prepared';
