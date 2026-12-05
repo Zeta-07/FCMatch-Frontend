@@ -258,6 +258,8 @@ type State = {
   groupStatus: GroupStageView['status'];
   report?: MatchDetail['report'];
   dispute?: MatchDetail['dispute'];
+  championPublicId: string | null;
+  runnerUpPublicId: string | null;
   calls: { method: string; path: string; body?: unknown }[];
   list: TournamentDetail[];
 };
@@ -296,6 +298,8 @@ async function stub(
     members: Array.from({ length: 8 }, (_, index) => member(index + 1, index === 0)),
     matches: matches(mode),
     groupStatus: mode === 'groups' ? 'awaiting_validation' : 'regular',
+    championPublicId: null,
+    runnerUpPublicId: null,
     calls: [],
     list: [
       { ...tournament('league', 'in_progress'), id: uuid(931), name: 'Liga sintética' },
@@ -421,7 +425,12 @@ async function stub(
     if (/\/spectate\/[^/]+\/schedule$/.test(path)) return answer(route, schedule(state.mode));
     if (/\/spectate\/[^/]+\/groups$/.test(path))
       return answer(route, groupStage(state.groupStatus));
-    if (/\/spectate\/[^/]+\/bracket$/.test(path)) return answer(route, bracket());
+    if (/\/spectate\/[^/]+\/bracket$/.test(path))
+      return answer(route, {
+        ...bracket(),
+        championPublicId: state.championPublicId,
+        runnerUpPublicId: state.runnerUpPublicId,
+      });
     if (/\/spectate\/[^/]+\/matches$/.test(path)) {
       const rows = state.matches.filter((item) =>
         ['confirmed', 'wo', 'cancelled'].includes(item.status),
@@ -452,7 +461,12 @@ async function stub(
       state.groupStatus = 'knockout';
       return answer(route, groupStage('knockout'));
     }
-    if (/^\/api\/v1\/tournaments\/[^/]+\/bracket$/.test(path)) return answer(route, bracket());
+    if (/^\/api\/v1\/tournaments\/[^/]+\/bracket$/.test(path))
+      return answer(route, {
+        ...bracket(),
+        championPublicId: state.championPublicId,
+        runnerUpPublicId: state.runnerUpPublicId,
+      });
     if (/^\/api\/v1\/tournaments\/[^/]+\/matches$/.test(path)) {
       const phase = url.searchParams.get('phase');
       const group = url.searchParams.get('group');
@@ -473,6 +487,13 @@ async function stub(
     }
     if (/^\/api\/v1\/tournaments\/[^/]+\/seeding$/.test(path))
       return answer(route, { id: uuid(900), seed: 1, publicIds: [] });
+    if (/^\/api\/v1\/tournaments\/[^/]+\/members\/[^/]+\/removal$/.test(path)) {
+      const memberId = path.split('/').at(-2);
+      const found = state.members.find((item) => item.id === memberId);
+      const input = body as { reason?: TournamentMember['status'] } | undefined;
+      if (found) found.status = input?.reason ?? 'expelled';
+      return answer(route, found ?? state.members[0]);
+    }
     if (/^\/api\/v1\/tournaments\/[^/]+$/.test(path)) return answer(route, state.tournament);
     if (/^\/api\/v1\/matches\/[^/]+\/evidence$/.test(path))
       return answer(route, {
@@ -728,10 +749,98 @@ test('espectador: solo lectura, tabla y sin evidencias privadas', async ({ page 
   const screen = page.locator('app-integrated-spectator-page:visible');
   await expect(screen).toHaveCount(1);
   await expect(screen.getByText('Solo lectura', { exact: true })).toBeVisible();
-  await expect(screen.getByRole('table').getByText('Jugador 1', { exact: true })).toBeVisible();
+  await expect(screen.locator('table.standings').getByText('Jugador 1').first()).toBeVisible();
   await expect(screen.locator('ion-segment-button').filter({ hasText: 'Gestión' })).toHaveCount(0);
   await expect(screen.getByRole('heading', { name: 'Evidencias privadas' })).toHaveCount(0);
   expect(state.calls.some((call) => call.path.includes('/evidence'))).toBe(false);
+});
+
+test('identidad conservada: un expulsado mantiene su nombre en partidos y cuadro', async ({
+  page,
+}) => {
+  const league = await stub(page);
+  league.members[5]!.status = 'expelled';
+  await openTournament(page);
+  await segment(page, 'Partidos').click();
+  await expect(
+    page.locator('fc-matches-section').getByText('Jugador 6', { exact: true }).first(),
+  ).toBeVisible();
+  await expect(
+    page.locator('fc-matches-section .player-flag').filter({ hasText: 'Expulsado' }).first(),
+  ).toBeVisible();
+  expect(page.locator('fc-matches-section').getByText('Por definir', { exact: true })).toHaveCount(
+    0,
+  );
+
+  await page.context().unroute('**/*');
+  const knockout = await stub(page, { mode: 'knockout' });
+  knockout.members[7]!.status = 'expelled';
+  await openTournament(page);
+  await segment(page, 'Cuadro').click();
+  const firstTie = page.locator('fc-bracket-tie').first();
+  await expect(firstTie.getByText('Jugador 8', { exact: true })).toBeVisible();
+  await expect(firstTie.locator('.player-flag').filter({ hasText: 'Expulsado' })).toBeVisible();
+});
+
+test('expulsión: el organizador confirma motivo y la API recibe la intención', async ({ page }) => {
+  const state = await stub(page, { status: 'open' });
+  await openTournament(page);
+  await segment(page, 'Jugadores').click();
+  await page.getByRole('button', { name: 'Acciones para Jugador 2' }).click();
+  await page.getByRole('button', { name: 'Expulsar del torneo' }).click();
+  const dialog = page.getByRole('alertdialog', { name: 'Expulsar a Jugador 2' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText('Motivo registrado: expulsión del torneo.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Expulsar del torneo' }).click();
+  await expect.poll(() => state.calls.some((call) => call.path.endsWith('/removal'))).toBe(true);
+  const call = state.calls.find((item) => item.path.endsWith('/removal'))!;
+  expect(call.body).toMatchObject({ reason: 'expelled', confirm: true });
+});
+
+test('grupos: la distribución manual oculta el sorteo y conserva el borrador', async ({ page }) => {
+  const state = await stub(page, { mode: 'groups', status: 'open' });
+  state.groupStatus = 'prepared';
+  await openTournament(page);
+  await segment(page, 'Grupos').click();
+  await expect(page.getByRole('button', { name: 'Sortear grupos' })).toBeVisible();
+  await page.getByRole('button', { name: 'Editar distribución' }).click();
+  await expect(page.getByRole('button', { name: 'Sortear grupos' })).toHaveCount(0);
+  await expect(page.getByText(/Toca un jugador y luego otro/)).toBeVisible();
+  await page.getByRole('button', { name: 'Ver distribución' }).click();
+  await expect(page.getByRole('button', { name: 'Continuar distribución' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sortear grupos' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Continuar distribución' }).click();
+  await expect(page.getByText(/Toca un jugador y luego otro/)).toBeVisible();
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(page.getByRole('button', { name: 'Sortear grupos' })).toBeVisible();
+});
+
+test('resumen finalizado: campeón real sin estadísticas ni compartir incompletos', async ({
+  page,
+}) => {
+  const state = await stub(page, { mode: 'league', status: 'finished' });
+  state.championPublicId = uuid(1);
+  state.runnerUpPublicId = uuid(8);
+  await openTournament(page);
+  await expect(page.getByText('Campeón · Jugador 1')).toBeVisible();
+  await expect(page.getByText('Subcampeón · Jugador 8')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Compartir' })).toHaveCount(0);
+  await expect(page.getByText(/Goleador/)).toHaveCount(0);
+  await expect(page.getByText(/Mejor defensa/)).toHaveCount(0);
+});
+
+test('listado: crear junto al título, logo ampliado y sin botón en la cabecera', async ({
+  page,
+}) => {
+  await stub(page);
+  await page.goto('/torneos');
+  await expect(page.getByRole('button', { name: '+ Crear torneo' })).toBeVisible();
+  await expect(page.locator('.app-header ion-button[aria-label="Crear torneo"]')).toHaveCount(0);
+  const height = await page
+    .locator('.app-header .brand-logo')
+    .last()
+    .evaluate((element) => Number.parseFloat(getComputedStyle(element).height));
+  expect(height).toBeGreaterThan(42);
 });
 
 test('320 px y ambos temas sin desbordamiento horizontal', async ({ page }) => {
