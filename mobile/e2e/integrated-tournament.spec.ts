@@ -696,6 +696,37 @@ test('partido pendiente: exige evidencia y muestra el plazo de 24 h', async ({ p
   await expect(page.getByText(/Se confirmará automáticamente el/)).toBeVisible();
 });
 
+test('rechazo de estado: el aviso explica que el partido no admite la acción', async ({ page }) => {
+  await stub(page, { account: 2 });
+  await page.route('**/api/v1/matches/*/report', (route) =>
+    route.fulfill({
+      status: 409,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        error: {
+          code: 'MATCH_STATE_CONFLICT',
+          message: 'El estado o la versión del partido ha cambiado.',
+          details: [],
+        },
+      }),
+    }),
+  );
+  await openMatch(page, uuid(501));
+  await page.getByRole('button', { name: 'Reportar resultado' }).click();
+  await page.getByLabel('Goles de Jugador 2').fill('2');
+  await page.getByLabel('Goles de Jugador 7').fill('1');
+  await page.locator('ion-modal input[type=file]').setInputFiles({
+    name: 'evidencia.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    ),
+  });
+  await page.getByRole('button', { name: 'Enviar reporte' }).click();
+  await expect(page.getByText(/no admite esa acción en su estado actual/)).toBeVisible();
+});
+
 test('rival confirma el reporte con diálogo inmutable', async ({ page }) => {
   const state = await stub(page, { account: 7 });
   state.matches[1]!.status = 'reported';
@@ -795,6 +826,11 @@ test('expulsión: el organizador confirma motivo y la API recibe la intención',
   await expect.poll(() => state.calls.some((call) => call.path.endsWith('/removal'))).toBe(true);
   const call = state.calls.find((item) => item.path.endsWith('/removal'))!;
   expect(call.body).toMatchObject({ reason: 'expelled', confirm: true });
+  await expect(page.locator('fc-players-section').getByText('Jugador 2')).toBeVisible();
+  await expect(
+    page.locator('fc-players-section .player-flag').filter({ hasText: 'Expulsado' }),
+  ).toBeVisible();
+  await expect(page.locator('.identity-meta').getByText('7 jugadores')).toBeVisible();
 });
 
 test('grupos: la distribución manual oculta el sorteo y conserva el borrador', async ({ page }) => {
@@ -827,6 +863,16 @@ test('resumen finalizado: campeón real sin estadísticas ni compartir incomplet
   await expect(page.getByRole('button', { name: 'Compartir' })).toHaveCount(0);
   await expect(page.getByText(/Goleador/)).toHaveCount(0);
   await expect(page.getByText(/Mejor defensa/)).toHaveCount(0);
+});
+
+test('partido bloqueado: no ofrece reporte y explica cuándo se habilita', async ({ page }) => {
+  const state = await stub(page, { mode: 'knockout', account: 7 });
+  await openMatch(page, uuid(523));
+  await expect(page.getByText('Bloqueado', { exact: true })).toBeVisible();
+  await expect(page.getByText(/aún no está habilitado/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reportar resultado' })).toHaveCount(0);
+  await expect(page.getByText('Bloqueado hasta habilitarse')).toBeVisible();
+  expect(state.calls.some((call) => call.path.endsWith('/report'))).toBe(false);
 });
 
 test('listado: crear junto al título, logo ampliado y sin botón en la cabecera', async ({
