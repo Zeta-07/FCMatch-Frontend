@@ -37,4 +37,6 @@ Capturas en `docs/revision-b1/`.
 
 - Comparación visual en 393 y 320 px, ambos temas, para las pantallas de la matriz.
 - Interacciones reales comprobadas: crear, editar, sortear/editar grupos, iniciar, reportar con evidencia, confirmar, disputar, resolver, registrar directamente, cancelar y volver desde un perfil conservando torneo/sección/página/desplazamiento.
-- Suite Playwright móvil, lint, formato, tipos E2E, build, auditoría y `sync-tournaments --check` ejecutados al cierre del bloque.
+- Suite Playwright móvil completa: **176 aprobadas y 5 omitidas** (las que requieren un Backend real externo). Incluye 10 pruebas de la integración de torneos.
+- `lint`, `format`, tipos E2E, `build` y `npm audit` en verde; `sync-tournaments --check` en verde. Web mantiene lint, formato y build en verde. `sync-design --check` sigue reflejando la divergencia intencional de tema.
+
