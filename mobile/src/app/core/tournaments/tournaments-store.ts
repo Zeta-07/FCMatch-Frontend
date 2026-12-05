@@ -293,14 +293,30 @@ export class PrototypeStore {
   private toVM(backend: TournamentBackend): TournamentVM {
     const { detail, members, matches, bracket, standings, groups } = backend;
     const activeMembers = members.filter((member) => member.status === 'active');
+    const matchParticipantIds = new Set(
+      matches.flatMap((match) => [match.homePublicId, match.awayPublicId]),
+    );
+    // El Backend conserva activo al organizador/colaborador que se retira como
+    // participante y borra is_participant. Si disputó partidos, esa es la
+    // evidencia real de que participó y ahora debe mostrarse como retirado.
+    const retainedRetiredIds = new Set(
+      members
+        .filter(
+          (member) =>
+            !member.isParticipant &&
+            (member.isOrganizer || member.isCollaborator) &&
+            matchParticipantIds.has(member.publicId),
+        )
+        .map((member) => member.publicId),
+    );
     const rosterPlayers: Player[] = members
-      .filter((member) => member.isParticipant)
+      .filter((member) => member.isParticipant || retainedRetiredIds.has(member.publicId))
       .map((member) => ({
         id: member.publicId,
         publicId: member.publicId,
         username: member.username,
         tone: toneFor(member.publicId),
-        status: member.status,
+        status: retainedRetiredIds.has(member.publicId) ? ('withdrawn' as const) : member.status,
       }));
     const uniqueRoster = [...new Map(rosterPlayers.map((player) => [player.id, player])).values()];
     const uniquePlayers = uniqueRoster.filter((player) => player.status === 'active');
@@ -308,7 +324,7 @@ export class PrototypeStore {
     for (const member of members) {
       identities[member.publicId] = {
         username: member.username,
-        status: member.status,
+        status: retainedRetiredIds.has(member.publicId) ? 'withdrawn' : member.status,
         tone: toneFor(member.publicId),
       };
     }
