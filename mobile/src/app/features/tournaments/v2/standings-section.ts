@@ -34,19 +34,29 @@ interface TableBlock {
             </p>
           }
           <div class="invite-actions">
-            <ion-button class="outline-action" (click)="draw()" [disabled]="busy()">
-              <ion-icon slot="start" [icon]="shuffle" aria-hidden="true" />Sortear grupos
-            </ion-button>
             @if (!editing()) {
+              @if (!hasDraft()) {
+                <ion-button class="outline-action" (click)="draw()" [disabled]="busy()">
+                  <ion-icon slot="start" [icon]="shuffle" aria-hidden="true" />Sortear grupos
+                </ion-button>
+              }
               <ion-button
                 class="outline-action"
                 (click)="startEditing()"
                 [disabled]="busy() || !tournament().groups.length"
               >
-                <ion-icon slot="start" [icon]="edit" aria-hidden="true" />Editar distribución
+                <ion-icon slot="start" [icon]="edit" aria-hidden="true" />{{
+                  hasDraft() ? 'Continuar distribución' : 'Editar distribución'
+                }}
               </ion-button>
             }
           </div>
+          @if (hasDraft() && !editing()) {
+            <p class="meta meta--tight invite-note">
+              Tienes una distribución manual sin guardar. Continúa o cancélala para volver a
+              sortear.
+            </p>
+          }
           @if (editing()) {
             <p class="meta meta--tight">
               Toca un jugador y luego otro de un grupo distinto para intercambiarlos. Los tamaños de
@@ -77,6 +87,9 @@ interface TableBlock {
             <div class="invite-actions">
               <ion-button class="action" (click)="save()" [disabled]="busy()">
                 Guardar distribución
+              </ion-button>
+              <ion-button class="quiet-action" fill="clear" (click)="viewDistribution()">
+                Ver distribución
               </ion-button>
               <ion-button class="quiet-action" fill="clear" (click)="cancelEditing()">
                 Cancelar
@@ -165,6 +178,7 @@ export class StandingsSection {
   readonly selected = signal<string | null>(null);
   readonly draft = signal<Array<{ key: string; memberIds: string[] }>>([]);
   readonly busy = signal(false);
+  readonly hasDraft = computed(() => this.draft().length > 0);
 
   readonly isOrganizer = computed(() => this.store.role() === 'organizer');
   readonly groupCountLabel = computed(() => {
@@ -244,6 +258,7 @@ export class StandingsSection {
     try {
       await this.store.drawGroups(t.id);
       this.editing.set(false);
+      this.draft.set([]);
       void this.ui.notify('Grupos sorteados', 'success');
     } catch (error) {
       this.store.notifyError(error, 'No se pudieron sortear los grupos.');
@@ -254,14 +269,22 @@ export class StandingsSection {
 
   startEditing(): void {
     const t = this.tournament();
-    this.draft.set(t.groups.map((group) => ({ key: group.id, memberIds: [...group.playerIds] })));
+    if (!this.hasDraft()) {
+      this.draft.set(t.groups.map((group) => ({ key: group.id, memberIds: [...group.playerIds] })));
+    }
     this.selected.set(null);
     this.editing.set(true);
+  }
+
+  viewDistribution(): void {
+    this.editing.set(false);
+    this.selected.set(null);
   }
 
   cancelEditing(): void {
     this.editing.set(false);
     this.selected.set(null);
+    this.draft.set([]);
   }
 
   select(memberId: string): void {
@@ -308,6 +331,7 @@ export class StandingsSection {
         this.draft().map((group) => group.memberIds),
       );
       this.editing.set(false);
+      this.draft.set([]);
       void this.ui.notify('Distribución guardada', 'success');
     } catch (error) {
       this.store.notifyError(error, 'No se pudo guardar la distribución.');

@@ -1,25 +1,22 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { IonButton } from '@ionic/angular/ion-button';
 import { IonIcon } from '@ionic/angular/ion-icon';
 import {
   alertCircleOutline,
   arrowForwardOutline,
   footballOutline,
-  shieldCheckmarkOutline,
   trophyOutline,
 } from 'ionicons/icons';
 import { MATCH_STATUS_LABELS, Match, PrototypeRole, Tournament } from '../../../core/proto/models';
 import {
-  bestDefense,
   championOf,
   matchTone,
   nextMatch,
   openDisputes,
+  playerById,
   playerName,
   runnerUpOf,
-  topScorer,
 } from '../../../core/proto/selectors';
-import { UiService } from '../../../core/proto/ui';
 import { Avatar } from '../../../shared/proto/avatar';
 import { StatusPill } from '../../../shared/proto/status-pill';
 
@@ -47,7 +44,6 @@ export type TournamentSection =
             <span>Subcampeón · {{ second.username }}</span>
           }
         </div>
-        <ion-button fill="clear" class="quiet-action" (click)="share()">Compartir</ion-button>
       </div>
     }
 
@@ -144,35 +140,14 @@ export type TournamentSection =
           </ion-button>
         </div>
       }
-
-      @if (facts().length) {
-        <div class="quick-facts">
-          @for (fact of facts(); track fact.label) {
-            <div class="quick-fact">
-              <ion-icon [icon]="fact.icon" aria-hidden="true" />
-              <div>
-                <strong>{{ fact.name }}</strong>
-                <span>{{ fact.label }}</span>
-              </div>
-            </div>
-          }
-        </div>
-      }
     }
 
     @if (tournament().status === 'finished') {
-      @if (facts().length) {
-        <div class="quick-facts">
-          @for (fact of facts(); track fact.label) {
-            <div class="quick-fact">
-              <ion-icon [icon]="fact.icon" aria-hidden="true" />
-              <div>
-                <strong>{{ fact.name }}</strong>
-                <span>{{ fact.label }}</span>
-              </div>
-            </div>
-          }
-        </div>
+      @if (champion(); as winner) {
+        <p class="meta meta--tight summary-note">
+          Resultado final confirmado por el Backend. Las estadísticas individuales se mostrarán
+          cuando el resumen final esté disponible.
+        </p>
       }
     }
   `,
@@ -185,8 +160,6 @@ export class TournamentSummary {
   readonly goSection = output<TournamentSection>();
   readonly start = output<void>();
   readonly edit = output<void>();
-
-  private readonly ui = inject(UiService);
 
   readonly alert = alertCircleOutline;
   readonly trophy = trophyOutline;
@@ -202,12 +175,8 @@ export class TournamentSummary {
     const match = this.next();
     return Boolean(player && match && (match.homeId === player || match.awayId === player));
   });
-  readonly homePlayer = computed(
-    () => this.tournament().participants.find((p) => p.id === this.next()?.homeId) ?? null,
-  );
-  readonly awaPlayer = computed(
-    () => this.tournament().participants.find((p) => p.id === this.next()?.awayId) ?? null,
-  );
+  readonly homePlayer = computed(() => playerById(this.tournament(), this.next()?.homeId ?? null));
+  readonly awaPlayer = computed(() => playerById(this.tournament(), this.next()?.awayId ?? null));
   readonly canStart = computed(() => {
     const t = this.tournament();
     return (
@@ -215,28 +184,6 @@ export class TournamentSummary {
       t.participants.length >= 8 &&
       t.participants.length <= t.maxParticipants
     );
-  });
-
-  readonly facts = computed(() => {
-    const t = this.tournament();
-    const scorer = topScorer(t);
-    const defense = bestDefense(t);
-    const facts: Array<{ label: string; name: string; icon: string }> = [];
-    if (scorer?.player) {
-      facts.push({
-        label: `Goleador · ${scorer.goals} goles`,
-        name: scorer.player.username,
-        icon: footballOutline,
-      });
-    }
-    if (defense?.player) {
-      facts.push({
-        label: `Mejor defensa · ${defense.conceded} GC`,
-        name: defense.player.username,
-        icon: shieldCheckmarkOutline,
-      });
-    }
-    return facts;
   });
 
   playerName = playerName;
@@ -247,18 +194,4 @@ export class TournamentSummary {
     match.homeGoals === null || match.awayGoals === null
       ? 'VS'
       : `${match.homeGoals}–${match.awayGoals}`;
-
-  async share(): Promise<void> {
-    const text = `${this.tournament().name} en FCMatch`;
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: text, text, url: window.location.href });
-      } else {
-        await navigator.clipboard.writeText(window.location.href);
-        await this.ui.notify('Enlace copiado', 'success');
-      }
-    } catch {
-      /* El usuario canceló el diálogo. */
-    }
-  }
 }

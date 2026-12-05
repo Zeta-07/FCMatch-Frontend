@@ -15,7 +15,7 @@ import { IonLabel } from '@ionic/angular/ion-label';
 import { IonSegment } from '@ionic/angular/ion-segment';
 import { IonSegmentButton } from '@ionic/angular/ion-segment-button';
 import { IonToolbar } from '@ionic/angular/ion-toolbar';
-import { add, chevronForwardOutline, flagOutline } from 'ionicons/icons';
+import { chevronForwardOutline, flagOutline } from 'ionicons/icons';
 import { FORMAT_LABELS, Tournament } from '../../../core/proto/models';
 import { PrototypeStore, type TournamentVM } from '../../../core/tournaments/tournaments-store';
 import {
@@ -53,18 +53,9 @@ type Filter = 'all' | 'live' | 'open' | 'draft' | 'history';
     Pager,
   ],
   host: { class: 'app-page' },
-  template: `<ion-header class="app-header">
+  template: `<ion-header class="app-header app-header--brand">
       <ion-toolbar class="app-toolbar">
         <fc-brand slot="start" />
-        <ion-button
-          slot="end"
-          class="icon-button"
-          fill="clear"
-          (click)="create()"
-          aria-label="Crear torneo"
-        >
-          <ion-icon slot="icon-only" [icon]="plus" aria-hidden="true" />
-        </ion-button>
         <fc-theme-toggle slot="end" />
       </ion-toolbar>
     </ion-header>
@@ -76,6 +67,7 @@ type Filter = 'all' | 'live' | 'open' | 'draft' | 'history';
             <h1 class="page-title">Tus torneos</h1>
             <p class="meta">{{ store.tournaments().length }} torneos</p>
           </div>
+          <ion-button class="action page-create" (click)="create()">+ Crear torneo</ion-button>
         </header>
 
         <ion-segment
@@ -157,7 +149,6 @@ export class TournamentListPage {
   private readonly router = inject(Router);
   readonly filter = signal<Filter>('all');
   readonly page = signal(1);
-  readonly plus = add;
   readonly flag = flagOutline;
   readonly chevron = chevronForwardOutline;
 
