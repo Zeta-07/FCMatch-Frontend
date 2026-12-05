@@ -36,7 +36,12 @@ type Mode = 'league' | 'groups' | 'knockout';
 
 const tournament = (mode: Mode, status: TournamentDetail['status']): TournamentDetail => ({
   id: uuid(900),
-  name: mode === 'league' ? 'Liga sintética' : mode === 'groups' ? 'Grupos sintéticos' : 'Copa sintética',
+  name:
+    mode === 'league'
+      ? 'Liga sintética'
+      : mode === 'groups'
+        ? 'Grupos sintéticos'
+        : 'Copa sintética',
   description: 'Escenario sintético de aceptación.',
   badge: mode === 'knockout' ? 'trophy' : mode === 'groups' ? 'shield' : 'generic',
   format: mode,
@@ -158,8 +163,18 @@ function groupStage(status: GroupStageView['status']): GroupStageView {
     qualificationSlots: 4,
     bracketSlots: 4,
     groups: [
-      { id: groupA, number: 1, participantPublicIds: [uuid(1), uuid(2), uuid(3), uuid(4)], rows: rows.slice(0, 4) },
-      { id: groupB, number: 2, participantPublicIds: [uuid(5), uuid(6), uuid(7), uuid(8)], rows: rows.slice(4) },
+      {
+        id: groupA,
+        number: 1,
+        participantPublicIds: [uuid(1), uuid(2), uuid(3), uuid(4)],
+        rows: rows.slice(0, 4),
+      },
+      {
+        id: groupB,
+        number: 2,
+        participantPublicIds: [uuid(5), uuid(6), uuid(7), uuid(8)],
+        rows: rows.slice(4),
+      },
     ],
     lottery: null,
     closedAt: status === 'awaiting_validation' ? stamp : null,
@@ -265,7 +280,12 @@ function failure(route: Route, status = 400) {
 
 async function stub(
   page: Page,
-  options: { mode?: Mode; account?: number; status?: TournamentDetail['status']; theme?: 'dark' | 'light' } = {},
+  options: {
+    mode?: Mode;
+    account?: number;
+    status?: TournamentDetail['status'];
+    theme?: 'dark' | 'light';
+  } = {},
 ) {
   const mode = options.mode ?? 'league';
   const state: State = {
@@ -392,22 +412,33 @@ async function stub(
       });
     }
     if (/^\/api\/v1\/tournaments\/spectate\/[^/]+$/.test(path)) {
-      const { inviteCode: _code, joinLink: _link, ...view } = state.tournament;
+      const { inviteCode, joinLink, ...view } = state.tournament;
+      void inviteCode;
+      void joinLink;
       return answer(route, { ...view, canJoin: false, access: 'spectator' });
     }
     if (/\/spectate\/[^/]+\/standings$/.test(path)) return answer(route, standings());
     if (/\/spectate\/[^/]+\/schedule$/.test(path)) return answer(route, schedule(state.mode));
-    if (/\/spectate\/[^/]+\/groups$/.test(path)) return answer(route, groupStage(state.groupStatus));
+    if (/\/spectate\/[^/]+\/groups$/.test(path))
+      return answer(route, groupStage(state.groupStatus));
     if (/\/spectate\/[^/]+\/bracket$/.test(path)) return answer(route, bracket());
     if (/\/spectate\/[^/]+\/matches$/.test(path)) {
-      const rows = state.matches.filter((item) => ['confirmed', 'wo', 'cancelled'].includes(item.status));
+      const rows = state.matches.filter((item) =>
+        ['confirmed', 'wo', 'cancelled'].includes(item.status),
+      );
       return answer(route, { page: 1, limit: 50, total: rows.length, items: rows });
     }
     if (/^\/api\/v1\/tournaments\/[^/]+\/members$/.test(path)) {
-      return answer(route, { page: 1, limit: 50, total: state.members.length, items: state.members });
+      return answer(route, {
+        page: 1,
+        limit: 50,
+        total: state.members.length,
+        items: state.members,
+      });
     }
     if (/^\/api\/v1\/tournaments\/[^/]+\/standings$/.test(path)) return answer(route, standings());
-    if (/^\/api\/v1\/tournaments\/[^/]+\/schedule$/.test(path)) return answer(route, schedule(state.mode));
+    if (/^\/api\/v1\/tournaments\/[^/]+\/schedule$/.test(path))
+      return answer(route, schedule(state.mode));
     if (/^\/api\/v1\/tournaments\/[^/]+\/groups$/.test(path)) {
       if (request.method() === 'GET') return answer(route, groupStage(state.groupStatus));
       if (request.method() === 'PUT') {
@@ -612,9 +643,9 @@ test('eliminación: orden manual y confirmación antes de iniciar', async ({ pag
   await expect
     .poll(() => state.calls.some((call) => call.path.endsWith('/start') && call.method === 'POST'))
     .toBe(true);
-  expect(
-    state.calls.some((call) => call.path.endsWith('/seeding') && call.method === 'PUT'),
-  ).toBe(true);
+  expect(state.calls.some((call) => call.path.endsWith('/seeding') && call.method === 'PUT')).toBe(
+    true,
+  );
 });
 
 test('partido pendiente: exige evidencia y muestra el plazo de 24 h', async ({ page }) => {
@@ -655,7 +686,9 @@ test('rival confirma el reporte con diálogo inmutable', async ({ page }) => {
   await expect(dialog.getByText('Esta acción no se puede deshacer.')).toBeVisible();
   await dialog.getByRole('button', { name: 'Confirmar resultado' }).click();
   await expect
-    .poll(() => state.calls.some((call) => call.path.endsWith('/confirm') && call.method === 'POST'))
+    .poll(() =>
+      state.calls.some((call) => call.path.endsWith('/confirm') && call.method === 'POST'),
+    )
     .toBe(true);
   await expect(page.getByText('Resultado confirmado')).toBeVisible();
 });
@@ -671,7 +704,9 @@ test('moderador resuelve disputa con marcador final', async ({ page }) => {
   const dialog = page.getByRole('alertdialog', { name: 'Confirmar marcador final' });
   await dialog.getByRole('button', { name: 'Cerrar disputa' }).click();
   await expect
-    .poll(() => state.calls.some((call) => call.path.endsWith('/resolve') && call.method === 'POST'))
+    .poll(() =>
+      state.calls.some((call) => call.path.endsWith('/resolve') && call.method === 'POST'),
+    )
     .toBe(true);
 });
 
@@ -697,9 +732,7 @@ test('espectador: solo lectura, tabla y sin evidencias privadas', async ({ page 
   await expect(screen.getByText('Solo lectura', { exact: true })).toBeVisible();
   await expect(screen.getByRole('table').getByText('Jugador 1', { exact: true })).toBeVisible();
   await expect(segment(screen, 'Gestión')).toHaveCount(0);
-  await expect(
-    screen.getByRole('heading', { name: 'Evidencias privadas' }),
-  ).toHaveCount(0);
+  await expect(screen.getByRole('heading', { name: 'Evidencias privadas' })).toHaveCount(0);
   expect(state.calls.some((call) => call.path.includes('/evidence'))).toBe(false);
 });
 
@@ -708,7 +741,10 @@ test('320 px y ambos temas sin desbordamiento horizontal', async ({ page }) => {
   await stub(page);
   await openTournament(page);
   for (const theme of ['dark', 'light'] as const) {
-    await page.evaluate((value) => document.documentElement.setAttribute('data-theme', value), theme);
+    await page.evaluate(
+      (value) => document.documentElement.setAttribute('data-theme', value),
+      theme,
+    );
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

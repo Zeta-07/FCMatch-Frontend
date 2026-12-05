@@ -18,15 +18,7 @@ import { TournamentFormPage } from './tournament-form-page';
 @Component({
   selector: 'app-integrated-tournament-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    PageFrame,
-    Feedback,
-    IonButton,
-    IonIcon,
-    IonTextarea,
-    IonSegment,
-    IonSegmentButton,
-  ],
+  imports: [PageFrame, Feedback, IonButton, IonIcon, IonTextarea, IonSegment, IonSegmentButton],
   template: `@if (visible()) {
     <fc-page-frame [back]="id ? '/torneos/' + id : '/torneos'">
       <div class="tf-page">
