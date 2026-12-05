@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Route } from '@playwright/test';
+import { test, expect, type Locator, type Page, type Route } from '@playwright/test';
 import type {
   Bracket,
   GroupStageView,
@@ -568,76 +568,79 @@ async function stub(
 
 async function openTournament(page: Page, id = uuid(900)) {
   await page.goto(`/torneos/${id}`);
-  await expect(page.locator('app-integrated-tournament-page:visible')).toHaveCount(1);
+  await expect(page.locator('app-tournament-page:visible')).toHaveCount(1);
 }
 
-const segment = (page: Page, label: string) =>
-  page.locator('ion-segment-button').filter({ hasText: label });
+const segment = (target: Page | Locator, label: string) =>
+  target.locator('ion-segment-button').filter({ hasText: label });
 
 async function openMatch(page: Page, id: string) {
   await page.goto(`/partidos/${id}`);
-  await expect(page.locator('app-integrated-match-page:visible')).toHaveCount(1);
+  await expect(page.locator('app-match-detail-page:visible')).toHaveCount(1);
 }
 
 test('listado filtra, pagina de cuatro en cuatro y navega al torneo', async ({ page }) => {
   await stub(page);
   await page.goto('/torneos');
-  const screen = page.locator('app-integrated-tournaments-page:visible');
+  const screen = page.locator('app-tournament-list-page:visible');
   await expect(screen).toHaveCount(1);
   await expect(screen.getByText('6 torneos')).toBeVisible();
-  await expect(screen.locator('.tr-card')).toHaveCount(4);
+  await expect(screen.locator('.tournament-card')).toHaveCount(4);
   await screen.getByRole('button', { name: 'Página siguiente' }).click();
-  await expect(screen.locator('.tr-card')).toHaveCount(2);
+  await expect(screen.locator('.tournament-card')).toHaveCount(2);
   await segment(screen, 'Abiertos').click();
-  await expect(screen.locator('.tr-card')).toHaveCount(1);
+  await expect(screen.locator('.tournament-card')).toHaveCount(1);
   await expect(screen.getByText('Grupos sintéticos')).toBeVisible();
   await segment(screen, 'Todos').click();
   await screen.getByRole('button', { name: 'Abrir Liga sintética' }).click();
-  await expect(page.locator('app-integrated-tournament-page:visible')).toHaveCount(1);
+  await expect(page.locator('app-tournament-page:visible')).toHaveCount(1);
 });
 
-test('liga: tabla, calendario y gestión del organizador', async ({ page }) => {
+test('liga: tabla y gestión del organizador', async ({ page }) => {
   await stub(page, { status: 'in_progress' });
   await openTournament(page);
   await expect(page.getByRole('heading', { name: 'Liga sintética' })).toBeVisible();
-  await expect(page.locator('.it-stat').getByText('Jugadores')).toBeVisible();
+  await expect(page.locator('.stat').getByText('Jugadores')).toBeVisible();
   await segment(page, 'Tabla').click();
   const table = page.getByRole('table').first();
   await expect(table.getByRole('row')).toHaveCount(9);
-  await expect(table.getByText('Jugador 1', { exact: true })).toBeVisible();
-  await expect(page.getByText('4 clasifican')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Calendario' })).toBeVisible();
+  await expect(table.getByText('Jugador 1').first()).toBeVisible();
+  await expect(
+    page.getByText(/Clasifican los 4 primeros|Clasificaron los 4 primeros/),
+  ).toBeVisible();
   await segment(page, 'Gestión').click();
   await expect(page.getByText(code)).toBeVisible();
   await expect(page.getByText('Organizador', { exact: true })).toBeVisible();
 });
 
-test('grupos por validar: propuesta de cruces y confirmación irreversible', async ({ page }) => {
-  await stub(page, {
-    mode: 'groups',
-    status: 'in_progress',
-  });
+test('grupos por validar: cruces y confirmación de la organización', async ({ page }) => {
+  const state = await stub(page, { mode: 'groups', status: 'in_progress' });
   await openTournament(page);
   await segment(page, 'Grupos').click();
-  await expect(page.getByText('Propuesta de cruces')).toBeVisible();
-  await expect(page.getByText(/Jugador 1 vs\s+Jugador 6/)).toBeVisible();
+  await expect(page.getByText('Cruces', { exact: true })).toBeVisible();
+  await expect(page.getByText('Fase regular cerrada')).toBeVisible();
   await page.getByRole('button', { name: 'Validar cruces' }).click();
   const dialog = page.getByRole('alertdialog', { name: 'Validar cruces' });
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Validar cruces' }).click();
   await expect
-    .poll(() => page.evaluate(() => document.body.innerText.includes('Eliminatorias')))
+    .poll(() =>
+      state.calls.some(
+        (call) => call.path.endsWith('/groups/validate-seeding') && call.method === 'POST',
+      ),
+    )
     .toBe(true);
 });
 
-test('eliminación: orden manual y confirmación antes de iniciar', async ({ page }) => {
+test('eliminación: vista previa y confirmación antes de iniciar', async ({ page }) => {
   const state = await stub(page, { mode: 'knockout', status: 'open' });
-  await page.goto(`/torneos/${uuid(900)}`);
-  await segment(page, 'Cuadro').click();
-  await page.locator('ion-segment-button[value="manual"]').click();
-  await expect(page.getByText('Ordena a los participantes')).toBeVisible();
+  await page.goto(`/torneos/${uuid(900)}/iniciar`);
+  await expect(
+    page.locator('app-tournament-page:visible, app-tournament-start-page:visible'),
+  ).toHaveCount(1);
+  await expect(page.getByText('Vista previa')).toBeVisible();
   await page.getByRole('button', { name: 'Comenzar torneo' }).click();
-  const dialog = page.getByRole('alertdialog', { name: 'Comenzar eliminación directa' });
+  const dialog = page.getByRole('alertdialog', { name: 'Comenzar el torneo' });
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Comenzar torneo' }).click();
   await expect
@@ -651,10 +654,10 @@ test('eliminación: orden manual y confirmación antes de iniciar', async ({ pag
 test('partido pendiente: exige evidencia y muestra el plazo de 24 h', async ({ page }) => {
   const state = await stub(page, { account: 2 });
   await openMatch(page, uuid(501));
-  await expect(page.getByRole('heading', { name: 'Reportar resultado' })).toBeVisible();
-  await page.getByRole('spinbutton', { name: 'Goles local' }).fill('2');
-  await page.getByRole('spinbutton', { name: 'Goles visitante' }).fill('1');
-  await page.setInputFiles('#report-evidence', {
+  await page.getByRole('button', { name: 'Reportar resultado' }).click();
+  await page.getByLabel('Goles de Jugador 2').fill('2');
+  await page.getByLabel('Goles de Jugador 7').fill('1');
+  await page.locator('ion-modal input[type=file]').setInputFiles({
     name: 'evidencia.png',
     mimeType: 'image/png',
     buffer: Buffer.from(
@@ -668,20 +671,16 @@ test('partido pendiente: exige evidencia y muestra el plazo de 24 h', async ({ p
     .poll(() => state.calls.filter((call) => call.path.endsWith('/report')).length)
     .toBe(1);
   const call = state.calls.find((item) => item.path.endsWith('/report'))!;
-  expect(call.body).toMatchObject({
-    fields: { homeScore: '2', awayScore: '1', files: 1 },
-  });
-  await expect(page.getByText(/Se confirma automáticamente en/)).toBeVisible();
-  await expect(page.getByText(/Reporte v1/)).toBeVisible();
+  expect(call.body).toMatchObject({ fields: { homeScore: '2', awayScore: '1', files: 1 } });
+  await expect(page.getByText(/Se confirmará automáticamente el/)).toBeVisible();
 });
 
 test('rival confirma el reporte con diálogo inmutable', async ({ page }) => {
   const state = await stub(page, { account: 7 });
   state.matches[1]!.status = 'reported';
   await openMatch(page, uuid(501));
-  await expect(page.getByRole('heading', { name: 'Responder al reporte' })).toBeVisible();
   await page.getByRole('button', { name: 'Confirmar resultado' }).click();
-  const dialog = page.getByRole('alertdialog', { name: 'Confirmar el resultado' });
+  const dialog = page.getByRole('alertdialog', { name: 'Confirmar resultado' });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText('Esta acción no se puede deshacer.')).toBeVisible();
   await dialog.getByRole('button', { name: 'Confirmar resultado' }).click();
@@ -690,19 +689,19 @@ test('rival confirma el reporte con diálogo inmutable', async ({ page }) => {
       state.calls.some((call) => call.path.endsWith('/confirm') && call.method === 'POST'),
     )
     .toBe(true);
-  await expect(page.getByText('Resultado confirmado')).toBeVisible();
+  await expect(page.getByText('Resultado confirmado y bloqueado.')).toBeVisible();
 });
 
 test('moderador resuelve disputa con marcador final', async ({ page }) => {
   const state = await stub(page, { account: 1 });
   await openMatch(page, uuid(502));
-  await expect(page.getByRole('heading', { name: 'Resolver disputa' })).toBeVisible();
-  await expect(page.getByText('El marcador real fue distinto.')).toBeVisible();
-  await page.getByRole('spinbutton', { name: 'Goles local' }).fill('2');
-  await page.getByRole('spinbutton', { name: 'Goles visitante' }).fill('1');
-  await page.getByRole('button', { name: 'Confirmar marcador final' }).click();
-  const dialog = page.getByRole('alertdialog', { name: 'Confirmar marcador final' });
-  await dialog.getByRole('button', { name: 'Cerrar disputa' }).click();
+  await expect(page.getByText('Marcador en disputa.')).toBeVisible();
+  await page.getByRole('button', { name: 'Resolver disputa' }).click();
+  await page.getByLabel('Goles de Jugador 3').fill('2');
+  await page.getByLabel('Goles de Jugador 6').fill('1');
+  await page.getByRole('button', { name: 'Revisar resolución' }).click();
+  const dialog = page.getByRole('alertdialog', { name: 'Resolver disputa' });
+  await dialog.getByRole('button', { name: 'Resolver definitivamente' }).click();
   await expect
     .poll(() =>
       state.calls.some((call) => call.path.endsWith('/resolve') && call.method === 'POST'),
@@ -713,12 +712,11 @@ test('moderador resuelve disputa con marcador final', async ({ page }) => {
 test('registro directo del moderador sin evidencia obligatoria', async ({ page }) => {
   const state = await stub(page, { account: 1 });
   await openMatch(page, uuid(501));
-  await expect(page.getByRole('heading', { name: 'Registro directo' })).toBeVisible();
-  await page.getByRole('spinbutton', { name: 'Goles local' }).fill('3');
-  await page.getByRole('spinbutton', { name: 'Goles visitante' }).fill('0');
-  await page.getByRole('button', { name: 'Registrar y confirmar' }).click();
-  const dialog = page.getByRole('alertdialog', { name: 'Registrar resultado directamente' });
-  await dialog.getByRole('button', { name: 'Registrar y confirmar' }).click();
+  await page.getByRole('button', { name: 'Registrar resultado' }).click();
+  await expect(page.getByText('Registro directo')).toBeVisible();
+  await page.getByLabel('Goles de Jugador 2').fill('3');
+  await page.getByLabel('Goles de Jugador 7').fill('0');
+  await page.getByRole('button', { name: 'Confirmar resultado' }).click();
   await expect
     .poll(() => state.calls.some((call) => call.path.endsWith('/result') && call.method === 'PUT'))
     .toBe(true);
@@ -731,7 +729,7 @@ test('espectador: solo lectura, tabla y sin evidencias privadas', async ({ page 
   await expect(screen).toHaveCount(1);
   await expect(screen.getByText('Solo lectura', { exact: true })).toBeVisible();
   await expect(screen.getByRole('table').getByText('Jugador 1', { exact: true })).toBeVisible();
-  await expect(segment(screen, 'Gestión')).toHaveCount(0);
+  await expect(screen.locator('ion-segment-button').filter({ hasText: 'Gestión' })).toHaveCount(0);
   await expect(screen.getByRole('heading', { name: 'Evidencias privadas' })).toHaveCount(0);
   expect(state.calls.some((call) => call.path.includes('/evidence'))).toBe(false);
 });

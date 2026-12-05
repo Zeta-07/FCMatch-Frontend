@@ -1452,7 +1452,7 @@ test('apariencia: controles sincronizados y páginas cacheadas conservan el tema
   await page.getByRole('link', { name: 'Inicio de FCMatch', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Tus torneos', exact: true })).toBeVisible();
   await page
-    .locator('app-integrated-tournaments-page:visible')
+    .locator('app-tournament-list-page:visible')
     .getByRole('button', { name: 'Activar tema oscuro', exact: true })
     .click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
