@@ -6,11 +6,20 @@ export type MatchStatus = 'pending' | 'reported' | 'confirmed' | 'disputed' | 'c
 export type MatchLeg = 'Ida' | 'Vuelta' | 'Adicional';
 export type PrototypeRole = 'organizer' | 'collaborator' | 'participant' | 'spectator';
 export type StandingTone = 'success' | 'warning' | 'danger' | 'locked' | 'live' | 'info';
+export type MemberStatus = 'active' | 'withdrawn' | 'expelled' | 'disqualified';
 
 export interface Player {
   id: string;
   username: string;
   publicId: string;
+  tone: number;
+  /** Estado conservado por el Backend para identificar retiros y expulsiones. */
+  status?: MemberStatus;
+}
+
+export interface PlayerIdentity {
+  username: string;
+  status: MemberStatus;
   tone: number;
 }
 
@@ -64,6 +73,8 @@ export interface Tournament {
   organizerId: string;
   collaboratorIds: string[];
   participants: Player[];
+  /** Identidades de todos los miembros, incluidas bajas y expulsiones. */
+  identities: Record<string, PlayerIdentity>;
   rounds: string[];
   matches: Match[];
   ties: Tie[];

@@ -14,7 +14,13 @@ import { IonSegmentButton } from '@ionic/angular/ion-segment-button';
 import { chevronForwardOutline, footballOutline } from 'ionicons/icons';
 import { MATCH_STATUS_LABELS, Match, MatchStatus } from '../../../core/proto/models';
 import type { TournamentVM } from '../../../core/tournaments/tournaments-store';
-import { matchTone } from '../../../core/proto/selectors';
+import {
+  matchTone,
+  playerById,
+  playerFlag,
+  playerFlagTone,
+  playerName,
+} from '../../../core/proto/selectors';
 import { Avatar } from '../../../shared/proto/avatar';
 import { Pager } from '../../../shared/proto/pager';
 import { StatusPill } from '../../../shared/proto/status-pill';
@@ -71,6 +77,11 @@ const priority: Record<MatchStatus, number> = {
                     <fc-avatar [player]="home" size="sm" />
                   }
                   <span class="match-team__name">{{ name(match.homeId) }}</span>
+                  @if (flag(match.homeId); as flagLabel) {
+                    <span [class]="'player-flag tone-' + flagTone(match.homeId)">
+                      {{ flagLabel }}
+                    </span>
+                  }
                   @if (match.homeGoals !== null) {
                     <span class="match-team__score">{{ match.homeGoals }}</span>
                   }
@@ -84,6 +95,11 @@ const priority: Record<MatchStatus, number> = {
                     <fc-avatar [player]="away" size="sm" />
                   }
                   <span class="match-team__name">{{ name(match.awayId) }}</span>
+                  @if (flag(match.awayId); as flagLabel) {
+                    <span [class]="'player-flag tone-' + flagTone(match.awayId)">
+                      {{ flagLabel }}
+                    </span>
+                  }
                   @if (match.awayGoals !== null) {
                     <span class="match-team__score">{{ match.awayGoals }}</span>
                   }
@@ -160,11 +176,19 @@ export class MatchesSection {
   }
 
   player(id: string) {
-    return this.tournament().participants.find((p) => p.id === id) ?? null;
+    return playerById(this.tournament(), id);
   }
 
   name(id: string): string {
-    return this.player(id)?.username ?? 'Por definir';
+    return playerName(this.tournament(), id);
+  }
+
+  flag(id: string): string {
+    return playerFlag(this.tournament(), id);
+  }
+
+  flagTone(id: string): string {
+    return playerFlagTone(this.tournament(), id);
   }
 
   score(value: number | null): string {

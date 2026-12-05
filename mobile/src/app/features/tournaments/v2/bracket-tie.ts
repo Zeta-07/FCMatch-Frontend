@@ -4,6 +4,7 @@ import { IonIcon } from '@ionic/angular/ion-icon';
 import { checkmarkCircleOutline } from 'ionicons/icons';
 import { Match, Tie } from '../../../core/proto/models';
 import type { TournamentVM } from '../../../core/tournaments/tournaments-store';
+import { playerById, playerFlag, playerFlagTone } from '../../../core/proto/selectors';
 import { Avatar } from '../../../shared/proto/avatar';
 import { StatusPill } from '../../../shared/proto/status-pill';
 
@@ -29,6 +30,9 @@ import { StatusPill } from '../../../shared/proto/status-pill';
           @if (homePlayer(); as player) {
             <fc-avatar [player]="player" size="sm" />
             <span class="tie-team__name">{{ player.username }}</span>
+            @if (homeFlag(); as flagLabel) {
+              <span [class]="'player-flag tone-' + homeFlagTone()">{{ flagLabel }}</span>
+            }
           } @else {
             <span class="tie-team__name tie-team__name--muted">Por definir</span>
           }
@@ -46,6 +50,9 @@ import { StatusPill } from '../../../shared/proto/status-pill';
             @if (awayPlayer(); as player) {
               <fc-avatar [player]="player" size="sm" />
               <span class="tie-team__name">{{ player.username }}</span>
+              @if (awayFlag(); as flagLabel) {
+                <span [class]="'player-flag tone-' + awayFlagTone()">{{ flagLabel }}</span>
+              }
             } @else {
               <span class="tie-team__name tie-team__name--muted">Por definir</span>
             }
@@ -97,12 +104,12 @@ export class BracketTie {
         provisional: false,
       },
   );
-  readonly homePlayer = computed(
-    () => this.tournament().participants.find((p) => p.id === this.tie().homeId) ?? null,
-  );
-  readonly awayPlayer = computed(
-    () => this.tournament().participants.find((p) => p.id === this.tie().awayId) ?? null,
-  );
+  readonly homePlayer = computed(() => playerById(this.tournament(), this.tie().homeId));
+  readonly awayPlayer = computed(() => playerById(this.tournament(), this.tie().awayId));
+  readonly homeFlag = computed(() => playerFlag(this.tournament(), this.tie().homeId));
+  readonly awayFlag = computed(() => playerFlag(this.tournament(), this.tie().awayId));
+  readonly homeFlagTone = computed(() => playerFlagTone(this.tournament(), this.tie().homeId));
+  readonly awayFlagTone = computed(() => playerFlagTone(this.tournament(), this.tie().awayId));
   readonly tone = computed(() => {
     if (this.tie().bye) return 'info' as const;
     return this.view().status === 'confirmed'

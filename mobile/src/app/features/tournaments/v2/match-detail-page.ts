@@ -37,7 +37,14 @@ import { MATCH_STATUS_LABELS, Match } from '../../../core/proto/models';
 import type { MatchDetail, MatchEvidence } from '../../../core/api/types.gen';
 import { auditActionLabel } from '../competition-labels';
 import { PrototypeStore } from '../../../core/tournaments/tournaments-store';
-import { dateTimeLabel, matchTone, playerName } from '../../../core/proto/selectors';
+import {
+  dateTimeLabel,
+  matchTone,
+  playerById,
+  playerFlag,
+  playerFlagTone,
+  playerName,
+} from '../../../core/proto/selectors';
 import { UiService } from '../../../core/proto/ui';
 import { Avatar } from '../../../shared/proto/avatar';
 import { StatusPill } from '../../../shared/proto/status-pill';
@@ -95,6 +102,9 @@ interface MatchAction {
                     <fc-avatar [player]="home" size="lg" />
                   }
                   <span id="scoreboard-title" class="scoreboard__name">{{ name(m.homeId) }}</span>
+                  @if (flag(m.homeId); as flagLabel) {
+                    <span [class]="'player-flag tone-' + flagTone(m.homeId)">{{ flagLabel }}</span>
+                  }
                 </div>
                 <div class="scoreboard__center">
                   @if (hasScore(m)) {
@@ -112,6 +122,9 @@ interface MatchAction {
                     <fc-avatar [player]="away" size="lg" />
                   }
                   <span class="scoreboard__name">{{ name(m.awayId) }}</span>
+                  @if (flag(m.awayId); as flagLabel) {
+                    <span [class]="'player-flag tone-' + flagTone(m.awayId)">{{ flagLabel }}</span>
+                  }
                 </div>
               </div>
               <p class="scoreboard__note">{{ statusNote(m) }}</p>
@@ -620,12 +633,14 @@ export class MatchDetailPage {
     return `/torneos/${this.tournamentId()}?ver=${this.origin}`;
   }
   readonly sessionId = computed(() => this.store.sessionPlayerId(this.tournament()));
-  readonly homePlayer = computed(
-    () => this.tournament()?.participants.find((p) => p.id === this.match()?.homeId) ?? null,
-  );
-  readonly awayPlayer = computed(
-    () => this.tournament()?.participants.find((p) => p.id === this.match()?.awayId) ?? null,
-  );
+  readonly homePlayer = computed(() => {
+    const t = this.tournament();
+    return t ? playerById(t, this.match()?.homeId ?? null) : null;
+  });
+  readonly awayPlayer = computed(() => {
+    const t = this.tournament();
+    return t ? playerById(t, this.match()?.awayId ?? null) : null;
+  });
 
   readonly scoreOpen = signal(false);
   readonly scoreMode = signal<ScoreMode>('report');
@@ -820,6 +835,16 @@ export class MatchDetailPage {
   name(id: string | null): string {
     const t = this.tournament();
     return t ? playerName(t, id) : 'Por definir';
+  }
+
+  flag(id: string | null): string {
+    const t = this.tournament();
+    return t ? playerFlag(t, id) : '';
+  }
+
+  flagTone(id: string | null): string {
+    const t = this.tournament();
+    return t ? playerFlagTone(t, id) : '';
   }
 
   tone(m: Match) {

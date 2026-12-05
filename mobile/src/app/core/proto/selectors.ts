@@ -32,11 +32,39 @@ export interface TieView {
 }
 
 export function playerById(t: Tournament, id: string | null): Player | null {
-  return id ? (t.participants.find((p) => p.id === id) ?? null) : null;
+  if (!id) return null;
+  const active = t.participants.find((p) => p.id === id);
+  if (active) return active;
+  const identity = t.identities?.[id];
+  return identity
+    ? {
+        id,
+        publicId: id,
+        username: identity.username,
+        tone: identity.tone,
+        status: identity.status,
+      }
+    : null;
 }
 
 export function playerName(t: Tournament, id: string | null): string {
   return playerById(t, id)?.username ?? 'Por definir';
+}
+
+/** Etiqueta compacta para distinguir una baja sin perder su identidad. */
+export function playerFlag(t: Tournament, id: string | null): string {
+  const status = id ? (t.identities?.[id]?.status ?? playerById(t, id)?.status) : undefined;
+  if (status === 'withdrawn') return 'Retirado';
+  if (status === 'expelled') return 'Expulsado';
+  if (status === 'disqualified') return 'Descalificado';
+  return '';
+}
+
+export function playerFlagTone(t: Tournament, id: string | null): 'warning' | 'danger' | '' {
+  const status = id ? (t.identities?.[id]?.status ?? playerById(t, id)?.status) : undefined;
+  if (status === 'withdrawn') return 'warning';
+  if (status === 'expelled' || status === 'disqualified') return 'danger';
+  return '';
 }
 
 export function matchesForTie(t: Tournament, tie: Tie): Match[] {
@@ -192,32 +220,11 @@ export function playerRecord(t: Tournament, playerId: string): StandingRow {
 }
 
 export function championOf(t: Tournament): Player | null {
-  if (t.championId) return playerById(t, t.championId);
-  if (t.status === 'finished' && t.ties.length) {
-    const final = t.ties.find((tie) => tie.round === 'Final');
-    const view = final ? tieView(t, final) : null;
-    return playerById(t, view?.winnerId ?? null);
-  }
-  if (t.status === 'finished' && t.format === 'league') {
-    const first = standings(t)[0];
-    return first ? playerById(t, first.playerId) : null;
-  }
-  return null;
+  return t.championId ? playerById(t, t.championId) : null;
 }
 
 export function runnerUpOf(t: Tournament): Player | null {
-  if (t.runnerUpId) return playerById(t, t.runnerUpId);
-  if (t.status === 'finished' && t.ties.length) {
-    const final = t.ties.find((tie) => tie.round === 'Final');
-    if (!final) return null;
-    const view = tieView(t, final);
-    return playerById(t, view.winnerId === final.homeId ? final.awayId : final.homeId);
-  }
-  if (t.status === 'finished' && t.format === 'league') {
-    const second = standings(t)[1];
-    return second ? playerById(t, second.playerId) : null;
-  }
-  return null;
+  return t.runnerUpId ? playerById(t, t.runnerUpId) : null;
 }
 
 /** La fase existe mientras haya cruces generados; no depende del estado del torneo. */
@@ -255,23 +262,6 @@ export function nextMatch(t: Tournament, playerId?: string | null): Match | null
   }
   if (playerId) return nextMatch(t, null);
   return null;
-}
-
-export function topScorer(t: Tournament): { player: Player; goals: number } | null {
-  const goals = new Map<string, number>();
-  for (const m of t.matches) {
-    if (m.status !== 'confirmed' || m.homeGoals === null || m.awayGoals === null) continue;
-    goals.set(m.homeId, (goals.get(m.homeId) ?? 0) + m.homeGoals);
-    goals.set(m.awayId, (goals.get(m.awayId) ?? 0) + m.awayGoals);
-  }
-  const best = [...goals.entries()].sort((a, b) => b[1] - a[1])[0];
-  return best ? { player: playerById(t, best[0])!, goals: best[1] } : null;
-}
-
-export function bestDefense(t: Tournament): { player: Player; conceded: number } | null {
-  const rows = standings(t, undefined, true).filter((r) => r.pj > 0);
-  const best = [...rows].sort((a, b) => a.gc - b.gc || b.pj - a.pj)[0];
-  return best ? { player: playerById(t, best.playerId)!, conceded: best.gc } : null;
 }
 
 export function matchTone(status: MatchStatus): StandingTone {

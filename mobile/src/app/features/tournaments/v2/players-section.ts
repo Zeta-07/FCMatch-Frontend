@@ -232,9 +232,10 @@ export class PlayersSection implements OnInit {
       title: `Expulsar a ${member.username}`,
       message: `${member.username} saldrá de la lista de participantes.`,
       details: [
-        'Su cupo quedará disponible para otro jugador.',
+        'Motivo registrado: expulsión del torneo.',
+        'Los resultados ya confirmados se conservan en el historial.',
+        'Los partidos pendientes se cancelan o se resuelven por W.O.; no se crean marcadores ficticios.',
         'Si era colaborador, también perderá ese apoyo.',
-        'No se crearán marcadores ni puntos ficticios.',
       ],
       confirmText: 'Expulsar del torneo',
       cancelText: 'Volver',

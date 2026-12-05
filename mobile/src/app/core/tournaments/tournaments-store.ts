@@ -17,6 +17,7 @@ import type {
   Match,
   MatchStatus,
   Player,
+  PlayerIdentity,
   PrototypeRole,
   StandingRow,
   Tie,
@@ -299,8 +300,33 @@ export class PrototypeStore {
         publicId: member.publicId,
         username: member.username,
         tone: toneFor(member.publicId),
+        status: member.status,
       }));
     const uniquePlayers = [...new Map(players.map((player) => [player.id, player])).values()];
+    const identities: Record<string, PlayerIdentity> = {};
+    for (const member of members) {
+      identities[member.publicId] = {
+        username: member.username,
+        status: member.status,
+        tone: toneFor(member.publicId),
+      };
+    }
+    for (const match of matches) {
+      if (!identities[match.homePublicId]) {
+        identities[match.homePublicId] = {
+          username: match.homeUsername,
+          status: 'active',
+          tone: toneFor(match.homePublicId),
+        };
+      }
+      if (!identities[match.awayPublicId]) {
+        identities[match.awayPublicId] = {
+          username: match.awayUsername,
+          status: 'active',
+          tone: toneFor(match.awayPublicId),
+        };
+      }
+    }
     const organizer = activeMembers.find((member) => member.isOrganizer);
     const collaborators = activeMembers.filter((member) => member.isCollaborator);
     const rounds = bracket?.rounds.length ? ROUND_LABELS(bracket.rounds.length) : [];
@@ -458,6 +484,7 @@ export class PrototypeStore {
       organizerId: organizer?.publicId ?? '',
       collaboratorIds: collaborators.map((member) => member.publicId),
       participants: uniquePlayers,
+      identities,
       rounds,
       matches: mappedMatches,
       ties,
