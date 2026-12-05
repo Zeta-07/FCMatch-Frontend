@@ -1,119 +1,205 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { IonBackButton } from '@ionic/angular/ion-back-button';
 import { IonButton } from '@ionic/angular/ion-button';
+import { IonButtons } from '@ionic/angular/ion-buttons';
+import { IonContent } from '@ionic/angular/ion-content';
+import { IonHeader } from '@ionic/angular/ion-header';
 import { IonIcon } from '@ionic/angular/ion-icon';
-import { eyeOutline, trophyOutline, warningOutline } from 'ionicons/icons';
+import { IonTitle } from '@ionic/angular/ion-title';
+import { IonToolbar } from '@ionic/angular/ion-toolbar';
+import { checkmarkCircleOutline, eyeOutline, trophyOutline, warningOutline } from 'ionicons/icons';
 import type {
   GroupStageView,
+  MatchStatus,
   ScheduleView,
   StandingsView,
   TournamentView,
 } from '../../core/api/types.gen';
+import type { Player } from '../../core/proto/models';
+import { tournamentTone } from '../../core/proto/selectors';
 import { TournamentsApi } from '../../core/tournaments/tournaments-api';
 import { MatchesApi } from '../../core/matches/matches-api';
-import { Feedback } from '../../shared/identity/feedback';
-import { PageFrame } from '../../shared/identity/page-frame';
-import { BracketBoard } from './bracket-board';
-import { legLabel, roundLabel } from './competition-labels';
+import { ThemeToggle } from '../../shared/design/theme-toggle';
+import { Avatar } from '../../shared/proto/avatar';
+import { Emblem } from '../../shared/proto/emblem';
+import { StatusPill } from '../../shared/proto/status-pill';
 import { JoinTournamentPage } from './join-tournament-page';
 import { formatLabel, statusLabel, validTournamentCode } from './tournament-labels';
+import {
+  legLabel,
+  matchStatusLabel,
+  matchStatusTone,
+  roundLabel,
+  tieView,
+  type TieView,
+} from './competition-labels';
 
 @Component({
   selector: 'app-integrated-spectator-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, PageFrame, Feedback, BracketBoard, IonButton, IonIcon],
+  imports: [
+    RouterLink,
+    IonHeader,
+    IonToolbar,
+    IonTitle,
+    IonButtons,
+    IonBackButton,
+    IonContent,
+    IonButton,
+    IonIcon,
+    ThemeToggle,
+    Emblem,
+    StatusPill,
+    Avatar,
+  ],
+  host: { class: 'app-page' },
   template: `@if (visible()) {
-    <fc-page-frame [publicView]="true" back="/torneos">
-      <div class="sp-page">
-        @if (spectator) {
-          <header class="sp-head">
-            <span class="sp-chip"><ion-icon [icon]="eye" aria-hidden="true" /> Solo lectura</span>
-            <h1 class="sp-title">{{ tournament()?.name || 'Torneo' }}</h1>
-            <p class="sp-meta">
-              {{ formatOf(tournament()?.format) }} · {{ tournament()?.participantCount }} de
-              {{ tournament()?.maxParticipants ?? '—' }} · {{ statusOf(tournament()?.status) }}
-            </p>
-          </header>
-        }
-        <fc-feedback [busy]="busy()" [error]="error()" [message]="message()" />
+    <ion-header class="app-header">
+      <ion-toolbar class="app-toolbar">
+        <ion-buttons slot="start">
+          <ion-back-button defaultHref="/torneos" text="" aria-label="Volver" />
+        </ion-buttons>
+        <ion-title>{{ spectator ? 'Torneo' : 'Unirse al torneo' }}</ion-title>
+        <fc-theme-toggle slot="end" />
+      </ion-toolbar>
+    </ion-header>
+
+    <ion-content>
+      <div class="page-body">
         @if (error()) {
-          <ion-button fill="outline" (click)="load()" [disabled]="busy()">Reintentar</ion-button>
+          <div class="gate-panel" role="alert">
+            <span class="gate-panel__icon" aria-hidden="true">
+              <ion-icon [icon]="warning" />
+            </span>
+            <h2>No pudimos abrir el torneo</h2>
+            <p>{{ error() }}</p>
+            <ion-button class="outline-action" (click)="load()" [disabled]="busy()">
+              Reintentar
+            </ion-button>
+          </div>
+        } @else if (message()) {
+          <div class="cancel-banner" role="status">
+            <ion-icon [icon]="warning" aria-hidden="true" />
+            <p>{{ message() }}</p>
+          </div>
         }
+
+        @if (busy() && !tournament()) {
+          <div class="gate-panel" aria-busy="true">
+            <h2>Cargando torneo…</h2>
+          </div>
+        }
+
         @if (tournament(); as item) {
+          <section class="identity-band" aria-labelledby="spectator-title">
+            <div class="identity-main">
+              <fc-emblem [badge]="item.badge" size="md" />
+              <div class="identity-copy">
+                <fc-status
+                  [tone]="tournamentStatusTone(item.status)"
+                  [label]="statusText(item.status)"
+                />
+                <h1 id="spectator-title" class="identity-name">
+                  {{ item.name || 'Torneo sin nombre' }}
+                </h1>
+                <div class="identity-meta">
+                  <span>{{ formatText(item.format) }}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{{ item.participantCount }} / {{ item.maxParticipants ?? '—' }}</span>
+                  @if (spectator) {
+                    <span aria-hidden="true">·</span>
+                    <span class="spectator-flag">
+                      <ion-icon [icon]="eye" aria-hidden="true" /> Solo lectura
+                    </span>
+                  }
+                </div>
+              </div>
+            </div>
+          </section>
+
           @if (!spectator) {
-            <header class="sp-head">
-              <h1 class="sp-title">Una nueva competición.</h1>
-              <p class="sp-meta">
-                {{ format(item.format) }} · {{ item.participantCount }} de
-                {{ item.maxParticipants ?? '—' }} · {{ status(item.status) }}
-              </p>
-            </header>
-            <section class="sp-card">
-              <h2 class="sp-card__title">{{ item.name || 'Torneo sin nombre' }}</h2>
-              <p class="sp-copy">{{ item.description || 'Sin descripción.' }}</p>
+            <section class="admin-card">
+              <header class="admin-card__head">
+                <h2 class="admin-card__title">Invitación</h2>
+                <span class="meta meta--tight"
+                  >{{ item.participantCount }} / {{ item.maxParticipants ?? '—' }}</span
+                >
+              </header>
+              <p class="meta invite-note">{{ item.description || 'Sin descripción.' }}</p>
               @if (item.canJoin) {
-                <p class="sp-help">
+                <p class="meta meta--tight">
                   Confirmar te inscribe como participante. Abrir el enlace no inscribe por sí solo.
                 </p>
-                <div class="sp-actions">
+                <div class="invite-actions">
                   @if (session.authenticated()) {
-                    <ion-button
-                      expand="block"
-                      class="sp-primary"
-                      (click)="join()"
-                      [disabled]="busy()"
-                    >
+                    <ion-button class="action" (click)="join()" [disabled]="busy()">
                       Confirmar inscripción
                     </ion-button>
                   } @else {
                     <ion-button
-                      expand="block"
-                      class="sp-primary"
+                      class="action"
                       routerLink="/iniciar-sesion"
                       [queryParams]="{ volver: returnUrl }"
                       >Iniciar sesión para unirme</ion-button
                     >
                     <ion-button
-                      expand="block"
-                      fill="outline"
+                      class="outline-action"
                       routerLink="/registro"
                       [queryParams]="{ volver: returnUrl }"
                       >Crear cuenta</ion-button
                     >
                   }
                 </div>
+              } @else {
+                <p class="meta meta--tight">
+                  La inscripción no está disponible desde esta vista. Puedes consultar el torneo
+                  como espectador.
+                </p>
               }
-              <ion-button fill="clear" [routerLink]="['/espectador', code]"
-                >Ver como espectador</ion-button
-              >
+              <ion-button fill="clear" class="quiet-action" [routerLink]="['/espectador', code]">
+                Ver como espectador
+              </ion-button>
             </section>
-          } @else {
-            <section class="sp-stats" aria-label="Resumen del torneo">
-              <div class="sp-stat">
-                <strong>{{ item.participantCount }}/{{ item.maxParticipants ?? '—' }}</strong>
-                <span>Jugadores</span>
+          }
+
+          @if (spectator) {
+            <div class="stat-strip">
+              <div class="stat">
+                <span class="stat__value"
+                  >{{ item.participantCount }}/{{ item.maxParticipants ?? '—' }}</span
+                >
+                <span class="stat__label">Jugadores</span>
               </div>
-              <div class="sp-stat">
-                <strong>{{ confirmedCount() }}</strong>
-                <span>Resultados</span>
+              <div class="stat">
+                <span class="stat__value">{{ confirmedCount() }}</span>
+                <span class="stat__label">Resultados</span>
               </div>
-              <div class="sp-stat">
-                <strong class="sp-stat__stage">{{ stage() }}</strong>
-                <span>Fase</span>
+              <div class="stat">
+                <span class="stat__value stat__value--stage">{{ stage() }}</span>
+                <span class="stat__label">Fase</span>
               </div>
-            </section>
+            </div>
 
             @if (item.status === 'cancelled') {
-              <div class="sp-banner sp-banner--danger">
+              <div class="cancel-banner" role="status">
                 <ion-icon [icon]="warning" aria-hidden="true" />
                 <p>Torneo cancelado. Se conservan los resultados confirmados.</p>
               </div>
             }
 
             @if (champion(); as winner) {
-              <div class="sp-champion">
+              <div class="champion-banner">
                 <ion-icon [icon]="trophy" aria-hidden="true" />
-                <div>
+                <div class="champion-banner__copy">
                   <strong>Campeón · {{ winner }}</strong>
                   @if (runnerUp(); as second) {
                     <span>Subcampeón · {{ second }}</span>
@@ -123,24 +209,24 @@ import { formatLabel, statusLabel, validTournamentCode } from './tournament-labe
             }
 
             @if (item.format === 'league') {
-              <section class="sp-card" aria-labelledby="sp-table-title">
-                <div class="sp-card__head">
-                  <h2 id="sp-table-title" class="sp-card__title">Tabla</h2>
+              <section class="group-block" aria-labelledby="spectator-table-title">
+                <header class="group-title">
+                  <h3 id="spectator-table-title">Tabla</h3>
                   @if (standings(); as table) {
-                    <span class="sp-meta">{{ table.qualificationSlots ?? 0 }} clasifican</span>
+                    <span class="meta">{{ table.qualificationSlots ?? 0 }} clasifican</span>
                   }
-                </div>
+                </header>
                 @if (standings(); as table) {
                   @if (table.rows.length) {
-                    <div class="sp-table-wrap">
-                      <table class="sp-table">
+                    <div class="table-wrap">
+                      <table class="standings">
                         <thead>
                           <tr>
-                            <th>#</th>
-                            <th>Jugador</th>
-                            <th>PJ</th>
-                            <th>DG</th>
-                            <th>Pts</th>
+                            <th scope="col">#</th>
+                            <th scope="col">Jugador</th>
+                            <th scope="col">PJ</th>
+                            <th scope="col">DG</th>
+                            <th scope="col">Pts</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -148,8 +234,16 @@ import { formatLabel, statusLabel, validTournamentCode } from './tournament-labe
                             <tr
                               [class.is-qualified]="row.position <= (table.qualificationSlots ?? 0)"
                             >
-                              <td>{{ row.position }}</td>
-                              <td>{{ row.username }}</td>
+                              <td class="standings__pos">{{ row.position }}</td>
+                              <td>
+                                <span class="standings__player">
+                                  <fc-avatar
+                                    [player]="avatarOf(row.publicId, row.username)"
+                                    size="sm"
+                                  />
+                                  {{ row.username }}
+                                </span>
+                              </td>
                               <td>{{ row.played }}</td>
                               <td>
                                 {{
@@ -158,80 +252,91 @@ import { formatLabel, statusLabel, validTournamentCode } from './tournament-labe
                                     : row.goalDifference
                                 }}
                               </td>
-                              <td class="sp-points">{{ row.points }}</td>
+                              <td class="standings__pts">{{ row.points }}</td>
                             </tr>
                           }
                         </tbody>
                       </table>
                     </div>
                   } @else {
-                    <p class="sp-empty">La tabla aparecerá cuando se disputen partidos.</p>
+                    <p class="match-empty">La tabla aparecerá cuando se disputen partidos.</p>
                   }
                 } @else {
-                  <p class="sp-empty">La tabla aparecerá al iniciar la Liga.</p>
+                  <p class="match-empty">La tabla aparecerá al iniciar la Liga.</p>
                 }
+                <p class="standings-legend">
+                  Clasifican los {{ standings()?.qualificationSlots ?? 0 }} primeros.
+                </p>
               </section>
             }
 
             @if (item.format === 'groups') {
-              <section class="sp-card" aria-labelledby="sp-groups-title">
-                <div class="sp-card__head">
-                  <h2 id="sp-groups-title" class="sp-card__title">Grupos</h2>
+              <section aria-labelledby="spectator-groups-title">
+                <div class="section-head">
+                  <h2 id="spectator-groups-title" class="section-title">Grupos</h2>
                   @if (groups(); as stage) {
-                    <span class="sp-meta">{{ stage.groups.length }} grupos</span>
+                    <span class="meta meta--tight">{{ stage.groups.length }} grupos</span>
                   }
                 </div>
                 @if (groups(); as stage) {
                   @if (stage.status === 'awaiting_validation') {
-                    <p class="sp-banner sp-banner--warning">
+                    <div class="cancel-banner" role="status">
                       <ion-icon [icon]="warning" aria-hidden="true" />
-                      La fase regular cerró; la organización debe validar los cruces.
-                    </p>
+                      <p>La fase regular cerró; la organización debe validar los cruces.</p>
+                    </div>
                   }
-                  <div class="sp-groups">
-                    @for (group of stage.groups; track group.id) {
-                      <div class="sp-group">
-                        <div class="sp-card__head">
-                          <h3 class="sp-subtitle">Grupo {{ letter(group.number) }}</h3>
-                          <span class="sp-meta">2 clasifican</span>
-                        </div>
-                        <div class="sp-table-wrap">
-                          <table class="sp-table">
-                            <thead>
-                              <tr>
-                                <th>#</th>
-                                <th>Jugador</th>
-                                <th>PJ</th>
-                                <th>DG</th>
-                                <th>Pts</th>
+                  @for (group of stage.groups; track group.id) {
+                    <div class="group-block">
+                      <header class="group-title">
+                        <h3>Grupo {{ letter(group.number) }}</h3>
+                        <span class="meta">2 clasifican</span>
+                      </header>
+                      <div class="table-wrap">
+                        <table class="standings">
+                          <thead>
+                            <tr>
+                              <th scope="col">#</th>
+                              <th scope="col">Jugador</th>
+                              <th scope="col">PJ</th>
+                              <th scope="col">DG</th>
+                              <th scope="col">Pts</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            @for (row of group.rows; track row.publicId) {
+                              <tr [class.is-qualified]="row.position <= 2">
+                                <td class="standings__pos">{{ row.position }}</td>
+                                <td>
+                                  <span class="standings__player">
+                                    <fc-avatar
+                                      [player]="avatarOf(row.publicId, row.username)"
+                                      size="sm"
+                                    />
+                                    {{ row.username }}
+                                  </span>
+                                </td>
+                                <td>{{ row.played }}</td>
+                                <td>
+                                  {{
+                                    row.goalDifference > 0
+                                      ? '+' + row.goalDifference
+                                      : row.goalDifference
+                                  }}
+                                </td>
+                                <td class="standings__pts">{{ row.points }}</td>
                               </tr>
-                            </thead>
-                            <tbody>
-                              @for (row of group.rows; track row.publicId) {
-                                <tr [class.is-qualified]="row.position <= 2">
-                                  <td>{{ row.position }}</td>
-                                  <td>{{ row.username }}</td>
-                                  <td>{{ row.played }}</td>
-                                  <td>
-                                    {{
-                                      row.goalDifference > 0
-                                        ? '+' + row.goalDifference
-                                        : row.goalDifference
-                                    }}
-                                  </td>
-                                  <td class="sp-points">{{ row.points }}</td>
-                                </tr>
-                              }
-                            </tbody>
-                          </table>
-                        </div>
+                            }
+                          </tbody>
+                        </table>
                       </div>
-                    }
-                  </div>
+                    </div>
+                  }
                   @if (stage.seeding; as seeding) {
-                    <div class="sp-seeding">
-                      <h3 class="sp-subtitle">Cruces</h3>
-                      <ul>
+                    <section class="admin-card">
+                      <header class="admin-card__head">
+                        <h2 class="admin-card__title">Cruces</h2>
+                      </header>
+                      <ul class="seeding-list">
                         @for (pair of seeding.firstRound; track $index) {
                           <li>
                             {{ publicName(pair.homePublicId) || 'Pase directo' }} vs
@@ -239,79 +344,179 @@ import { formatLabel, statusLabel, validTournamentCode } from './tournament-labe
                           </li>
                         }
                       </ul>
-                    </div>
+                    </section>
                   }
                 } @else {
-                  <p class="sp-empty">Los grupos aparecerán al iniciar el torneo.</p>
+                  <p class="match-empty">Los grupos aparecerán al iniciar el torneo.</p>
                 }
               </section>
             }
 
-            @if (bracket()?.rounds?.length) {
-              <section class="sp-card" aria-labelledby="sp-bracket-title">
-                <div class="sp-card__head">
-                  <h2 id="sp-bracket-title" class="sp-card__title">Cuadro</h2>
-                  <span class="sp-meta">{{ bracket()!.rounds.length }} rondas</span>
+            @if (bracketRounds().length) {
+              <section aria-labelledby="spectator-bracket-title">
+                <div class="section-head">
+                  <h2 id="spectator-bracket-title" class="section-title">Cuadro</h2>
+                  <span class="meta meta--tight">{{ bracketRounds().length }} rondas</span>
                 </div>
-                <fc-bracket
-                  [rounds]="bracket()!.rounds"
-                  [matches]="allMatches()"
-                  [names]="names()"
-                />
+                <div class="round-tabs" role="tablist" aria-label="Rondas del cuadro">
+                  @for (round of bracketRounds(); track round.number; let index = $index) {
+                    <button
+                      type="button"
+                      class="round-chip"
+                      role="tab"
+                      [class.is-active]="activeRound() === round.label"
+                      [attr.aria-selected]="activeRound() === round.label"
+                      (click)="jumpBracket(index)"
+                    >
+                      {{ round.label }}
+                    </button>
+                  }
+                </div>
+                <div class="bracket-scroll" #bracketScroller (scroll)="syncBracket()">
+                  @for (round of bracketRounds(); track round.number; let index = $index) {
+                    <section class="bracket-column" [id]="'spectator-round-' + index">
+                      <header class="bracket-column__head">
+                        <h3 class="bracket-column__title">{{ round.label }}</h3>
+                        <span class="bracket-column__count">
+                          {{ round.ties.length === 1 ? '1 cruce' : round.ties.length + ' cruces' }}
+                        </span>
+                      </header>
+                      <div class="stack">
+                        @for (tie of round.ties; track tie.id) {
+                          <article class="tie-card tie-card--static">
+                            <div class="tie-card__headline">
+                              @if (tie.status === 'bye') {
+                                <span></span>
+                                <span class="bye-label">
+                                  <ion-icon [icon]="check" aria-hidden="true" />Pase directo
+                                </span>
+                              } @else {
+                                <span class="meta meta--tight">Global</span>
+                                <span [class]="'status tone-' + statusClass(tie.tone)">
+                                  <span class="status-dot" aria-hidden="true"></span>
+                                  {{ tie.statusLabel }}
+                                </span>
+                              }
+                            </div>
+                            <div class="tie-team" [class.is-winner]="tie.winner === 'home'">
+                              <div class="tie-team__identity">
+                                <span class="tie-team__name">{{ tie.homeName }}</span>
+                              </div>
+                              @if (tie.homeTotal !== null) {
+                                <span class="tie-score">{{ tie.homeTotal }}</span>
+                              }
+                            </div>
+                            @if (tie.status !== 'bye') {
+                              <div class="tie-team" [class.is-winner]="tie.winner === 'away'">
+                                <div class="tie-team__identity">
+                                  <span class="tie-team__name">{{ tie.awayName }}</span>
+                                </div>
+                                @if (tie.awayTotal !== null) {
+                                  <span class="tie-score">{{ tie.awayTotal }}</span>
+                                }
+                              </div>
+                              <div class="tie-card__foot">
+                                <span class="tie-legs">{{ legsLabel(tie) }}</span>
+                              </div>
+                            }
+                          </article>
+                        }
+                      </div>
+                    </section>
+                  }
+                </div>
+                <p class="standings-legend">
+                  Los marcadores son el global de la serie. Toca una ronda para recorrer el cuadro.
+                </p>
               </section>
             }
 
             @if (schedule(); as calendar) {
-              <section class="sp-card" aria-labelledby="sp-schedule-title">
-                <div class="sp-card__head">
-                  <h2 id="sp-schedule-title" class="sp-card__title">Calendario</h2>
-                  <span class="sp-meta">{{ calendar.rounds.length }} jornadas</span>
+              <section aria-labelledby="spectator-schedule-title">
+                <div class="section-head">
+                  <h2 id="spectator-schedule-title" class="section-title">Calendario</h2>
+                  <span class="meta meta--tight">{{ calendar.rounds.length }} jornadas</span>
                 </div>
                 @for (round of calendar.rounds; track round.number) {
-                  <div class="sp-round">
-                    <div class="sp-round__head">
-                      <strong>Jornada {{ round.number }}</strong>
+                  <div class="schedule-round">
+                    <div class="group-title">
+                      <h3>Jornada {{ round.number }}</h3>
                       @if (round.restingPublicIds.length) {
-                        <span class="sp-meta"
+                        <span class="meta"
                           >Descansan: {{ restingNames(round.restingPublicIds) }}</span
                         >
                       }
                     </div>
-                    @for (match of round.matches; track match.id) {
-                      <div class="sp-result">
-                        <span
-                          >{{ match.homeUsername }} {{ match.homeScore ?? '–' }} ·
-                          {{ match.awayScore ?? '–' }} {{ match.awayUsername }}</span
-                        >
-                        <span class="sp-chip sp-chip--small">{{ matchStatus(match.status) }}</span>
-                      </div>
-                    }
+                    <ul class="match-list">
+                      @for (match of round.matches; track match.id) {
+                        <li>
+                          <div class="match-row">
+                            <span class="match-row__body">
+                              <span class="match-teams">
+                                <span class="match-team">
+                                  <span class="match-team__name">{{ match.homeUsername }}</span>
+                                  @if (match.homeScore !== null) {
+                                    <span class="match-team__score">{{ match.homeScore }}</span>
+                                  }
+                                </span>
+                                <span class="match-team">
+                                  <span class="match-team__name">{{ match.awayUsername }}</span>
+                                  @if (match.awayScore !== null) {
+                                    <span class="match-team__score">{{ match.awayScore }}</span>
+                                  }
+                                </span>
+                              </span>
+                            </span>
+                            <span class="match-row__side">
+                              <span [class]="'status tone-' + matchToneClass(match.status)">
+                                <span class="status-dot" aria-hidden="true"></span>
+                                {{ matchStatusText(match.status) }}
+                              </span>
+                            </span>
+                          </div>
+                        </li>
+                      }
+                    </ul>
                   </div>
                 }
               </section>
             }
 
             @if (results().length) {
-              <section class="sp-card" aria-labelledby="sp-results-title">
-                <div class="sp-card__head">
-                  <h2 id="sp-results-title" class="sp-card__title">Resultados confirmados</h2>
-                  <span class="sp-meta">{{ matchRows().length }} de {{ matchesTotal() }}</span>
+              <section aria-labelledby="spectator-results-title">
+                <div class="section-head">
+                  <h2 id="spectator-results-title" class="section-title">Resultados confirmados</h2>
+                  <span class="meta meta--tight"
+                    >{{ matchRows().length }} de {{ matchesTotal() }}</span
+                  >
                 </div>
-                <div class="sp-results">
+                <ul class="match-list">
                   @for (match of results(); track match.id) {
-                    <div class="sp-result">
-                      <span
-                        >{{ match.homeUsername }} {{ match.homeScore }}–{{ match.awayScore }}
-                        {{ match.awayUsername }}</span
-                      >
-                      <span class="sp-meta">{{ stageLabel(match) }}</span>
-                    </div>
+                    <li>
+                      <div class="match-row">
+                        <span class="match-row__body">
+                          <span class="match-row__top">
+                            <span class="match-row__round">{{ stageLabel(match) }}</span>
+                          </span>
+                          <span class="match-teams">
+                            <span class="match-team">
+                              <span class="match-team__name">{{ match.homeUsername }}</span>
+                              <span class="match-team__score">{{ match.homeScore }}</span>
+                            </span>
+                            <span class="match-team">
+                              <span class="match-team__name">{{ match.awayUsername }}</span>
+                              <span class="match-team__score">{{ match.awayScore }}</span>
+                            </span>
+                          </span>
+                        </span>
+                      </div>
+                    </li>
                   }
-                </div>
+                </ul>
                 @if (item.format === 'knockout' && matchRows().length < matchesTotal()) {
                   <ion-button
                     expand="block"
-                    fill="outline"
+                    class="outline-action"
                     (click)="moreResults()"
                     [disabled]="busy()"
                   >
@@ -320,16 +525,16 @@ import { formatLabel, statusLabel, validTournamentCode } from './tournament-labe
                 }
               </section>
             } @else if (item.status !== 'draft' && item.status !== 'open') {
-              <p class="sp-empty">Todavía no hay resultados confirmados.</p>
+              <p class="match-empty">Todavía no hay resultados confirmados.</p>
             }
 
-            <p class="sp-help sp-foot">
+            <p class="meta spectator-note">
               Vista de espectador, solo lectura. Las evidencias privadas no se muestran.
             </p>
           }
         }
       </div>
-    </fc-page-frame>
+    </ion-content>
   }`,
 })
 export class IntegratedSpectatorPage extends JoinTournamentPage {
@@ -341,6 +546,10 @@ export class IntegratedSpectatorPage extends JoinTournamentPage {
   readonly eye = eyeOutline;
   readonly warning = warningOutline;
   readonly trophy = trophyOutline;
+  readonly check = checkmarkCircleOutline;
+  readonly activeRound = signal('');
+  readonly bracketScroller = viewChild<ElementRef<HTMLElement>>('bracketScroller');
+  private bracketRelease = 0;
 
   readonly confirmedCount = computed(() => {
     const calendar = this.schedule();
@@ -363,12 +572,12 @@ export class IntegratedSpectatorPage extends JoinTournamentPage {
 
   readonly champion = computed(() => {
     const id = this.bracket()?.championPublicId;
-    return id ? (this.names().get(id) ?? 'Participante') : '';
+    return id ? (this.spectatorNames().get(id) ?? 'Participante') : '';
   });
 
   readonly runnerUp = computed(() => {
     const id = this.bracket()?.runnerUpPublicId;
-    return id ? (this.names().get(id) ?? 'Participante') : '';
+    return id ? (this.spectatorNames().get(id) ?? 'Participante') : '';
   });
 
   readonly stage = computed(() => {
@@ -395,6 +604,31 @@ export class IntegratedSpectatorPage extends JoinTournamentPage {
     }
     if (this.schedule()?.rounds?.length) return 'Fase regular';
     return 'Competición';
+  });
+
+  readonly bracketRounds = computed(() => {
+    const board = this.bracket();
+    if (!board) return [];
+    const total = board.rounds.length;
+    const matches = this.allMatches();
+    return board.rounds.map((round) => ({
+      number: round.number,
+      label: roundLabel(total, round.number),
+      ties: round.ties
+        .slice()
+        .sort((a, b) => a.position - b.position)
+        .map((tie) => tieView(tie, matches, this.spectatorNames())),
+    }));
+  });
+
+  /** Une los nombres de partidos y grupos sin exponer datos privados. */
+  readonly spectatorNames = computed(() => {
+    const map = new Map(this.names());
+    for (const row of this.standings()?.rows ?? []) map.set(row.publicId, row.username);
+    for (const group of this.groups()?.groups ?? []) {
+      for (const row of group.rows) map.set(row.publicId, row.username);
+    }
+    return map;
   });
 
   override async load(): Promise<void> {
@@ -447,29 +681,40 @@ export class IntegratedSpectatorPage extends JoinTournamentPage {
     this.standings.set(null);
     this.schedule.set(null);
     this.groups.set(null);
+    this.activeRound.set('');
   }
 
   letter(number: number): string {
     return String.fromCharCode(64 + number);
   }
 
-  formatOf(value?: TournamentView['format']): string {
+  formatText(value?: TournamentView['format']): string {
     return value ? formatLabel(value) : '';
   }
 
-  statusOf(value?: TournamentView['status']): string {
+  statusText(value?: TournamentView['status']): string {
     return value ? statusLabel(value) : '';
+  }
+
+  tournamentStatusTone(value: TournamentView['status']) {
+    return tournamentTone(value);
+  }
+
+  matchStatusText(value: MatchStatus): string {
+    return matchStatusLabel(value);
+  }
+
+  matchToneClass(value: MatchStatus): string {
+    return this.statusClass(matchStatusTone(value) ?? 'locked');
+  }
+
+  statusClass(value: string): string {
+    return value === 'success' || value === 'warning' || value === 'danger' ? value : 'locked';
   }
 
   publicName(publicId: string | null): string {
     if (!publicId) return '';
-    return (
-      this.names().get(publicId) ??
-      this.groups()
-        ?.groups.flatMap((group) => group.rows)
-        .find((row) => row.publicId === publicId)?.username ??
-      ''
-    );
+    return this.spectatorNames().get(publicId) ?? '';
   }
 
   restingNames(ids: string[]): string {
@@ -481,5 +726,48 @@ export class IntegratedSpectatorPage extends JoinTournamentPage {
 
   stageLabel(match: { stage: string; leg: number }): string {
     return match.stage === 'knockout' ? legLabel(match.leg) : 'Fase regular';
+  }
+
+  legsLabel(tie: TieView): string {
+    return tie.legs
+      .map((leg) => `${leg.label} ${leg.homeScore ?? '–'}–${leg.awayScore ?? '–'}`)
+      .join(' · ');
+  }
+
+  avatarOf(publicId: string, username: string): Player {
+    let hash = 0;
+    for (let index = 0; index < publicId.length; index++)
+      hash = (hash * 31 + publicId.charCodeAt(index)) >>> 0;
+    return { id: publicId, publicId, username, tone: (hash % 6) + 1 };
+  }
+
+  jumpBracket(index: number): void {
+    const scroller = this.bracketScroller()?.nativeElement;
+    const column = scroller?.querySelectorAll<HTMLElement>('.bracket-column')[index];
+    if (!scroller || !column) return;
+    const label = this.bracketRounds()[index]?.label ?? '';
+    this.activeRound.set(label);
+    this.bracketRelease = Date.now() + 650;
+    const left =
+      column.getBoundingClientRect().left -
+      scroller.getBoundingClientRect().left +
+      scroller.scrollLeft;
+    scroller.scrollTo({ left: Math.max(0, left - 4), behavior: 'smooth' });
+  }
+
+  syncBracket(): void {
+    if (Date.now() < this.bracketRelease) return;
+    const scroller = this.bracketScroller()?.nativeElement;
+    if (!scroller) return;
+    const columns = Array.from(scroller.querySelectorAll<HTMLElement>('.bracket-column'));
+    if (!columns.length) return;
+    const box = scroller.getBoundingClientRect();
+    const threshold = box.left + Math.min(box.width * 0.4, 140);
+    let index = 0;
+    columns.forEach((column, position) => {
+      if (column.getBoundingClientRect().left <= threshold) index = position;
+    });
+    const round = this.bracketRounds()[index];
+    if (round && round.label !== this.activeRound()) this.activeRound.set(round.label);
   }
 }
