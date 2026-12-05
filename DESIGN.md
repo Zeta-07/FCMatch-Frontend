@@ -118,26 +118,28 @@ El propietario aprobó el prototipo `prototipo-torneos-movil/` como referencia v
 
 ### 7.3 Pantallas portadas
 
-- **Listado:** tarjetas del prototipo, filtros por segmento, paginación de cuatro y progreso solo en torneos en curso. El progreso y el campeón de las tarjetas visibles se cargan de forma diferida para no saturar la API.
-- **Vista general:** banda de identidad, tres cifras, secciones Resumen / Tabla-Grupos-Cuadro / Eliminatorias / Partidos / Jugadores / Gestión, con la pestaña Eliminatorias conservada si existen cruces.
+- **Listado:** tarjetas del prototipo, filtros por segmento, paginación de cuatro y progreso solo en torneos en curso. El progreso y el campeón de las tarjetas visibles se cargan de forma diferida para no saturar la API. La cabecera muestra solo el logo oficial, ampliado, y el botón verde «+ Crear torneo» vive junto al título.
+- **Vista general:** banda de identidad, tres cifras, secciones Resumen / Tabla-Grupos-Cuadro / Eliminatorias / Partidos / Jugadores / Gestión, con la pestaña Eliminatorias conservada si existen cruces. Los jugadores retirados o expulsados conservan su nombre y una etiqueta de condición en partidos, cuadro y resultados.
 - **Inicio:** pantalla independiente con vista previa de cruces, sorteo aleatorio y edición manual tocando jugadores. La vista previa usa el mismo sembrado espejo que el Backend (`1 vs último`, `2 vs penúltimo`), por lo que coincide con el cuadro que se genera; el orden se envía como siembra manual y el Backend valida.
-- **Formulario:** nombre obligatorio, Eliminación directa por defecto, capacidad inicial de 8 con controles −/+, insignias visuales, descripción plegable y sin fecha de inicio. Al guardar, el Backend registra la creación y decide si queda borrador o abierto.
+- **Formulario:** nombre obligatorio, Eliminación directa por defecto, capacidad inicial de 8 con controles −/+, insignias visuales, descripción plegable y sin fecha de inicio. Al guardar, el Backend registra la creación y decide si queda borrador o abierto; el botón «Guardar borrador» sigue pendiente de contrato.
 - **Detalle de partido:** marcador, plazo de 24 h, evidencia real con URL firmada, reporte/edición, confirmación, disputa, resolución, registro directo, tercero de confianza, historial desplegable y serie con global.
-- **Grupos:** tablas por grupo, sorteo y edición manual con intercambio de jugadores, y validación de cruces mientras el Backend mantenga ese paso manual. La transición automática está decidida pero pendiente de implementación en el Backend; no se simula en Angular.
+- **Grupos:** tablas por grupo, sorteo y edición manual con intercambio de jugadores, y validación de cruces mientras el Backend mantenga ese paso manual. En distribución manual se oculta el sorteo, se conserva el borrador al cambiar de modo y las instrucciones solo aparecen al editar. La transición automática está decidida pero pendiente de implementación en el Backend; no se simula en Angular.
 - **Gestión:** tarjetas independientes de invitación, competición, organización y cancelación; en finalizado/cancelado queda en solo lectura y sin acciones.
-- **Espectador:** se conserva la vista pública existente con endpoints `spectate` mientras se adapta al nuevo lenguaje visual en un bloque posterior.
+- **Espectador:** vista pública reconstruida con la identidad del prototipo (banda, cifras, tablas, cuadro, calendario y resultados) usando solo endpoints `spectate`; mantiene solo lectura y oculta evidencias privadas y acciones de gestión.
 
 ### 7.4 Decisiones de adaptación
 
 - La fecha de inicio desaparece del formulario; no se envía `startDate`. El historial existente se conserva.
-- El botón secundario del pie del formulario se rotula «Cancelar»: el Backend no acepta un estado `draft` explícito y abriría el torneo al estar completa la configuración. Se documenta como adaptación consciente.
+- El botón secundario del pie del formulario se rotula «Cancelar»: el Backend no acepta un estado `draft` explícito y abriría el torneo al estar completa la configuración. Para «Guardar borrador» hace falta un cambio de Backend (`status: draft` o `publish: false`).
 - Los textos que mencionaban «siembra» se sustituyen por «cruces» y la competición no ofrece inicio con menos jugadores de los exigidos.
 - La validación de cruces de grupos es temporal hasta que el Backend confirme automáticamente la transición.
+- Las estadísticas de goleador y mejor defensa y el botón «Compartir» se retiran del Resumen hasta que Fase 8 entregue `/stats` y `/summary` desde el Backend. El campeón y subcampeón siguen siendo los reales del cuadro.
+- La expulsión exige `reason` y confirmación en el contrato y conserva los resultados confirmados. Quedan para Backend la auditoría de la baja en todos los estados y la notificación al expulsado.
 - Los avisos de error y confirmación son contextuales y se limpian al navegar; las operaciones recargan los datos del torneo sin exigir refresco manual.
 
 ### 7.5 Verificación
 
-- Comparación visual directa con el prototipo en 320 y 393 px, en ambos temas, para listado, formulario, resumen, inicio, tabla/grupos, cuadro, partidos, detalle, jugadores, gestión y estados finalizados/cancelados.
-- Playwright móvil con API interceptada cubre listado y paginación, tabla, grupos y validación, vista previa de inicio, reporte con evidencia, confirmación, resolución, registro directo, espectador, 320 px y ambos temas.
-- `lint`, `format`, `build`, tipos E2E, auditoría y `sync-tournaments --check` en verde. La suite completa de identidad/notificaciones se mantiene.
+- Comparación visual directa con el prototipo en 320 y 393 px, en ambos temas, para listado, formulario, resumen, inicio, tabla/grupos, cuadro, partidos, detalle, jugadores, gestión, espectador y estados finalizados/cancelados.
+- Playwright móvil con API interceptada cubre listado y paginación, identidad de expulsados, expulsión, grupos manuales, resumen sin estadísticas incompletas, cabecera, reporte con evidencia, confirmación, resolución, registro directo, espectador, 320 px y ambos temas.
+- `lint`, `format`, `build`, tipos E2E, auditoría y `sync-tournaments --check` en verde. La suite completa de identidad/notificaciones no se repite en esta revisión focalizada.
 - Límites: autenticación nativa y almacenamiento seguro de Capacitor, builds Android/iOS y R2 productivo siguen fuera de este bloque. Las capturas de navegador no certifican comportamiento nativo.
