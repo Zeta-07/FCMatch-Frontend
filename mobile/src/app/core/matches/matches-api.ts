@@ -18,6 +18,8 @@ export type MatchQuery = {
   participant?: string;
   round?: number;
   status?: MatchStatus;
+  phase?: 'regular' | 'knockout';
+  group?: string;
 };
 
 export type ReportResult = {
@@ -102,6 +104,8 @@ export class MatchesApi {
       ...(query.participant ? { participant: query.participant } : {}),
       ...(query.round ? { round: query.round } : {}),
       ...(query.status ? { status: query.status } : {}),
+      ...(query.phase ? { phase: query.phase } : {}),
+      ...(query.group ? { group: query.group } : {}),
     };
   }
   private path(id: string) {

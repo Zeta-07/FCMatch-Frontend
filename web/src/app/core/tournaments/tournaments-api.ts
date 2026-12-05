@@ -15,6 +15,12 @@ import type {
   TournamentRemovalRequest,
   SeedingRequest,
   SeedingResponse,
+  StandingsView,
+  ScheduleView,
+  GroupStageView,
+  GroupVersionRequest,
+  SetTournamentGroupsRequest,
+  ValidateGroupSeedingRequest,
 } from '../api/types.gen';
 
 export function tournamentError(error: unknown): string {
@@ -145,6 +151,60 @@ export class TournamentsApi {
   start(id: string) {
     return firstValueFrom(
       this.http.post<TournamentDetail>(`${this.path(id)}/start`, {}, this.options()),
+    );
+  }
+  standings(id: string) {
+    return firstValueFrom(
+      this.http.get<StandingsView>(`${this.path(id)}/standings`, this.options()),
+    );
+  }
+  schedule(id: string) {
+    return firstValueFrom(this.http.get<ScheduleView>(`${this.path(id)}/schedule`, this.options()));
+  }
+  groups(id: string) {
+    return firstValueFrom(this.http.get<GroupStageView>(`${this.path(id)}/groups`, this.options()));
+  }
+  drawGroups(id: string, body: GroupVersionRequest) {
+    return firstValueFrom(
+      this.http.post<GroupStageView>(`${this.path(id)}/groups/draw`, body, this.options()),
+    );
+  }
+  setGroups(id: string, body: SetTournamentGroupsRequest) {
+    return firstValueFrom(
+      this.http.put<GroupStageView>(`${this.path(id)}/groups`, body, this.options()),
+    );
+  }
+  validateGroupSeeding(id: string, body: ValidateGroupSeedingRequest) {
+    return firstValueFrom(
+      this.http.post<GroupStageView>(
+        `${this.path(id)}/groups/validate-seeding`,
+        body,
+        this.options(),
+      ),
+    );
+  }
+  spectatorStandings(code: string) {
+    return firstValueFrom(
+      this.http.get<StandingsView>(
+        `${this.base}/tournaments/spectate/${encodeURIComponent(code)}/standings`,
+        this.options(false),
+      ),
+    );
+  }
+  spectatorSchedule(code: string) {
+    return firstValueFrom(
+      this.http.get<ScheduleView>(
+        `${this.base}/tournaments/spectate/${encodeURIComponent(code)}/schedule`,
+        this.options(false),
+      ),
+    );
+  }
+  spectatorGroups(code: string) {
+    return firstValueFrom(
+      this.http.get<GroupStageView>(
+        `${this.base}/tournaments/spectate/${encodeURIComponent(code)}/groups`,
+        this.options(false),
+      ),
     );
   }
 }

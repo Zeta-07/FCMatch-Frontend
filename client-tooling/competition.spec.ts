@@ -60,6 +60,9 @@ const match = (
   id: uuid(id),
   tournamentId: uuid(900),
   tieId: uuid(tie),
+  groupId: null,
+  stage: 'knockout',
+  round: tie >= 30 ? 3 : tie >= 20 ? 2 : 1,
   leg,
   homePublicId: uuid(home),
   awayPublicId: uuid(away),
@@ -90,6 +93,7 @@ function baseMatches(): MatchView[] {
 }
 function bracket(): Bracket {
   return {
+    completionReason: null,
     championPublicId: null,
     runnerUpPublicId: null,
     rounds: [
@@ -185,6 +189,7 @@ function bigBracket(): Bracket {
     status: 'waiting' as const,
   }));
   return {
+    completionReason: null,
     championPublicId: null,
     runnerUpPublicId: null,
     rounds: [
@@ -469,7 +474,7 @@ async function stub(
         const tieIds = new Set(
           state.board.rounds.find((item) => item.number === round)?.ties.map((tie) => tie.id),
         );
-        rows = rows.filter((item) => tieIds.has(item.tieId));
+        rows = rows.filter((item) => item.tieId !== null && tieIds.has(item.tieId));
       }
       if (status) rows = rows.filter((item) => item.status === status);
       if (participant)
