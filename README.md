@@ -15,22 +15,20 @@ Los modelos se copian desde el OpenAPI Backend; no se importan fuentes de otra a
 
 ## Fase 7 — Integración móvil de Torneos
 
-La app `mobile/` adopta el diseño aprobado del prototipo de Torneos contra el Backend de Fase 7: listado con filtros y paginación, detalle único de Liga/Grupos/Eliminación, cuadro con rondas, partidos con reportes, evidencias privadas, disputas, resolución, W.O., historial, formulario integrado y vista de espectador. La navegación inferior queda en Torneos, Avisos, Perfil y Ajustes; la búsqueda de usuarios pasa a la cabecera.
+La app `mobile/` reproduce el prototipo aprobado de Torneos (`prototipo-torneos-movil/`) conectado al Backend de Fase 7: listado, vista general, inicio, formulario, detalle de partido, jugadores, gestión y espectador. Usa los componentes y estilos del prototipo, modo Material de Ionic, Manrope/Barlow Condensed y la paleta oscura aprobada.
 
 ```powershell
-# Contratos y suites compartidas
 node scripts/sync-tournaments.mjs --check
 
-# Calidad móvil
 npm --prefix mobile run lint
 npm --prefix mobile run format:check
 npm --prefix mobile run build
 npm --prefix mobile test
 ```
 
-Web y AdminWeb conservan su interfaz actual. La paleta y tipografías nuevas viven por ahora solo en `mobile/src/styles/`: la sincronización de `themes.scss` entre los tres clientes está pendiente y se hará en PR separados. `scripts/sync-design.mjs --check` seguirá informando diferencias mientras dure esa divergencia intencional. No se publican credenciales ni entornos demo en este repositorio.
+Las rutas de torneo viven dentro de las pestañas para conservar la navegación inferior. El formulario no incluye fecha de inicio; Eliminación directa es el formato predeterminado y la capacidad inicial es 8. La validación de cruces de grupos es temporal hasta que el Backend automaticé esa transición. Web y AdminWeb conservan su interfaz: la sincronización de `themes.scss` y de esta identidad visual entre los tres clientes sigue pendiente en PR separados, por lo que `sync-design --check` informará diferencias mientras dure la divergencia intencional. No se publican credenciales ni entornos demo.
 
-## Fase 1 - Etapa 1 local
+## Fase 1 - Etapa 1 local## Fase 1 - Etapa 1 local
 
 Se reciben los modelos del contrato objetivo de identidad de Backend. No hay pantallas ni autenticación implementadas todavía: las operaciones `planned` no son endpoints disponibles. Usar los tipos de operación (`RegisterUserData['body']`, etc.) para peticiones: el generador separa variantes `Writable` de campos `writeOnly`. Web y móvil en navegador serán la aceptación funcional; Android/iOS y almacenamiento seguro nativo quedan para Fase 11. Políticas y trazabilidad en `FCMatch-Backend/docs/fase-1-identidad.md`, sin imports entre repositorios. Cambios locales pendientes de revisión, sin commits o push.
 
