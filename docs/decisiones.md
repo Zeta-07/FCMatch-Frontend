@@ -270,3 +270,14 @@ Se retiran esa declaración y el token claro de ambos temas en los tres clientes
 El Backend ya aplicaba las reglas del DERCAS: cancelar en curso detiene los partidos no confirmados y conserva confirmados, W.O., historial y auditoría; retirarse en curso resuelve el cruce por W.O. y conserva los confirmados. La Web/móvil ocultaban ambas acciones y la descripción OpenAPI seguía redactada para un incremento anterior.
 
 Se exponen «Cancelar torneo» al organizador en borrador, abierto o en curso, y «Retirarme del torneo» al participante activo en abierto o en curso, con confirmaciones que describen las consecuencias y etiquetas de acción específicas. Quien se retira conserva su rol si es organizador o colaborador. No se duplicó lógica deportiva en el cliente ni se añadieron notificaciones no previstas por el DERCAS.
+
+## Integración móvil del prototipo de Torneos (05/12/2026)
+
+- **Alcance.** El diseño del prototipo de torneos se integra solo en `mobile/`; Web, AdminWeb, login, perfil, ajustes y Fase 8 no se rediseñan. Los tipos y el contrato se sincronizaron con el Backend de Fase 7 en ambos clientes (`sync-tournaments.mjs --check` en verde).
+- **Páginas nuevas.** Listado, detalle, partido, formulario y espectador son componentes móviles propios (`integrated-*.ts`). Las páginas compartidas que distribuye `sync-tournaments.mjs` no se editan para el rediseño, evitando romper Web.
+- **Tema temporal.** Se adopta la paleta, Manrope y Barlow Condensed del prototipo solo en móvil. La divergencia de `themes.scss` es intencional y queda pendiente la sincronización tri-cliente con un PR por repositorio; `sync-design --check` seguirá fallando hasta entonces y no se relaja el control de colores.
+- **Contraste.** El borde de controles del tema oscuro se eleva a `#8299B1` para cumplir ≥3:1 sobre la superficie (AA de componentes). Los separadores decorativos usan `--border-subtle` y no sustituyen la affordance de un control.
+- **Navegación.** La barra inferior queda en Torneos, Avisos, Perfil y Ajustes; «Buscar usuarios» pasa a la cabecera. Amigos sigue sin implementarse por pertenecer a Fase 8.
+- **Espectador.** La vista pública consume tabla, calendario, grupos, cuadro y partidos confirmados por endpoints `spectate`; no muestra evidencias ni acciones privadas.
+- **Pruebas.** Las suites compartidas `competition/tournaments` se mantienen para Web; móvil incorpora `e2e/integrated-tournament.spec.ts` con API interceptada (listado, Liga, Grupos, Eliminación, reporte con evidencia y plazo, confirmación, disputa, registro directo, espectador y 320 px en ambos temas). Se actualizaron las expectativas móviles de identidad y notificaciones al nuevo selector y a la barra de cuatro pestañas.
+- **Límites.** Autenticación nativa, almacenamiento seguro del dispositivo, compilaciones Android/iOS y R2 productivo permanecen pendientes; la revisión fue en navegador contra un Backend demo aislado.

@@ -13,7 +13,24 @@ node scripts/sync-notifications.mjs --check
 
 Los modelos se copian desde el OpenAPI Backend; no se importan fuentes de otra aplicación en runtime. Para la aceptación real, se indica explícitamente el fixture de pruebas Backend y su BD aislada `_test`; instrucciones y evidencia en el informe de fase. Los destinos de módulos futuros muestran su indisponibilidad, no pantallas ficticias.
 
-## Fase 1 — Etapa 1 local
+## Fase 7 — Integración móvil de Torneos
+
+La app `mobile/` adopta el diseño aprobado del prototipo de Torneos contra el Backend de Fase 7: listado con filtros y paginación, detalle único de Liga/Grupos/Eliminación, cuadro con rondas, partidos con reportes, evidencias privadas, disputas, resolución, W.O., historial, formulario integrado y vista de espectador. La navegación inferior queda en Torneos, Avisos, Perfil y Ajustes; la búsqueda de usuarios pasa a la cabecera.
+
+```powershell
+# Contratos y suites compartidas
+node scripts/sync-tournaments.mjs --check
+
+# Calidad móvil
+npm --prefix mobile run lint
+npm --prefix mobile run format:check
+npm --prefix mobile run build
+npm --prefix mobile test
+```
+
+Web y AdminWeb conservan su interfaz actual. La paleta y tipografías nuevas viven por ahora solo en `mobile/src/styles/`: la sincronización de `themes.scss` entre los tres clientes está pendiente y se hará en PR separados. `scripts/sync-design.mjs --check` seguirá informando diferencias mientras dure esa divergencia intencional. No se publican credenciales ni entornos demo en este repositorio.
+
+## Fase 1 - Etapa 1 local
 
 Se reciben los modelos del contrato objetivo de identidad de Backend. No hay pantallas ni autenticación implementadas todavía: las operaciones `planned` no son endpoints disponibles. Usar los tipos de operación (`RegisterUserData['body']`, etc.) para peticiones: el generador separa variantes `Writable` de campos `writeOnly`. Web y móvil en navegador serán la aceptación funcional; Android/iOS y almacenamiento seguro nativo quedan para Fase 11. Políticas y trazabilidad en `FCMatch-Backend/docs/fase-1-identidad.md`, sin imports entre repositorios. Cambios locales pendientes de revisión, sin commits o push.
 

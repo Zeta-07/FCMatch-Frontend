@@ -10,7 +10,7 @@ Los PNG oficiales se muestran completos, proporcionales y sin filtros. La cabece
 
 ## 2. Paleta y roles
 
-Los valores viven exclusivamente en `src/styles/themes.scss`, idéntico en Web, móvil y AdminWeb. La fuente canónica es Web; distribución mediante `scripts/sync-design.mjs`, sin imports entre repositorios.
+Los valores viven exclusivamente en `src/styles/themes.scss`, idéntico en Web, móvil y AdminWeb. La fuente canónica es Web; distribución mediante `scripts/sync-design.mjs`, sin imports entre repositorios. **Excepción temporal autorizada (05/12/2026):** la app móvil adoptó la paleta, tipografías y tokens del prototipo aprobado de Torneos; Web y AdminWeb conservan la versión anterior hasta su sincronización tri-cliente (§7).
 
 | Rol                | Oscuro    | Claro     | Uso                                            |
 | ------------------ | --------- | --------- | ---------------------------------------------- |
@@ -96,3 +96,39 @@ La vista general única del torneo incorpora **Competición** sin duplicar lógi
 Foco visible en la parte nativa habilitada de Ionic, nombres accesibles, etiquetas persistentes, contraste objetivo AA sobre fondos reales y movimiento reducido. Validar oscuro/claro, teclado, 320/390/768/1440 px y reflow/zoom. No usar overflow oculto para esconder pérdida de contenido. Datos largos y errores pueden aumentar altura y deben poder desplazarse.
 
 Las capturas de referencia sirven para composición/materialidad, no para imponer datos falsos ni una altura fija. Comparación visual por inspección de la aplicación, no regeneración de maquetas. Reutilizar las suites existentes, incluyendo contraseñas/S7-B-001/S7-D-002; no bajar umbrales, relajar presupuestos o modificar workflows para obtener verde. Registrar advertencias de presupuesto y límites reales del chequeo de tipos E2E. Esta documentación no certifica WCAG global ni Android/iOS nativo.
+
+
+## 7. Integración móvil del prototipo de Torneos (05/12/2026)
+
+El propietario aprobó definitivamente el prototipo `prototipo-torneos-movil/` para la app móvil. La integración se limita a `mobile/` y a los contratos/tipos compartidos; Web y AdminWeb no se rediseñan en este bloque. El Backend sigue siendo la única fuente de verdad de permisos, estados, clasificaciones, cuadros y resultados.
+
+### 7.1 Identidad temporal de la app móvil
+
+- Tipografía local con paquetes `@fontsource-variable/manrope` y `@fontsource/barlow-condensed` (500/600/700/800 y 700 itálica), sin fuentes remotas. Cuerpo `Manrope Variable`; titulares y cifras destacadas `Barlow Condensed` en cursiva.
+- Paleta oscura del prototipo: lienzo `#18212D`, superficie `#253141`, superficie elevada `#2C3A4D`, acento `#00FF87`, secundario `#3B82F6`, texto `#F1F5F9`, secundario `#B8C5D4`. El tema claro conserva la equivalencia esmeralda.
+- `--border-color` oscuro sube a `#8299B1` para que el borde de controles alcance ≥3:1 sobre la superficie (objetivo WCAG AA de componentes). `--border-subtle` permanece tenue para separadores decorativos.
+- Tokens derivados nuevos se consumen solo mediante `var(--...)`: `--bg-elevated`, `--bg-subtle`, `--border-subtle`, `--font-body`, `--font-display`, `--arena-action`, `--arena-radius-panel`, `--danger-solid`, `--color-on-danger`.
+- **Pendiente:** sincronizar `themes.scss` y esta sección con Web y AdminWeb en sus propios PR. Mientras dure la divergencia, `node scripts/sync-design.mjs --check` falla por diseño y se documenta como pendiente; no se relaja el control de colores.
+
+### 7.2 Estructura de la app móvil
+
+- Navegación inferior de cuatro destinos: **Torneos, Avisos, Perfil y Ajustes**. «Buscar usuarios» pasa al icono de la cabecera; Amigos sigue fuera de alcance (Fase 8). Las etiquetas no se parten a 320 px.
+- Vistas nuevas específicas de móvil, sin reemplazar las páginas compartidas de Web: listado integrado, detalle integrado, detalle de partido, formulario integrado y vista pública de espectador/inscripción.
+- El listado usa tarjetas con insignia geométrica, estado con texto, filtros por segmento (Todos, En curso, Abiertos, Borrador, Historial), paginación de cuatro y acceso a crear/unirse por código.
+- El detalle conserva una única vista general con secciones Resumen, Tabla/Grupos/Cuadro, Eliminatorias (cuando existe), Partidos, Jugadores y Gestión. Las secciones son `ion-segment` desplazable; la fase se resume en tres cifras.
+- El cuadro añade chips de ronda sincronizados con el desplazamiento horizontal y conserva la lectura de ida/vuelta/adicional decidida por el Backend.
+- El detalle de partido agrupa marcador, plazo automático de 24 h, disputa, reporte/edición, respuesta del rival, resolución, registro directo, tercero autorizado, evidencias privadas e historial en tarjetas; las confirmaciones usan el diálogo propio con consecuencias e irreversibilidad.
+- El formulario reagrupa identidad, formato y participantes en tres pasos visuales con insignia, formatos y modalidad como selectores táctiles; conserva validaciones, guardado de borrador y errores del formulario compartido.
+- La vista de espectador consume los endpoints públicos de tabla, calendario, grupos y cuadro: muestra campeón, tabla/grupos, cruces, calendario y resultados confirmados sin acciones ni evidencias.
+
+### 7.3 Reglas que no se duplican
+
+- No se trasladan datos ficticios, simulaciones, controles de revisión ni lógica competitiva del prototipo.
+- Los permisos, la habilitación de acciones, los estados terminales (finalizado/cancelado), la clasificación y el avance siguen viniendo del Backend. La UI solo oculta acciones que el servidor no autorizaría.
+- Los componentes compartidos de Web y los archivos distribuidos por `sync-tournaments.mjs` no se editan para el rediseño móvil. El script deja de distribuir las suites de torneos a móvil: Web mantiene la suite compartida y móvil incorpora `e2e/integrated-tournament.spec.ts`.
+
+### 7.4 Verificación y límites
+
+- Se revisaron recorridos reales de Liga, Grupos y Eliminación (creación, inicio, resultados, validación de cruces, cuadro, disputa, W.O., finalización) contra el Backend de Fase 7 en una base aislada.
+- Pruebas móviles: tipos E2E, lint, formato, build y Playwright con API interceptada (incluye 320 px, ambos temas, espectador, evidencias y plazo de 24 h).
+- Límites vigentes: autenticación nativa y almacenamiento seguro de Capacitor, compilaciones Android/iOS y R2 productivo quedan fuera de este bloque. Las capturas de navegador no certifican comportamiento nativo.
