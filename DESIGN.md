@@ -97,7 +97,6 @@ Foco visible en la parte nativa habilitada de Ionic, nombres accesibles, etiquet
 
 Las capturas de referencia sirven para composición/materialidad, no para imponer datos falsos ni una altura fija. Comparación visual por inspección de la aplicación, no regeneración de maquetas. Reutilizar las suites existentes, incluyendo contraseñas/S7-B-001/S7-D-002; no bajar umbrales, relajar presupuestos o modificar workflows para obtener verde. Registrar advertencias de presupuesto y límites reales del chequeo de tipos E2E. Esta documentación no certifica WCAG global ni Android/iOS nativo.
 
-
 ## 7. Integración móvil del prototipo de Torneos (corregida el 05/12/2026)
 
 El propietario aprobó el prototipo `prototipo-torneos-movil/` como referencia visual y de interacción **obligatoria**. La app móvil se corrigió para reproducir sus plantillas, componentes y estilos, sustituyendo las vistas intermedias anteriores por una adaptación directa conectada al Backend de Fase 7. Web y AdminWeb no se rediseñan en este bloque.
@@ -135,6 +134,8 @@ El propietario aprobó el prototipo `prototipo-torneos-movil/` como referencia v
 - La validación de cruces de grupos es temporal hasta que el Backend confirme automáticamente la transición.
 - Las estadísticas de goleador y mejor defensa y el botón «Compartir» se retiran del Resumen hasta que Fase 8 entregue `/stats` y `/summary` desde el Backend. El campeón y subcampeón siguen siendo los reales del cuadro.
 - La expulsión exige `reason` y confirmación en el contrato y conserva los resultados confirmados. Quedan para Backend la auditoría de la baja en todos los estados y la notificación al expulsado.
+- Los partidos `blocked` se muestran como «Bloqueado», sin reportar ni registrar, hasta que se confirmen los partidos previos que los alimentan. El traductor de errores explica el 409 de estado sin mostrar el mensaje técnico.
+- La sección Jugadores usa el roster completo: retirados, expulsados y descalificados conservan nombre y etiqueta, pero solo los activos cuentan para cupos, inicio, estadísticas y acciones.
 - Los avisos de error y confirmación son contextuales y se limpian al navegar; las operaciones recargan los datos del torneo sin exigir refresco manual.
 
 ### 7.5 Verificación
