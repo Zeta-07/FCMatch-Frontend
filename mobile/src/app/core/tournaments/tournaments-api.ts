@@ -159,14 +159,10 @@ export class TournamentsApi {
     );
   }
   schedule(id: string) {
-    return firstValueFrom(
-      this.http.get<ScheduleView>(`${this.path(id)}/schedule`, this.options()),
-    );
+    return firstValueFrom(this.http.get<ScheduleView>(`${this.path(id)}/schedule`, this.options()));
   }
   groups(id: string) {
-    return firstValueFrom(
-      this.http.get<GroupStageView>(`${this.path(id)}/groups`, this.options()),
-    );
+    return firstValueFrom(this.http.get<GroupStageView>(`${this.path(id)}/groups`, this.options()));
   }
   drawGroups(id: string, body: GroupVersionRequest) {
     return firstValueFrom(
