@@ -44,6 +44,7 @@ Recorridos reales con Backend `437d935`:
 - Grupos «B2 · grupos automático»: tablas congeladas, Eliminatorias y cuadro automático.
 - Borrador «B2 · borrador móvil»: panel de publicación y formulario de edición.
 - Partido real de semifinal: marcador, serie, historial y modal de reporte con evidencia.
+- Evidencia privada real cargada desde SeaweedFS con URL firmada en el detalle de partido.
 - Espectador real: solo lectura, sin gestión ni evidencias privadas.
 - AdminWeb: conectividad con API/PostgreSQL y tema unificado.
 
