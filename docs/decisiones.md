@@ -355,3 +355,13 @@ Se exponen «Cancelar torneo» al organizador en borrador, abierto o en curso, y
 - **Alcance.** Sin SSE, WebSocket, sondeo global, dependencias nuevas ni cambios de Backend. Reglas competitivas y diseño aprobado intactos.
 - **Verificación.** Prueba focalizada del poller 6/6 en Web y móvil; lint, formato, tipos y builds verdes; recorrido real con tres sesiones (organizador Web, volante móvil, defensa móvil) descrito en `docs/sincronizacion-automatica-2026-12-07.md`.
 
+## Despliegue anticipado, entornos y sincronización escalable (07/12/2026)
+
+- **Decisión del propietario, solo planificación.** No autoriza contratar servicios, configurar infraestructura, desplegar ni publicar. Referencia cruzada: DT-WS-002 del espacio de trabajo y la misma decisión en Backend y AdminWeb.
+- **Staging anticipado.** Al cerrar y publicar las fases 5, 6 y 7 se planifica un despliegue anticipado en staging remoto con CI/CD para Backend, PostgreSQL, almacenamiento, correo, Web Cliente, AdminWeb y APK de pruebas. Antes de elegir proveedores se evaluarán alternativas, costos y planes gratuitos (límites, región y latencia, respaldo, seguridad y salida). No forma parte de la entrega de este miércoles.
+- **Entornos y ramas.** El desarrollo local se mantiene; staging se asocia a `develop` y producción a `main`. Web y móvil conservan su CI/CD y sus pruebas; AdminWeb mantiene el suyo. Se valida en staging antes de promover a producción.
+- **Sincronización escalable.** El polling actual es el mecanismo provisional aprobado para desarrollo y staging. Antes de producción (Fase 11) se sustituirá como mecanismo principal por SSE, manteniendo polling de respaldo y reconexión controlada, con pruebas de carga, reconexión, seguridad, consumo de recursos y escalabilidad horizontal. Si SSE no cumple los criterios, se documentará y se consultará al propietario; no se implementa todavía.
+- **Tiendas.** Google Play y App Store quedan para una etapa posterior a producción; fuera de la Fase 11 y sin fechas ni cuentas de desarrollador por ahora.
+- **Alcance de esta tarea.** Solo documentación: sin cambios funcionales, sin infraestructura, sin publicar ni fusionar.
+
+
