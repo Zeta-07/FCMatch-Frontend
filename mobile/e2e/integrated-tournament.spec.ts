@@ -28,6 +28,7 @@ const member = (n: number, organizer = false): TournamentMember => ({
   isOrganizer: organizer,
   isCollaborator: false,
   status: 'active',
+  participationStatus: 'active',
   createdAt: stamp,
   updatedAt: stamp,
 });
@@ -415,6 +416,23 @@ async function stub(
         items: state.list.slice((pageNumber - 1) * limit, pageNumber * limit),
       });
     }
+    if (path === '/api/v1/tournaments' && request.method() === 'POST') {
+      const input = (body ?? {}) as Record<string, unknown>;
+      const format = (input['format'] as Mode | undefined) ?? 'knockout';
+      const created: TournamentDetail = {
+        ...tournament(format, input['publication'] === 'open' ? 'open' : 'draft'),
+        id: uuid(940),
+        name: String(input['name'] ?? 'Torneo sintético'),
+        description: String(input['description'] ?? ''),
+        maxParticipants: Number(input['maxParticipants'] ?? 8),
+        advanceMode: (input['advanceMode'] as TournamentDetail['advanceMode']) ?? null,
+      };
+      state.tournament = created;
+      state.status = created.status;
+      state.list = [created, ...state.list];
+      state.members = Array.from({ length: 8 }, (_, index) => member(index + 1, index === 0));
+      return answer(route, created, 201);
+    }
     if (/^\/api\/v1\/tournaments\/spectate\/[^/]+$/.test(path)) {
       const { inviteCode, joinLink, ...view } = state.tournament;
       void inviteCode;
@@ -490,9 +508,32 @@ async function stub(
     if (/^\/api\/v1\/tournaments\/[^/]+\/members\/[^/]+\/removal$/.test(path)) {
       const memberId = path.split('/').at(-2);
       const found = state.members.find((item) => item.id === memberId);
-      const input = body as { reason?: TournamentMember['status'] } | undefined;
-      if (found) found.status = input?.reason ?? 'expelled';
-      return answer(route, found ?? state.members[0]);
+      const input = body as
+        { reason?: TournamentMember['status']; explanation?: string } | undefined;
+      const reason = input?.reason ?? 'expelled';
+      if (reason === 'expelled' && !String(input?.explanation ?? '').trim())
+        return failure(route, 422);
+      if (found) {
+        const keepsRole = found.isOrganizer || found.isCollaborator;
+        const updated: TournamentMember = {
+          ...found,
+          participationStatus: reason,
+          status: keepsRole ? 'active' : reason,
+          isParticipant: !keepsRole,
+          updatedAt: stamp,
+        };
+        state.members[state.members.indexOf(found)] = updated;
+        return answer(route, updated);
+      }
+      return answer(route, state.members[0]);
+    }
+    if (/^\/api\/v1\/tournaments\/[^/]+$/.test(path) && request.method() === 'PATCH') {
+      const input = (body ?? {}) as { publication?: 'draft' | 'open' };
+      if (input.publication === 'open') {
+        state.status = 'open';
+        state.tournament = { ...state.tournament, status: 'open' };
+      }
+      return answer(route, state.tournament);
     }
     if (/^\/api\/v1\/tournaments\/[^/]+$/.test(path)) return answer(route, state.tournament);
     if (/^\/api\/v1\/matches\/[^/]+\/evidence$/.test(path))
@@ -634,23 +675,18 @@ test('liga: tabla y gestión del organizador', async ({ page }) => {
   await expect(page.getByText('Organizador', { exact: true })).toBeVisible();
 });
 
-test('grupos por validar: cruces y confirmación de la organización', async ({ page }) => {
+test('grupos: el cuadro se genera automáticamente sin validación manual', async ({ page }) => {
   const state = await stub(page, { mode: 'groups', status: 'in_progress' });
+  state.groupStatus = 'awaiting_validation';
   await openTournament(page);
   await segment(page, 'Grupos').click();
   await expect(page.getByText('Cruces', { exact: true })).toBeVisible();
-  await expect(page.getByText('Fase regular cerrada')).toBeVisible();
-  await page.getByRole('button', { name: 'Validar cruces' }).click();
-  const dialog = page.getByRole('alertdialog', { name: 'Validar cruces' });
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole('button', { name: 'Validar cruces' }).click();
+  await expect(page.getByText(/El Backend está generando el cuadro automáticamente/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Validar cruces' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Actualizar' }).click();
   await expect
-    .poll(() =>
-      state.calls.some(
-        (call) => call.path.endsWith('/groups/validate-seeding') && call.method === 'POST',
-      ),
-    )
-    .toBe(true);
+    .poll(() => state.calls.some((call) => call.path.endsWith('/groups/validate-seeding')))
+    .toBe(false);
 });
 
 test('eliminación: vista previa y confirmación antes de iniciar', async ({ page }) => {
@@ -813,19 +849,28 @@ test('identidad conservada: un expulsado mantiene su nombre en partidos y cuadro
   await expect(firstTie.locator('.player-flag').filter({ hasText: 'Expulsado' })).toBeVisible();
 });
 
-test('expulsión: el organizador confirma motivo y la API recibe la intención', async ({ page }) => {
+test('expulsión: exige explicación y la API recibe la intención', async ({ page }) => {
   const state = await stub(page, { status: 'open' });
   await openTournament(page);
   await segment(page, 'Jugadores').click();
   await page.getByRole('button', { name: 'Acciones para Jugador 2' }).click();
   await page.getByRole('button', { name: 'Expulsar del torneo' }).click();
-  const dialog = page.getByRole('alertdialog', { name: 'Expulsar a Jugador 2' });
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByText('Motivo registrado: expulsión del torneo.')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Expulsar del torneo' }).click();
+  const modal = page.locator('ion-modal.expel-modal');
+  await expect(modal).toBeVisible();
+  await expect(modal.getByText('Expulsión del torneo')).toBeVisible();
+  await modal.getByRole('button', { name: 'Expulsar del torneo' }).click();
+  await expect(modal.getByText('Escribe una explicación para continuar.')).toBeVisible();
+  await modal
+    .getByLabel('Explicación de la expulsión')
+    .fill('Incumplimiento reiterado de las normas del torneo.');
+  await modal.getByRole('button', { name: 'Expulsar del torneo' }).click();
   await expect.poll(() => state.calls.some((call) => call.path.endsWith('/removal'))).toBe(true);
   const call = state.calls.find((item) => item.path.endsWith('/removal'))!;
-  expect(call.body).toMatchObject({ reason: 'expelled', confirm: true });
+  expect(call.body).toMatchObject({
+    reason: 'expelled',
+    confirm: true,
+    explanation: 'Incumplimiento reiterado de las normas del torneo.',
+  });
   await expect(page.locator('fc-players-section').getByText('Jugador 2')).toBeVisible();
   await expect(
     page.locator('fc-players-section .player-flag').filter({ hasText: 'Expulsado' }),
@@ -833,17 +878,34 @@ test('expulsión: el organizador confirma motivo y la API recibe la intención',
   await expect(page.locator('.identity-meta').getByText('7 jugadores')).toBeVisible();
 });
 
-test('retiro voluntario: organizador y colaborador conservan identidad y permisos', async ({
+test('retiro voluntario: organizador y colaborador conservan identidad y permisos sin partidos', async ({
   page,
 }) => {
   const state = await stub(page, { status: 'in_progress' });
-  // El Backend deja isParticipant=false y status=active al retirarse un
-  // organizador o colaborador; los partidos son la evidencia de que participó.
-  state.members[0]!.isParticipant = false;
-  state.members[1]!.isParticipant = false;
-  state.members[1]!.isCollaborator = true;
+  // El Backend conserva la membresía activa y el rol, y persiste withdrawn en
+  // participationStatus aunque no existan partidos que lo demuestren.
+  state.matches = state.matches.filter(
+    (item) =>
+      ![uuid(1), uuid(2)].includes(item.homePublicId) &&
+      ![uuid(1), uuid(2)].includes(item.awayPublicId),
+  );
+  state.members[0] = {
+    ...state.members[0]!,
+    isParticipant: false,
+    participationStatus: 'withdrawn',
+  };
+  state.members[1] = {
+    ...state.members[1]!,
+    isParticipant: false,
+    isCollaborator: true,
+    participationStatus: 'withdrawn',
+  };
   // Un participante normal conserva isParticipant=true y status=withdrawn.
-  state.members[2]!.status = 'withdrawn';
+  state.members[2] = {
+    ...state.members[2]!,
+    status: 'withdrawn',
+    participationStatus: 'withdrawn',
+  };
   await openTournament(page);
   await segment(page, 'Jugadores').click();
   const players = page.locator('fc-players-section');
@@ -856,6 +918,7 @@ test('retiro voluntario: organizador y colaborador conservan identidad y permiso
   await page.getByRole('button', { name: 'Acciones para Jugador 2' }).click();
   await expect(page.getByRole('button', { name: 'Expulsar del torneo' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Hacer colaborador' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Quitar colaborador' })).toBeVisible();
   await page.getByRole('button', { name: 'Cancelar' }).click();
 });
 
@@ -899,6 +962,107 @@ test('partido bloqueado: no ofrece reporte y explica cuándo se habilita', async
   await expect(page.getByRole('button', { name: 'Reportar resultado' })).toHaveCount(0);
   await expect(page.getByText('Bloqueado hasta habilitarse')).toBeVisible();
   expect(state.calls.some((call) => call.path.endsWith('/report'))).toBe(false);
+});
+
+test('borrador completo: guardar sin publicar y publicar explícitamente', async ({ page }) => {
+  const state = await stub(page, { status: 'open' });
+  await page.goto('/torneos/crear');
+  await expect(page.locator('app-tournament-form-page:visible')).toHaveCount(1);
+  await page.getByRole('textbox', { name: 'Nombre del torneo' }).fill('Copa borrador');
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect
+    .poll(() =>
+      state.calls.some((call) => call.path === '/api/v1/tournaments' && call.method === 'POST'),
+    )
+    .toBe(true);
+  const create = state.calls.find(
+    (call) => call.path === '/api/v1/tournaments' && call.method === 'POST',
+  )!;
+  expect(create.body).toMatchObject({ publication: 'draft', name: 'Copa borrador' });
+  await expect(page.getByText('Torneo en borrador')).toBeVisible();
+  await page
+    .locator('fc-tournament-summary')
+    .getByRole('button', { name: 'Publicar torneo' })
+    .click();
+  const dialog = page.getByRole('alertdialog', { name: 'Publicar el torneo' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Publicar torneo' }).click();
+  await expect
+    .poll(() =>
+      state.calls.some(
+        (call) =>
+          call.method === 'PATCH' &&
+          (call.body as { publication?: string } | undefined)?.publication === 'open',
+      ),
+    )
+    .toBe(true);
+  await expect(page.getByText('Todo listo para comenzar')).toBeVisible();
+});
+
+test('MATCH_BLOCKED: muestra el mensaje del Backend sin tratarlo como versión', async ({
+  page,
+}) => {
+  await stub(page, { account: 2 });
+  await page.route('**/api/v1/matches/*/report', (route) =>
+    route.fulfill({
+      status: 409,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        error: {
+          code: 'MATCH_BLOCKED',
+          message: 'El partido todavía está bloqueado por los resultados previos.',
+          details: [],
+        },
+      }),
+    }),
+  );
+  await openMatch(page, uuid(501));
+  await page.getByRole('button', { name: 'Reportar resultado' }).click();
+  await page.getByLabel('Goles de Jugador 2').fill('2');
+  await page.getByLabel('Goles de Jugador 7').fill('1');
+  await page.locator('ion-modal input[type=file]').setInputFiles({
+    name: 'evidencia.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    ),
+  });
+  await page.getByRole('button', { name: 'Enviar reporte' }).click();
+  await expect(
+    page.getByText('El partido todavía está bloqueado por los resultados previos.'),
+  ).toBeVisible();
+});
+
+test('aviso de baja: etiqueta genérica y abre la vista del torneo', async ({ page }) => {
+  await stub(page);
+  await page.route('**/api/v1/notifications**', (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path.endsWith('/unread-count')) return answer(route, { unreadCount: 1 });
+    if (path.endsWith('/read-all')) return answer(route, { updatedCount: 1 });
+    if (path === '/api/v1/notifications')
+      return answer(route, {
+        items: [
+          {
+            id: uuid(800),
+            type: 'participation_ended',
+            target: { kind: 'tournament', id: uuid(900), section: 'overview' },
+            readAt: null,
+            createdAt: stamp,
+            updatedAt: stamp,
+          },
+        ],
+        nextCursor: null,
+      });
+    if (path.endsWith('/read')) return answer(route, { id: uuid(800), readAt: stamp });
+    return answer(route, {});
+  });
+  await page.goto('/notificaciones');
+  await expect(page.getByText('Cambió la participación en un torneo')).toBeVisible();
+  await page.getByRole('button', { name: 'Abrir: Cambió la participación en un torneo' }).click();
+  await expect(page).toHaveURL(new RegExp(`/torneos/${uuid(900)}`));
+  await expect(page.locator('app-tournament-page:visible')).toHaveCount(1);
 });
 
 test('listado: crear junto al título, logo ampliado y sin botón en la cabecera', async ({
