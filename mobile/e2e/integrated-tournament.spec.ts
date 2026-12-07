@@ -922,6 +922,22 @@ test('retiro voluntario: organizador y colaborador conservan identidad y permiso
   await page.getByRole('button', { name: 'Cancelar' }).click();
 });
 
+test('legado unknown: conserva identidad sin inventar un retiro', async ({ page }) => {
+  const state = await stub(page, { status: 'in_progress' });
+  state.members[0] = {
+    ...state.members[0]!,
+    isParticipant: false,
+    participationStatus: 'unknown',
+  };
+  await openTournament(page);
+  await segment(page, 'Jugadores').click();
+  const players = page.locator('fc-players-section');
+  await expect(players.getByText('Jugador 1')).toBeVisible();
+  await expect(players.locator('.player-flag').filter({ hasText: 'Sin historial' })).toBeVisible();
+  await expect(players.locator('.player-flag').filter({ hasText: 'Retirado' })).toHaveCount(0);
+  await expect(segment(page, 'Gestión')).toBeVisible();
+});
+
 test('grupos: la distribución manual oculta el sorteo y conserva el borrador', async ({ page }) => {
   const state = await stub(page, { mode: 'groups', status: 'open' });
   state.groupStatus = 'prepared';
