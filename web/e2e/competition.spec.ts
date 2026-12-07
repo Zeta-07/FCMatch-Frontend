@@ -28,6 +28,7 @@ const member = (n: number, organizer = false): TournamentMember => ({
   isOrganizer: organizer,
   isCollaborator: false,
   status: 'active',
+  participationStatus: 'active',
   createdAt: stamp,
   updatedAt: stamp,
 });
