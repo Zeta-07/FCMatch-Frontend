@@ -1083,6 +1083,64 @@ test('aviso de baja: etiqueta genérica y abre la vista del torneo', async ({ pa
   await expect(page.locator('app-tournament-page:visible')).toHaveCount(1);
 });
 
+test('error de consulta: no se presenta como error de guardado', async ({ page }) => {
+  await stub(page);
+  await page.route('**/api/v1/tournaments/bad-id', (route) =>
+    route.fulfill({
+      status: 422,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        error: {
+          code: 'INVALID_IDENTIFIER',
+          message: 'El identificador no es válido.',
+          details: [],
+        },
+      }),
+    }),
+  );
+  await page.goto('/torneos/bad-id');
+  await expect(page.getByText(/No se pudo consultar el torneo/)).toBeVisible();
+  await expect(
+    page.getByText('Revisa la configuración. No se pudo guardar con estos datos.'),
+  ).toHaveCount(0);
+});
+
+test('navegación: volver de un partido conserva la sección y el filtro', async ({ page }) => {
+  await stub(page);
+  await openTournament(page);
+  await segment(page, 'Partidos').click();
+  await segment(page, 'Finalizados').click();
+  await page.locator('fc-matches-section button').first().click();
+  await expect(page).toHaveURL(/\/partidos\//);
+  const back = page.locator('app-match-detail-page:visible').getByRole('link', { name: 'Volver' });
+  await expect(back).toHaveAttribute('href', /\/torneos\/[^?]+\?ver=partidos$/);
+  await back.click();
+  await expect(page).toHaveURL(new RegExp(`/torneos/${uuid(900)}\\?ver=partidos$`));
+  await expect(segment(page, 'Partidos')).toHaveClass(/segment-button-checked/);
+  await expect(segment(page, 'Finalizados')).toHaveClass(/segment-button-checked/);
+  await expect(
+    page.getByText('Revisa la configuración. No se pudo guardar con estos datos.'),
+  ).toHaveCount(0);
+
+  await page.locator('fc-matches-section button').first().click();
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`/torneos/${uuid(900)}\\?ver=partidos$`));
+  await expect(segment(page, 'Finalizados')).toHaveClass(/segment-button-checked/);
+});
+
+test('navegación: volver del cuadro conserva la sección', async ({ page }) => {
+  await stub(page, { mode: 'knockout' });
+  await openTournament(page);
+  await segment(page, 'Cuadro').click();
+  await page.locator('fc-bracket-tie button').first().click();
+  await expect(page).toHaveURL(/\/partidos\//);
+  const back = page.locator('app-match-detail-page:visible').getByRole('link', { name: 'Volver' });
+  await expect(back).toHaveAttribute('href', /\/torneos\/[^?]+\?ver=competicion$/);
+  await back.click();
+  await expect(page).toHaveURL(new RegExp(`/torneos/${uuid(900)}\\?ver=competicion$`));
+  await expect(segment(page, 'Cuadro')).toHaveClass(/segment-button-checked/);
+});
+
 test('listado: crear junto al título y navegación Web sin duplicar acciones', async ({ page }) => {
   await stub(page);
   await page.goto('/torneos');
