@@ -598,8 +598,8 @@ export class PrototypeStore {
     return (
       this.role() === 'organizer' &&
       t.status === 'open' &&
-      t.format === 'knockout' &&
-      t.participants.length >= 8
+      t.participants.length >= 8 &&
+      t.participants.length <= t.maxParticipants
     );
   }
 

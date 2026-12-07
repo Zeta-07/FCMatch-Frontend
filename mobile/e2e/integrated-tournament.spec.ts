@@ -938,6 +938,8 @@ test('grupos: la distribución manual oculta el sorteo y conserva el borrador', 
   await expect(page.getByText(/Toca un jugador y luego otro/)).toBeVisible();
   await page.getByRole('button', { name: 'Cancelar' }).click();
   await expect(page.getByRole('button', { name: 'Sortear grupos' })).toBeVisible();
+  await segment(page, 'Gestión').click();
+  await expect(page.getByText('Listo para iniciar')).toBeVisible();
 });
 
 test('resumen finalizado: campeón real sin estadísticas ni compartir incompletos', async ({
