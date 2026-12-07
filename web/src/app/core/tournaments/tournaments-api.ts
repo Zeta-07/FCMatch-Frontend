@@ -20,7 +20,6 @@ import type {
   GroupStageView,
   GroupVersionRequest,
   SetTournamentGroupsRequest,
-  ValidateGroupSeedingRequest,
 } from '../api/types.gen';
 
 export function tournamentError(error: unknown): string {
@@ -116,11 +115,21 @@ export class TournamentsApi {
       ),
     );
   }
-  remove(id: string, memberId: string, reason: TournamentRemovalRequest['reason']) {
+  remove(
+    id: string,
+    memberId: string,
+    reason: TournamentRemovalRequest['reason'],
+    explanation?: string,
+  ) {
+    const body: TournamentRemovalRequest = {
+      reason,
+      confirm: true,
+      ...(explanation === undefined ? {} : { explanation }),
+    };
     return firstValueFrom(
       this.http.post<TournamentMember>(
         `${this.path(id)}/members/${encodeURIComponent(memberId)}/removal`,
-        { reason, confirm: true },
+        body,
         this.options(),
       ),
     );
@@ -172,15 +181,6 @@ export class TournamentsApi {
   setGroups(id: string, body: SetTournamentGroupsRequest) {
     return firstValueFrom(
       this.http.put<GroupStageView>(`${this.path(id)}/groups`, body, this.options()),
-    );
-  }
-  validateGroupSeeding(id: string, body: ValidateGroupSeedingRequest) {
-    return firstValueFrom(
-      this.http.post<GroupStageView>(
-        `${this.path(id)}/groups/validate-seeding`,
-        body,
-        this.options(),
-      ),
     );
   }
   spectatorStandings(code: string) {
