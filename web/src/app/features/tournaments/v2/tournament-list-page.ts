@@ -6,6 +6,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import type { OnDestroy } from '@angular/core';
 import { Router } from '@angular/router';
 import { IonButton } from '@ionic/angular/ion-button';
 import { IonIcon } from '@ionic/angular/ion-icon';
@@ -26,6 +27,7 @@ import {
 import { Emblem } from '../../../shared/proto/emblem';
 import { Pager } from '../../../shared/proto/pager';
 import { StatusPill } from '../../../shared/proto/status-pill';
+import { PollingSession } from '../../../core/sync/polling';
 import { PageFrame } from '../../../shared/identity/page-frame';
 
 type Filter = 'all' | 'live' | 'open' | 'draft' | 'history';
@@ -128,13 +130,15 @@ type Filter = 'all' | 'live' | 'open' | 'draft' | 'history';
     </div>
   </fc-page-frame>`,
 })
-export class TournamentListPage {
+export class TournamentListPage implements OnDestroy {
   readonly store = inject(PrototypeStore);
   private readonly router = inject(Router);
   readonly filter = signal<Filter>('all');
   readonly page = signal(1);
   readonly flag = flagOutline;
   readonly chevron = chevronForwardOutline;
+  private poller: PollingSession | undefined;
+  private viewActive = false;
 
   readonly filtered = computed(() => {
     const list = this.store.tournaments();
@@ -161,6 +165,10 @@ export class TournamentListPage {
     effect(() => {
       const ids = this.visible().map((item) => item.id);
       if (ids.length) void this.store.ensureSummaries(ids);
+    });
+    effect(() => {
+      const max = Math.max(1, Math.ceil(this.filtered().length / 4));
+      if (this.page() > max) this.page.set(max);
     });
   }
 
@@ -207,7 +215,37 @@ export class TournamentListPage {
   }
 
   ionViewWillEnter(): void {
-    void this.store.loadList();
+    this.viewActive = true;
+    void this.store.loadList().then(() => {
+      if (this.viewActive) this.startPolling();
+    });
+  }
+
+  ionViewWillLeave(): void {
+    this.viewActive = false;
+    this.stopPolling();
+  }
+
+  ngOnDestroy(): void {
+    this.viewActive = false;
+    this.stopPolling();
+  }
+
+  private startPolling(): void {
+    if (this.poller) return;
+    this.poller = new PollingSession({
+      intervalMs: 30_000,
+      task: async (isCurrent) => {
+        if (!isCurrent()) return;
+        await this.store.pollList();
+      },
+    });
+    this.poller.start();
+  }
+
+  private stopPolling(): void {
+    this.poller?.stop();
+    this.poller = undefined;
   }
 
   changeFilter(event: CustomEvent<{ value?: string | number | null }>): void {

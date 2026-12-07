@@ -134,6 +134,8 @@ export class PrototypeStore {
   private readonly ui = inject(UiService);
   private readonly loaded = new Map<string, TournamentBackend>();
   private readonly summaryRequests = new Set<string>();
+  private listFlight: Promise<void> | undefined;
+  private readonly tournamentFlights = new Map<string, Promise<TournamentVM | null>>();
 
   readonly role = signal<PrototypeRole>('participant');
   readonly tournaments = signal<TournamentVM[]>([]);
@@ -154,89 +156,146 @@ export class PrototypeStore {
     return this.loaded.get(id) ?? null;
   }
 
-  async loadList(): Promise<void> {
-    if (this.loading()) return;
-    this.loading.set(true);
-    this.error.set('');
+  async loadList(options: { silent?: boolean; throwOnError?: boolean } = {}): Promise<void> {
+    if (this.listFlight) return this.listFlight;
+    const silent = options.silent === true;
+    if (!silent) {
+      this.loading.set(true);
+      this.error.set('');
+    }
+    const request = (async () => {
+      try {
+        const items: TournamentDetail[] = [];
+        let page = 1;
+        let total = 0;
+        do {
+          const result = await this.api.list(page, 50);
+          items.push(...result.items);
+          total = result.total;
+          page++;
+        } while (items.length < total && page <= 10);
+        const mapped = items.map((detail) => {
+          const cached = this.loaded.get(detail.id);
+          const backend: TournamentBackend = cached
+            ? { ...cached, detail }
+            : {
+                detail,
+                members: [],
+                matches: [],
+                bracket: null,
+                standings: null,
+                groups: null,
+                schedule: null,
+              };
+          this.loaded.set(detail.id, backend);
+          return this.toVM(backend);
+        });
+        this.tournaments.set(mapped);
+        this.error.set('');
+      } catch (error) {
+        if (!silent) this.error.set(tournamentQueryError(error));
+        if (options.throwOnError) throw error;
+      } finally {
+        if (!silent) this.loading.set(false);
+      }
+    })();
+    this.listFlight = request;
     try {
-      const items: TournamentDetail[] = [];
-      let page = 1;
-      let total = 0;
-      do {
-        const result = await this.api.list(page, 50);
-        items.push(...result.items);
-        total = result.total;
-        page++;
-      } while (items.length < total && page <= 10);
-      const mapped = items.map((detail) => {
-        const cached = this.loaded.get(detail.id);
-        const backend: TournamentBackend = cached
-          ? { ...cached, detail }
-          : {
-              detail,
-              members: [],
-              matches: [],
-              bracket: null,
-              standings: null,
-              groups: null,
-              schedule: null,
-            };
-        this.loaded.set(detail.id, backend);
-        return this.toVM(backend);
-      });
-      this.tournaments.set(mapped);
-    } catch (error) {
-      this.error.set(tournamentQueryError(error));
+      await request;
     } finally {
-      this.loading.set(false);
+      this.listFlight = undefined;
     }
   }
 
   /** Carga (o recarga) un torneo con todos los datos que usan sus pantallas. */
-  async loadTournament(id: string): Promise<TournamentVM | null> {
-    this.loading.set(true);
-    this.error.set('');
+  async loadTournament(
+    id: string,
+    options: { silent?: boolean; throwOnError?: boolean } = {},
+  ): Promise<TournamentVM | null> {
+    const existing = this.tournamentFlights.get(id);
+    if (existing) return existing;
+    const silent = options.silent === true;
+    if (!silent) {
+      this.loading.set(true);
+      this.error.set('');
+    }
+    const request = (async (): Promise<TournamentVM | null> => {
+      try {
+        const detail = await this.api.get(id);
+        const [members, matches, bracket] = await Promise.all([
+          this.membersOf(id),
+          this.matchesOf(id),
+          this.matchesApi.bracket(id).catch(() => null),
+        ]);
+        const [standings, groups] = await Promise.all([
+          detail.format === 'league'
+            ? this.api.standings(id).catch(() => null)
+            : Promise.resolve(null),
+          detail.format === 'groups'
+            ? this.api.groups(id).catch(() => null)
+            : Promise.resolve(null),
+        ]);
+        const backend: TournamentBackend = {
+          detail,
+          members,
+          matches,
+          bracket,
+          standings,
+          groups,
+          schedule: null,
+        };
+        this.loaded.set(id, backend);
+        const vm = this.toVM(backend);
+        this.upsert(vm);
+        this.setRoleFromMembers(members);
+        this.error.set('');
+        return vm;
+      } catch (error) {
+        if (!silent) this.error.set(tournamentQueryError(error));
+        if (options.throwOnError) throw error;
+        return null;
+      } finally {
+        if (!silent) this.loading.set(false);
+      }
+    })();
+    this.tournamentFlights.set(id, request);
     try {
-      const detail = await this.api.get(id);
-      const [members, matches, bracket] = await Promise.all([
-        this.membersOf(id),
-        this.matchesOf(id),
-        this.matchesApi.bracket(id).catch(() => null),
-      ]);
-      const [standings, groups, schedule] = await Promise.all([
-        detail.format === 'league'
-          ? this.api.standings(id).catch(() => null)
-          : Promise.resolve(null),
-        detail.format === 'groups' ? this.api.groups(id).catch(() => null) : Promise.resolve(null),
-        detail.format === 'knockout'
-          ? Promise.resolve(null)
-          : this.api.schedule(id).catch(() => null),
-      ]);
-      const backend: TournamentBackend = {
-        detail,
-        members,
-        matches,
-        bracket,
-        standings,
-        groups,
-        schedule,
-      };
-      this.loaded.set(id, backend);
-      const vm = this.toVM(backend);
-      this.upsert(vm);
-      this.setRoleFromMembers(members);
-      return vm;
-    } catch (error) {
-      this.error.set(tournamentQueryError(error));
-      return null;
+      return await request;
     } finally {
-      this.loading.set(false);
+      this.tournamentFlights.delete(id);
     }
   }
 
-  async refresh(id: string): Promise<void> {
-    const vm = await this.loadTournament(id);
+  async refresh(id: string, options: { silent?: boolean } = {}): Promise<void> {
+    const vm = await this.loadTournament(id, options);
     if (vm) this.upsert(vm);
+  }
+
+  async refreshSilent(id: string): Promise<void> {
+    await this.refresh(id, { silent: true });
+  }
+
+  async pollTournament(id: string): Promise<void> {
+    await this.loadTournament(id, { silent: true, throwOnError: true });
+  }
+
+  async pollList(): Promise<void> {
+    await this.loadList({ silent: true, throwOnError: true });
+  }
+
+  /** Aplica un detalle de partido fresco sin descargar el torneo completo. */
+  applyMatchDetail(detail: MatchDetail): TournamentVM | null {
+    const backend = this.loaded.get(detail.tournamentId);
+    if (!backend) return null;
+    const index = backend.matches.findIndex((match) => match.id === detail.id);
+    if (index < 0) return null;
+    const matches = [...backend.matches];
+    matches[index] = { ...matches[index], ...detail };
+    const next: TournamentBackend = { ...backend, matches };
+    this.loaded.set(detail.tournamentId, next);
+    const vm = this.toVM(next);
+    this.upsert(vm);
+    return vm;
   }
 
   private upsert(vm: TournamentVM): void {

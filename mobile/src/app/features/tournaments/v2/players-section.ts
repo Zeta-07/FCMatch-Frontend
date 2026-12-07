@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import type { OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { IonButton } from '@ionic/angular/ion-button';
@@ -220,6 +228,13 @@ export class PlayersSection implements OnInit {
     const start = (this.page() - 1) * 4;
     return this.sorted().slice(start, start + 4);
   });
+
+  constructor() {
+    effect(() => {
+      const max = Math.max(1, Math.ceil(this.sorted().length / 4));
+      if (this.page() > max) this.page.set(max);
+    });
+  }
 
   readonly canManage = computed(
     () =>

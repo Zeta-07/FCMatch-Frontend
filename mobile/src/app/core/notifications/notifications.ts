@@ -4,6 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Session } from '../session/session';
 import { NotificationsApi, type NotificationFilter } from './notifications-api';
 import type { Notification } from '../api/types.gen';
+import { PollingSession } from '../sync/polling';
 
 export function notificationLabel(type: Notification['type']): string {
   const labels: Record<Notification['type'], string> = {
@@ -46,6 +47,14 @@ export class Notifications {
   private readonly readAvailable = signal(false);
   private countFlight: Promise<void> | undefined;
   private countSequence = 0;
+  private pagesLoaded = 0;
+  private readonly countPoller = new PollingSession({
+    intervalMs: 30_000,
+    task: async () => {
+      if (!this.session.authenticated()) return;
+      await this.refreshCount();
+    },
+  });
   private readonly current = computed(
     () => this.session.authenticated() && this.epoch() === this.session.revision(),
   );
@@ -72,7 +81,12 @@ export class Notifications {
       const authenticated = this.session.authenticated();
       untracked(() => {
         this.synchronize();
-        if (authenticated) void this.refreshCount();
+        if (authenticated) {
+          this.countPoller.start();
+          void this.refreshCount();
+        } else {
+          this.countPoller.stop();
+        }
       });
     });
   }
@@ -90,6 +104,7 @@ export class Notifications {
     this.readAvailable.set(false);
     this.nextCursor.set(null);
     this.filter.set('all');
+    this.pagesLoaded = 0;
     this.error.set('');
     this.message.set('');
     this.loading.set(false);
@@ -148,6 +163,7 @@ export class Notifications {
       this.rows.set(page.items);
       this.nextCursor.set(page.nextCursor);
       this.readAvailable.set(Boolean(readPage?.items.length));
+      this.pagesLoaded = 1;
     } catch (error) {
       if (this.valid(revision, generation)) this.error.set(notificationError(error));
     } finally {
@@ -163,6 +179,38 @@ export class Notifications {
     await this.refresh();
   }
 
+  /**
+   * Refresco silencioso de la bandeja visible: conserva filtro, páginas ya
+   * cargadas y scroll. Solo la primera página se sustituye cuando el usuario
+   * no ha paginado; con más páginas se combinan por identificador.
+   */
+  async pollInbox(): Promise<void> {
+    this.synchronize();
+    if (!this.session.authenticated() || this.busy() || this.loading() || this.loadingMore())
+      return;
+    const revision = this.session.revision();
+    const generation = this.generation;
+    const [page, , readPage] = await Promise.all([
+      this.api.list(this.filter()),
+      this.refreshCount(),
+      this.api.list('read', undefined, 1).catch(() => null),
+    ]);
+    if (!this.valid(revision, generation)) return;
+    const existing = this.rows();
+    if (this.pagesLoaded <= 1) {
+      this.rows.set(page.items);
+      this.nextCursor.set(page.nextCursor);
+      if (page.items.length) this.pagesLoaded = 1;
+    } else {
+      const fresh = new Map(page.items.map((item) => [item.id, item]));
+      const existingIds = new Set(existing.map((item) => item.id));
+      const merged = existing.map((item) => fresh.get(item.id) ?? item);
+      const added = page.items.filter((item) => !existingIds.has(item.id));
+      this.rows.set([...added, ...merged]);
+    }
+    this.readAvailable.set(Boolean(readPage?.items.length));
+  }
+
   async loadMore() {
     const cursor = this.nextCursor();
     if (!cursor || this.loading() || this.loadingMore() || this.busy()) return;
@@ -176,6 +224,7 @@ export class Notifications {
       const ids = new Set(this.rows().map((item) => item.id));
       this.rows.update((rows) => [...rows, ...page.items.filter((item) => !ids.has(item.id))]);
       this.nextCursor.set(page.nextCursor);
+      this.pagesLoaded += 1;
     } catch (error) {
       if (this.valid(revision, generation)) this.error.set(notificationError(error));
     } finally {
@@ -209,6 +258,7 @@ export class Notifications {
       this.rows.set(page.items);
       this.nextCursor.set(page.nextCursor);
       this.readAvailable.set(Boolean(readPage?.items.length));
+      this.pagesLoaded = 1;
       this.message.set(success);
       return true;
     } catch (error) {

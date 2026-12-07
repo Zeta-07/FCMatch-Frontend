@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
+import type { OnDestroy } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { ActionSheetController } from '@ionic/angular/action-sheet-controller';
@@ -48,6 +56,7 @@ import {
   playerName,
 } from '../../../core/proto/selectors';
 import { UiService } from '../../../core/proto/ui';
+import { PollingSession } from '../../../core/sync/polling';
 import { Avatar } from '../../../shared/proto/avatar';
 import { StatusPill } from '../../../shared/proto/status-pill';
 
@@ -303,6 +312,11 @@ interface MatchAction {
             <ion-content>
               <div class="score-form">
                 <p class="meta">{{ scoreHint() }}</p>
+                @if (remoteConflict()) {
+                  <p class="field-error" role="alert">
+                    <ion-icon [icon]="alert" aria-hidden="true" />{{ remoteConflictMessage() }}
+                  </p>
+                }
                 <div class="score-input-row">
                   <span class="score-input-row__name">{{ name(m.homeId) }}</span>
                   <div class="score-stepper">
@@ -425,7 +439,9 @@ interface MatchAction {
               <ion-button fill="clear" class="quiet-action" (click)="scoreOpen.set(false)">
                 Volver
               </ion-button>
-              <ion-button class="action" (click)="submitScore()">{{ submitLabel() }}</ion-button>
+              <ion-button class="action" [disabled]="remoteConflict()" (click)="submitScore()">{{
+                submitLabel()
+              }}</ion-button>
             </ion-footer>
           </ng-template>
         </ion-modal>
@@ -478,6 +494,11 @@ interface MatchAction {
                     Describe el marcador correcto o el problema con la captura. Máximo 500
                     caracteres.
                   </p>
+                  @if (remoteConflict()) {
+                    <p class="field-error" role="alert">
+                      <ion-icon [icon]="alert" aria-hidden="true" />{{ remoteConflictMessage() }}
+                    </p>
+                  }
                   @if (disputeError()) {
                     <p id="dispute-error" class="field-error" role="alert">
                       <ion-icon [icon]="alert" aria-hidden="true" />Escribe un motivo para enviar la
@@ -498,7 +519,11 @@ interface MatchAction {
               <ion-button fill="clear" class="quiet-action" (click)="closeDispute()">
                 Volver
               </ion-button>
-              <ion-button class="danger-solid" (click)="submitDispute()">
+              <ion-button
+                class="danger-solid"
+                [disabled]="remoteConflict()"
+                (click)="submitDispute()"
+              >
                 <ion-icon slot="start" [icon]="chat" aria-hidden="true" />Enviar disputa
               </ion-button>
             </ion-footer>
@@ -593,7 +618,7 @@ interface MatchAction {
       </ion-content>
     }`,
 })
-export class MatchDetailPage {
+export class MatchDetailPage implements OnDestroy {
   private readonly store = inject(PrototypeStore);
   private readonly route = inject(ActivatedRoute);
   private readonly ui = inject(UiService);
@@ -613,11 +638,23 @@ export class MatchDetailPage {
   readonly match = computed(() => {
     const base = this.tournament()?.matches.find((item) => item.id === this.matchId) ?? null;
     if (!base) return null;
-    const report = this.detail()?.report;
-    if (report && (base.status === 'reported' || base.status === 'disputed')) {
-      return { ...base, homeGoals: report.homeScore, awayGoals: report.awayScore };
+    const fresh = this.detail();
+    if (!fresh || fresh.id !== base.id) return base;
+    if (fresh.status === 'reported' || fresh.status === 'disputed') {
+      const report = fresh.report;
+      return {
+        ...base,
+        status: fresh.status,
+        homeGoals: report?.homeScore ?? fresh.homeScore,
+        awayGoals: report?.awayScore ?? fresh.awayScore,
+      };
     }
-    return base;
+    return {
+      ...base,
+      status: fresh.status,
+      homeGoals: fresh.homeScore,
+      awayGoals: fresh.awayScore,
+    };
   });
   readonly report = computed(() => this.detail()?.report ?? null);
   private readonly origin = (() => {
@@ -662,6 +699,19 @@ export class MatchDetailPage {
   readonly evidenceLoaded = signal(false);
   readonly auditItems = signal<Array<{ id: string; title: string; detail: string }>>([]);
   readonly auditLoaded = signal(false);
+  readonly remoteConflict = signal(false);
+  readonly remoteConflictMessage = signal('');
+  private poller: PollingSession | undefined;
+  private viewActive = false;
+
+  constructor() {
+    effect(() => {
+      if (!this.scoreOpen() && !this.disputeOpen()) {
+        this.remoteConflict.set(false);
+        this.remoteConflictMessage.set('');
+      }
+    });
+  }
 
   readonly alert = alertCircleOutline;
   readonly camera = cameraOutline;
@@ -682,7 +732,59 @@ export class MatchDetailPage {
   readonly lock = lockClosedOutline;
 
   async ionViewWillEnter(): Promise<void> {
+    this.viewActive = true;
     await this.initialize();
+    if (this.viewActive) this.startPolling();
+  }
+
+  ionViewWillLeave(): void {
+    this.viewActive = false;
+    this.stopPolling();
+  }
+
+  ngOnDestroy(): void {
+    this.viewActive = false;
+    this.stopPolling();
+  }
+
+  private startPolling(): void {
+    if (this.poller) return;
+    this.poller = new PollingSession({
+      intervalMs: 10_000,
+      task: async (isCurrent) => {
+        const detail = await this.store.detail(this.matchId);
+        if (!isCurrent()) return;
+        this.applyRemoteDetail(detail);
+      },
+    });
+    this.poller.start();
+  }
+
+  private stopPolling(): void {
+    this.poller?.stop();
+    this.poller = undefined;
+  }
+
+  private applyRemoteDetail(next: MatchDetail): void {
+    const previous = this.detail();
+    const editing = this.scoreOpen() || this.disputeOpen();
+    const changed =
+      !previous ||
+      previous.status !== next.status ||
+      previous.report?.version !== next.report?.version ||
+      previous.homeScore !== next.homeScore ||
+      previous.awayScore !== next.awayScore ||
+      previous.dispute?.id !== next.dispute?.id;
+    this.detail.set(next);
+    this.tournamentId.set(next.tournamentId);
+    this.store.applyMatchDetail(next);
+    if (editing && changed) {
+      this.remoteConflict.set(true);
+      this.remoteConflictMessage.set(
+        'El partido cambió mientras editabas. Cierra este formulario y vuelve a abrirlo para revisar el estado actual.',
+      );
+    }
+    if (this.canViewEvidence() && !this.evidenceLoaded()) void this.loadEvidence();
   }
 
   private async initialize(): Promise<void> {
@@ -693,9 +795,13 @@ export class MatchDetailPage {
       const detail = await this.store.detail(this.matchId);
       this.detail.set(detail);
       this.tournamentId.set(detail.tournamentId);
-      if (!this.store.byId(detail.tournamentId))
+      if (this.store.byId(detail.tournamentId)) {
+        this.store.applyMatchDetail(detail);
+        void this.store.refreshSilent(detail.tournamentId);
+      } else {
         await this.store.loadTournament(detail.tournamentId);
-      if (this.canViewEvidence()) void this.loadEvidence();
+      }
+      if (this.canViewEvidence() && !this.evidenceLoaded()) void this.loadEvidence();
     } catch (error) {
       this.error.set(
         error instanceof Error && error.message ? error.message : 'No se pudo cargar el partido.',
@@ -1021,6 +1127,10 @@ export class MatchDetailPage {
   async submitScore(): Promise<void> {
     const m = this.match();
     if (!m) return;
+    if (this.remoteConflict()) {
+      this.scoreError.set(this.remoteConflictMessage());
+      return;
+    }
     if (m.status === 'blocked') {
       this.scoreError.set(
         'El partido está bloqueado. Se habilitará cuando se confirmen los partidos previos que lo alimentan.',
@@ -1127,6 +1237,7 @@ export class MatchDetailPage {
   }
 
   async submitDispute(): Promise<void> {
+    if (this.remoteConflict()) return;
     const m = this.match();
     const version = this.report()?.version;
     if (!m || !version) return;

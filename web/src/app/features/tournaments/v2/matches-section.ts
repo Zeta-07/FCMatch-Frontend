@@ -160,6 +160,10 @@ export class MatchesSection {
       this.chosen.set(null);
       this.page.set(1);
     });
+    effect(() => {
+      const max = Math.max(1, Math.ceil(this.filtered().length / 4));
+      if (this.page() > max) this.page.set(max);
+    });
   }
 
   changeFilter(event: CustomEvent<{ value?: string | number | null }>): void {

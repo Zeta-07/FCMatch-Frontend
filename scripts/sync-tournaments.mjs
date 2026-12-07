@@ -15,6 +15,7 @@ const files = [
   'core/proto/models.ts',
   'core/proto/selectors.ts',
   'core/proto/ui.ts',
+  'core/sync/polling.ts',
   'core/tournaments/tournaments-api.ts',
   'core/tournaments/tournaments-store.ts',
   'shared/proto/avatar.ts',

@@ -8,6 +8,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import type { OnDestroy } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { IonButton } from '@ionic/angular/ion-button';
@@ -27,6 +28,7 @@ import {
 } from '../../../core/proto/selectors';
 import { Emblem } from '../../../shared/proto/emblem';
 import { StatusPill } from '../../../shared/proto/status-pill';
+import { PollingSession } from '../../../core/sync/polling';
 import { PageFrame } from '../../../shared/identity/page-frame';
 import { AdminSection } from './admin-section';
 import { BracketSection } from './bracket-section';
@@ -201,7 +203,7 @@ type MatchFocus = 'all' | 'disputed';
       </fc-page-frame>
     }`,
 })
-export class TournamentPage {
+export class TournamentPage implements OnDestroy {
   readonly store = inject(PrototypeStore);
   private readonly router = inject(Router);
   private readonly ui = inject(UiService);
@@ -210,6 +212,8 @@ export class TournamentPage {
   private readonly sectionScroller = viewChild<ElementRef<HTMLElement>>('sectionScroller');
   readonly sectionOverflow = signal(false);
   readonly sectionAtEnd = signal(true);
+  private poller: PollingSession | undefined;
+  private viewActive = false;
 
   readonly id = this.route.snapshot.paramMap.get('id') ?? '';
   readonly error = computed(() => this.store.error());
@@ -264,7 +268,40 @@ export class TournamentPage {
   );
 
   ionViewWillEnter(): void {
-    void this.store.ensureProfile().then(() => this.store.loadTournament(this.id));
+    this.viewActive = true;
+    void this.store
+      .ensureProfile()
+      .then(() => this.store.loadTournament(this.id))
+      .then(() => {
+        if (this.viewActive && this.store.byId(this.id)) this.startPolling();
+      });
+  }
+
+  ionViewWillLeave(): void {
+    this.viewActive = false;
+    this.stopPolling();
+  }
+
+  ngOnDestroy(): void {
+    this.viewActive = false;
+    this.stopPolling();
+  }
+
+  private startPolling(): void {
+    if (this.poller) return;
+    this.poller = new PollingSession({
+      intervalMs: 15_000,
+      task: async (isCurrent) => {
+        if (!isCurrent()) return;
+        await this.store.pollTournament(this.id);
+      },
+    });
+    this.poller.start();
+  }
+
+  private stopPolling(): void {
+    this.poller?.stop();
+    this.poller = undefined;
   }
 
   async ionViewDidEnter(): Promise<void> {

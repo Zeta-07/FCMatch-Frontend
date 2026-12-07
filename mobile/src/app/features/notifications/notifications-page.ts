@@ -9,7 +9,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import type { OnInit } from '@angular/core';
+import type { OnDestroy, OnInit } from '@angular/core';
 import { AlertController } from '@ionic/angular/alert-controller';
 import { IonButton } from '@ionic/angular/ion-button';
 import { IonIcon } from '@ionic/angular/ion-icon';
@@ -21,6 +21,7 @@ import { notificationsOutline, refreshOutline } from 'ionicons/icons';
 import { Notifications, notificationLabel } from '../../core/notifications/notifications';
 import { Session } from '../../core/session/session';
 import type { Notification } from '../../core/api/types.gen';
+import { PollingSession } from '../../core/sync/polling';
 import { AccessiblePage } from '../../shared/identity/accessible-page';
 import { Feedback } from '../../shared/identity/feedback';
 import { PageFrame } from '../../shared/identity/page-frame';
@@ -178,9 +179,10 @@ import { PageFrame } from '../../shared/identity/page-frame';
     </fc-page-frame>
   }`,
 })
-export class NotificationsPage extends AccessiblePage implements OnInit {
+export class NotificationsPage extends AccessiblePage implements OnInit, OnDestroy {
   private entered = false;
   private active = true;
+  private poller: PollingSession | undefined;
   readonly visible = signal(true);
   private readonly changeDetector = inject(ChangeDetectorRef);
   private dismissAlert: (() => Promise<boolean>) | undefined;
@@ -225,11 +227,13 @@ export class NotificationsPage extends AccessiblePage implements OnInit {
     this.changeDetector.detectChanges();
     if (this.entered) void this.notifications.refresh();
     this.entered = true;
+    this.startPolling();
   }
 
   ionViewWillLeave() {
     this.active = false;
     this.visible.set(false);
+    this.stopPolling();
     // Ionic detaches cached views from change detection. Remove private DOM
     // before detachment, rather than waiting for a later logout signal.
     this.changeDetector.detectChanges();
@@ -237,7 +241,29 @@ export class NotificationsPage extends AccessiblePage implements OnInit {
 
   ionViewDidLeave() {
     this.active = false;
+    this.stopPolling();
     void this.dismissAlert?.();
+  }
+
+  ngOnDestroy() {
+    this.stopPolling();
+  }
+
+  private startPolling() {
+    if (this.poller) return;
+    this.poller = new PollingSession({
+      intervalMs: 15_000,
+      task: async (isCurrent) => {
+        if (!isCurrent() || !this.active) return;
+        await this.notifications.pollInbox();
+      },
+    });
+    this.poller.start();
+  }
+
+  private stopPolling() {
+    this.poller?.stop();
+    this.poller = undefined;
   }
 
   changeFilter(value: unknown) {
