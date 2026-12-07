@@ -483,6 +483,17 @@ export class PrototypeStore {
       (match) => match.status !== 'cancelled' && match.status !== 'wo',
     ).length;
     const confirmedMatches = matches.filter((match) => match.status === 'confirmed').length;
+    const records: Record<string, { pj: number; g: number }> = {};
+    for (const match of mappedMatches) {
+      if (match.status !== 'confirmed' || match.homeGoals === null || match.awayGoals === null)
+        continue;
+      const home = (records[match.homeId] ??= { pj: 0, g: 0 });
+      const away = (records[match.awayId] ??= { pj: 0, g: 0 });
+      home.pj += 1;
+      away.pj += 1;
+      if (match.homeGoals > match.awayGoals) home.g += 1;
+      else if (match.awayGoals > match.homeGoals) away.g += 1;
+    }
     const championId = bracket?.championPublicId ?? null;
     const runnerUpId = bracket?.runnerUpPublicId ?? null;
     return {
@@ -527,7 +538,7 @@ export class PrototypeStore {
         detail.status === 'draft' ||
         detail.status === 'open' ||
         detail.status === 'cancelled',
-      records: Object.fromEntries(rows.map((row) => [row.playerId, { pj: row.pj, g: row.g }])),
+      records,
       needsRedistribution: groups?.needsRedistribution ?? false,
       groupStatus: groups?.status ?? null,
     };
