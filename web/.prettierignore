@@ -6,3 +6,5 @@ src/app/core/api/types.gen.ts
 test-results
 playwright-report
 public/config.json
+
+.playwright-cli

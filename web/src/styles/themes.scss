@@ -1,34 +1,41 @@
 :root,
 :root[data-theme='dark'] {
-  --bg-primary: #0b0f19;
-  --bg-surface: #1e2430;
+  --bg-primary: #18212d;
+  --bg-surface: #253141;
+  --bg-elevated: #2c3a4d;
+  --bg-subtle: #1d2836;
   --color-primary: #00ff87;
   --color-secondary: #3b82f6;
-  --text-primary: #f9fafb;
+  --text-primary: #f1f5f9;
   --status-success: #10b981;
   --status-warning: #f59e0b;
   --status-danger: #ef4444;
   --status-locked: #6b7280;
-  --text-secondary: #cbd5e1;
-  --border-color: #64748b;
-  --color-on-primary: #0b0f19;
+  --text-secondary: #b8c5d4;
+  --border-color: #8299b1;
+  --border-subtle: #364456;
+  --color-on-primary: #0b1220;
+  --color-on-danger: #ffffff;
+  --danger-solid: #c93b41;
   --focus-color: #00ff87;
   --button-background: #00ff87;
   --bg-transparent: transparent;
-  --bg-subtle: #141b27;
-  --border-subtle: #3c4656;
   --nav-active: #00ff87;
-  --action-danger: #ff8585;
-  --arena-hero-base: #0b0f19;
-  --arena-hero-ink: #f9fafb;
-  --arena-hero-muted: #cbd5e1;
-  --arena-shadow: 0 12px 38px #0000001a;
+  --action-danger: #ff9b9b;
+  --arena-hero-base: #18212d;
+  --arena-hero-ink: #f1f5f9;
+  --arena-hero-muted: #b8c5d4;
+  --arena-shadow: 0 14px 42px #0000003d;
+  --ion-text-color-rgb: 241, 245, 249;
+  --ion-background-color-rgb: 24, 33, 45;
   color-scheme: dark;
 }
 
 :root[data-theme='light'] {
   --bg-primary: #f3f4f6;
   --bg-surface: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-subtle: #f1f5f9;
   --color-primary: #059669;
   --color-secondary: #2563eb;
   --text-primary: #111827;
@@ -38,18 +45,21 @@
   --status-locked: #6b7280;
   --text-secondary: #475569;
   --border-color: #64748b;
+  --border-subtle: #cbd5e1;
   --color-on-primary: #ffffff;
+  --color-on-danger: #ffffff;
+  --danger-solid: #dc2626;
   --focus-color: #2563eb;
   --button-background: #047857;
   --bg-transparent: transparent;
-  --bg-subtle: #f1f5f9;
-  --border-subtle: #cbd5e1;
   --nav-active: #047857;
   --action-danger: #b91c1c;
   --arena-hero-base: #111827;
   --arena-hero-ink: #ffffff;
   --arena-hero-muted: #dbe0e7;
   --arena-shadow: 0 12px 38px #1118270d;
+  --ion-text-color-rgb: 17, 24, 39;
+  --ion-background-color-rgb: 243, 244, 246;
   color-scheme: light;
 }
 
@@ -57,7 +67,8 @@
   --arena-radius-panel: 1.5rem;
   --arena-radius-control: 1rem;
   --arena-action: var(--nav-active);
-  --arena-input-surface: color-mix(in srgb, var(--bg-primary) 70%, var(--bg-surface));
+  --arena-input-surface: color-mix(in srgb, var(--bg-primary) 55%, var(--bg-surface));
+  --arena-header-surface: color-mix(in srgb, var(--bg-primary) 76%, var(--bg-surface));
   --arena-surface: linear-gradient(145deg, var(--bg-surface), var(--bg-subtle));
   --arena-identity-surface:
     radial-gradient(
@@ -77,11 +88,13 @@
       color-mix(in srgb, var(--color-secondary) 12%, var(--arena-hero-base)),
       var(--arena-hero-base)
     );
-  --ion-font-family: system-ui, sans-serif;
+  --font-body: 'Manrope Variable', system-ui, sans-serif;
+  --font-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --ion-font-family: var(--font-body);
   --ion-background-color: var(--bg-primary);
   --ion-text-color: var(--text-primary);
   --ion-card-background: var(--bg-surface);
-  --ion-toolbar-background: var(--bg-surface);
+  --ion-toolbar-background: var(--arena-header-surface);
   --ion-toolbar-color: var(--text-primary);
   --ion-item-background: var(--bg-surface);
   --ion-border-color: var(--border-color);
@@ -97,16 +110,16 @@
   // Ionic overlays (alert/action-sheet/popover) resolve most surfaces, labels,
   // borders and pressed states from its internal step scale. Without the full
   // scale, dark mode fell back to light-mode greys and options became invisible.
-  --ion-overlay-background-color: var(--bg-surface);
+  --ion-overlay-background-color: var(--bg-elevated);
   --ion-color-step-50: var(--bg-surface);
-  --ion-color-step-100: color-mix(in srgb, var(--text-primary) 8%, var(--bg-surface));
-  --ion-color-step-150: var(--border-color);
-  --ion-color-step-200: color-mix(in srgb, var(--text-primary) 14%, var(--bg-surface));
-  --ion-color-step-250: color-mix(in srgb, var(--text-primary) 18%, var(--bg-surface));
+  --ion-color-step-100: color-mix(in srgb, var(--text-primary) 6%, var(--bg-elevated));
+  --ion-color-step-150: var(--border-subtle);
+  --ion-color-step-200: color-mix(in srgb, var(--text-primary) 12%, var(--bg-elevated));
+  --ion-color-step-250: color-mix(in srgb, var(--text-primary) 16%, var(--bg-elevated));
   --ion-color-step-300: var(--border-color);
-  --ion-color-step-350: color-mix(in srgb, var(--text-primary) 26%, var(--bg-surface));
+  --ion-color-step-350: color-mix(in srgb, var(--text-primary) 24%, var(--bg-elevated));
   --ion-color-step-400: var(--text-secondary);
-  --ion-color-step-450: color-mix(in srgb, var(--text-primary) 36%, var(--bg-surface));
+  --ion-color-step-450: color-mix(in srgb, var(--text-primary) 34%, var(--bg-elevated));
   --ion-color-step-500: var(--text-secondary);
   --ion-color-step-550: var(--text-secondary);
   --ion-color-step-600: var(--text-secondary);
