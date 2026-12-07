@@ -49,6 +49,22 @@ Recorridos reales con Backend `437d935`:
 
 Capturas: `docs/revision-b3/` (Web, escritorio/tablet/móvil, ambos temas) y `docs/revision-b4/` (AdminWeb).
 
+## Commits locales
+
+FCMatch-Frontend:
+
+- `b4a12d2` feat(web): reutilizar el núcleo móvil de torneos
+- `e5a36b5` feat(web): adaptar torneos al shell de escritorio
+- `67049ff` test(web): cubrir torneos B3 y layout responsive
+- `2659b15` feat(design): unificar tema, tipografías y controles tri-cliente
+- `d2b565f` docs: documentar B3/B4 y capturas de revisión
+- `27cec5a` test(identity): alinear expectativa del listado Web/móvil
+- `79d0f41` fix: calcular el récord de jugadores desde partidos confirmados
+
+FCMatch-AdminWeb:
+
+- `3d98b5d` chore: sincronizar sistema visual B4
+
 ## Pendientes reales
 
 - La batería integral de regresión queda reservada para B5.
