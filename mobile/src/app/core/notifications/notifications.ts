@@ -13,6 +13,7 @@ export function notificationLabel(type: Notification['type']): string {
     match_disputed: 'Un partido requiere revisión',
     round_started: 'Comenzó una nueva jornada',
     phase_started: 'Comenzó una nueva fase',
+    participation_ended: 'Cambió la participación en un torneo',
     friend_request: 'Tienes una solicitud de amistad',
     tournament_invitation: 'Tienes una invitación a un torneo',
   };

@@ -105,11 +105,11 @@ interface TableBlock {
             <span class="meta meta--tight">Fase regular cerrada</span>
           </header>
           <p class="meta invite-note">
-            Los cruces se generarán al confirmarlos. Mientras el Backend no automatice este paso, la
-            organización debe validarlos.
+            El Backend está generando el cuadro automáticamente. No requiere aprobación de la
+            organización.
           </p>
-          <ion-button class="action" (click)="validate()" [disabled]="busy()">
-            <ion-icon slot="start" [icon]="check" aria-hidden="true" />Validar cruces
+          <ion-button fill="clear" class="quiet-action" (click)="refresh()" [disabled]="busy()">
+            Actualizar
           </ion-button>
         </section>
       }
@@ -340,28 +340,11 @@ export class StandingsSection {
     }
   }
 
-  async validate(): Promise<void> {
+  async refresh(): Promise<void> {
     const t = this.tournament();
-    const confirmed = await this.ui.confirm({
-      title: 'Validar cruces',
-      message: 'Se generará el cuadro eliminatorio con los clasificados.',
-      details: [
-        'La tabla de grupos queda congelada.',
-        'Los cruces y pases directos se crearán a ida y vuelta.',
-        'Este paso será automático cuando el Backend lo actualice.',
-      ],
-      confirmText: 'Validar cruces',
-      cancelText: 'Volver',
-      icon: this.check,
-      tone: 'primary',
-    });
-    if (!confirmed) return;
     this.busy.set(true);
     try {
-      await this.store.validateGroupSeeding(t.id);
-      void this.ui.notify('Cruces validados', 'success');
-    } catch (error) {
-      this.store.notifyError(error, 'No se pudieron validar los cruces.');
+      await this.store.refresh(t.id);
     } finally {
       this.busy.set(false);
     }

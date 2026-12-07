@@ -162,6 +162,7 @@ type MatchFocus = 'all' | 'disputed';
                 (goSection)="summarySection($event)"
                 (start)="start()"
                 (edit)="edit()"
+                (publish)="publish()"
               />
             }
             @case ('competicion') {
@@ -476,6 +477,31 @@ export class TournamentPage {
 
   edit(): void {
     void this.router.navigate(['/torneos', this.id, 'editar']);
+  }
+
+  async publish(): Promise<void> {
+    const t = this.tournament();
+    if (!t || t.status !== 'draft') return;
+    const confirmed = await this.ui.confirm({
+      title: 'Publicar el torneo',
+      message: 'El torneo pasará a Abierto y se habilitarán las inscripciones.',
+      details: [
+        'La configuración quedará visible para los jugadores con el enlace.',
+        'Podrás iniciar la competición cuando se alcance el mínimo.',
+        'Publicar no inicia el torneo.',
+      ],
+      confirmText: 'Publicar torneo',
+      cancelText: 'Volver',
+      icon: playOutline,
+      tone: 'primary',
+    });
+    if (!confirmed) return;
+    try {
+      await this.store.publish(this.id);
+      void this.ui.notify('Torneo publicado', 'success');
+    } catch (error) {
+      this.store.notifyError(error, 'No se pudo publicar el torneo.');
+    }
   }
 
   backToList(): void {

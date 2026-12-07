@@ -2,9 +2,19 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal } f
 import type { OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { IonButton } from '@ionic/angular/ion-button';
+import { IonButtons } from '@ionic/angular/ion-buttons';
+import { IonContent } from '@ionic/angular/ion-content';
+import { IonFooter } from '@ionic/angular/ion-footer';
+import { IonHeader } from '@ionic/angular/ion-header';
 import { IonIcon } from '@ionic/angular/ion-icon';
+import { IonModal } from '@ionic/angular/ion-modal';
+import { IonTextarea } from '@ionic/angular/ion-textarea';
+import { IonTitle } from '@ionic/angular/ion-title';
+import { IonToolbar } from '@ionic/angular/ion-toolbar';
 import { ActionSheetController } from '@ionic/angular/action-sheet-controller';
 import {
+  alertCircleOutline,
+  closeOutline,
   ellipsisHorizontal,
   logOutOutline,
   peopleOutline,
@@ -21,10 +31,30 @@ import { TournamentProfileReturn } from '../../../shared/identity/search-return'
 import { Avatar } from '../../../shared/proto/avatar';
 import { Pager } from '../../../shared/proto/pager';
 
+function normalizeExplanation(value: string): string {
+  return value
+    .replace(/\p{Cc}/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 @Component({
   selector: 'fc-players-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonButton, IonIcon, Avatar, Pager],
+  imports: [
+    IonButton,
+    IonButtons,
+    IonContent,
+    IonFooter,
+    IonHeader,
+    IonIcon,
+    IonModal,
+    IonTextarea,
+    IonTitle,
+    IonToolbar,
+    Avatar,
+    Pager,
+  ],
   template: `
     <ul class="player-list">
       @for (member of visible(); track member.id) {
@@ -69,6 +99,68 @@ import { Pager } from '../../../shared/proto/pager';
       label="jugadores"
       (pageChange)="page.set($event)"
     />
+
+    <ion-modal [isOpen]="expelOpen()" (didDismiss)="closeExpel()" class="expel-modal">
+      <ng-template>
+        <ion-header class="app-header">
+          <ion-toolbar class="app-toolbar">
+            <ion-title>Expulsar a {{ expelTarget()?.username ?? 'jugador' }}</ion-title>
+            <ion-buttons slot="end">
+              <ion-button
+                fill="clear"
+                class="icon-button"
+                (click)="closeExpel()"
+                aria-label="Cerrar"
+              >
+                <ion-icon slot="icon-only" [icon]="close" aria-hidden="true" />
+              </ion-button>
+            </ion-buttons>
+          </ion-toolbar>
+        </ion-header>
+        <ion-content>
+          <div class="page-body dispute-form">
+            <div class="dispute-context">
+              <p class="dispute-context__label">Expulsión del torneo</p>
+              <p class="meta">
+                Los resultados ya confirmados se conservan en el historial. Los partidos pendientes
+                se cancelan o se resuelven por W.O.; no se crean marcadores ficticios.
+              </p>
+            </div>
+            <div>
+              <h2 class="field-label">Explicación de la expulsión *</h2>
+              <ion-textarea
+                fill="outline"
+                [autoGrow]="true"
+                [counter]="true"
+                maxlength="500"
+                placeholder="Indica el motivo de la expulsión."
+                aria-label="Explicación de la expulsión"
+                [value]="expelText()"
+                [class.field-invalid]="expelError()"
+                [attr.aria-invalid]="expelError()"
+                [attr.aria-describedby]="expelError() ? 'expel-help expel-error' : 'expel-help'"
+                (ionInput)="onExpelInput($event)"
+                (ionBlur)="expelTouched.set(true)"
+              />
+              <p id="expel-help" class="field-help">
+                Entre 1 y 500 caracteres. Queda registrada en la auditoría del torneo.
+              </p>
+              @if (expelError()) {
+                <p id="expel-error" class="field-error" role="alert">
+                  <ion-icon [icon]="alert" aria-hidden="true" />{{ expelError() }}
+                </p>
+              }
+            </div>
+          </div>
+        </ion-content>
+        <ion-footer class="modal-footer">
+          <ion-button fill="clear" class="quiet-action" (click)="closeExpel()">Volver</ion-button>
+          <ion-button class="danger-solid" [disabled]="expelBusy()" (click)="submitExpel()">
+            <ion-icon slot="start" [icon]="trash" aria-hidden="true" />Expulsar del torneo
+          </ion-button>
+        </ion-footer>
+      </ng-template>
+    </ion-modal>
   `,
 })
 export class PlayersSection implements OnInit {
@@ -101,6 +193,20 @@ export class PlayersSection implements OnInit {
   readonly shield = shieldOutline;
   readonly trash = trashOutline;
   readonly leave = logOutOutline;
+  readonly close = closeOutline;
+  readonly alert = alertCircleOutline;
+  readonly expelOpen = signal(false);
+  readonly expelTarget = signal<Player | null>(null);
+  readonly expelText = signal('');
+  readonly expelTouched = signal(false);
+  readonly expelBusy = signal(false);
+  readonly expelError = computed(() => {
+    if (!this.expelTouched()) return '';
+    const text = normalizeExplanation(this.expelText());
+    if (!text) return 'Escribe una explicación para continuar.';
+    if (text.length > 500) return 'La explicación admite como máximo 500 caracteres.';
+    return '';
+  });
 
   readonly sorted = computed(() => {
     const t = this.tournament();
@@ -144,14 +250,20 @@ export class PlayersSection implements OnInit {
   }
 
   recordLabel(member: Player): string {
-    if (member.status && member.status !== 'active') return 'Sin registro activo';
+    if (!this.isActive(member)) return 'Sin registro activo';
     const record = this.tournament().records[member.id];
     return record ? `${record.pj} PJ · ${record.g} G` : 'Sin partidos';
   }
 
+  isActive(member: Player): boolean {
+    return member.participationStatus
+      ? member.participationStatus === 'active' && member.status === 'active'
+      : member.status === 'active';
+  }
+
   canWithdraw(member: Player): boolean {
     if (member.id !== this.sessionPlayerId()) return false;
-    if (member.status !== 'active') return false;
+    if (!this.isActive(member)) return false;
     return !['finished', 'cancelled'].includes(this.tournament().status);
   }
 
@@ -162,17 +274,23 @@ export class PlayersSection implements OnInit {
       icon?: string;
     }> = [{ text: 'Ver perfil', role: 'profile', icon: this.personIcon }];
 
-    if (
-      this.canManage() &&
-      member.id !== this.tournament().organizerId &&
-      member.status === 'active'
-    ) {
-      buttons.push({
-        text: this.isCollaborator(member) ? 'Quitar colaborador' : 'Hacer colaborador',
-        role: this.isCollaborator(member) ? 'remove-collaborator' : 'add-collaborator',
-        icon: this.people,
-      });
-      if (this.canExpel()) {
+    const active = this.isActive(member);
+    if (this.canManage() && member.id !== this.tournament().organizerId) {
+      const collaborator = this.isCollaborator(member);
+      if (collaborator) {
+        buttons.push({
+          text: 'Quitar colaborador',
+          role: 'remove-collaborator',
+          icon: this.people,
+        });
+      } else if (active) {
+        buttons.push({
+          text: 'Hacer colaborador',
+          role: 'add-collaborator',
+          icon: this.people,
+        });
+      }
+      if (active && this.canExpel()) {
         buttons.push({
           text: 'Expulsar del torneo',
           role: 'expel',
@@ -194,7 +312,7 @@ export class PlayersSection implements OnInit {
     if (role === 'profile') this.viewProfile(member);
     else if (role === 'add-collaborator') this.addCollaborator(member);
     else if (role === 'remove-collaborator') await this.removeCollaborator(member);
-    else if (role === 'expel') await this.expel(member);
+    else if (role === 'expel') this.openExpel(member);
     else if (role === 'withdraw') await this.withdraw();
   }
 
@@ -229,8 +347,8 @@ export class PlayersSection implements OnInit {
       message: `${member.username} dejará de ser colaborador del torneo.`,
       details: [
         'Perderá el acceso a la gestión de partidos y a las evidencias.',
-        'Seguirá participando como jugador si mantiene su inscripción.',
-        'Podrás volver a asignarle el apoyo más adelante.',
+        'Su participación como jugador no cambia.',
+        'Si está retirado, necesitará volver a inscribirse para recibir el apoyo de nuevo.',
       ],
       confirmText: 'Quitar colaborador',
       cancelText: 'Volver',
@@ -246,28 +364,42 @@ export class PlayersSection implements OnInit {
     }
   }
 
-  async expel(member: Player): Promise<void> {
-    const confirmed = await this.ui.confirm({
-      title: `Expulsar a ${member.username}`,
-      message: `${member.username} saldrá de la lista de participantes.`,
-      details: [
-        'Motivo registrado: expulsión del torneo.',
-        'Los resultados ya confirmados se conservan en el historial.',
-        'Los partidos pendientes se cancelan o se resuelven por W.O.; no se crean marcadores ficticios.',
-        'Si era colaborador, también perderá ese apoyo.',
-      ],
-      confirmText: 'Expulsar del torneo',
-      cancelText: 'Volver',
-      icon: this.trash,
-      tone: 'danger',
-      irreversible: true,
-    });
-    if (!confirmed) return;
+  openExpel(member: Player): void {
+    this.expelTarget.set(member);
+    this.expelText.set('');
+    this.expelTouched.set(false);
+    this.expelBusy.set(false);
+    this.expelOpen.set(true);
+  }
+
+  onExpelInput(event: CustomEvent<{ value?: string | null }>): void {
+    this.expelText.set(event.detail?.value ?? '');
+    if (normalizeExplanation(this.expelText())) this.expelTouched.set(false);
+  }
+
+  closeExpel(): void {
+    if (this.expelBusy()) return;
+    this.expelOpen.set(false);
+    this.expelTarget.set(null);
+    this.expelText.set('');
+    this.expelTouched.set(false);
+  }
+
+  async submitExpel(): Promise<void> {
+    const member = this.expelTarget();
+    if (!member) return;
+    this.expelTouched.set(true);
+    const explanation = normalizeExplanation(this.expelText());
+    if (!explanation || explanation.length > 500) return;
+    this.expelBusy.set(true);
     try {
-      await this.store.expelPlayer(this.tournament().id, member.id);
+      await this.store.expelPlayer(this.tournament().id, member.id, 'expelled', explanation);
+      this.expelBusy.set(false);
+      this.closeExpel();
       this.page.set(1);
       void this.ui.notify(`${member.username} salió del torneo`);
     } catch (error) {
+      this.expelBusy.set(false);
       this.store.notifyError(error, 'No se pudo expulsar al jugador.');
     }
   }
@@ -283,7 +415,8 @@ export class PlayersSection implements OnInit {
     let message: string;
     if (!inProgress) {
       message = 'Liberarás tu cupo en el torneo.';
-      details.push('Tu inscripción desaparecerá de la lista de jugadores.');
+      details.push('Tu inscripción quedará marcada como retirada y no contará para el cupo.');
+      details.push('Tu nombre e identidad se conservan en la lista de Jugadores.');
       details.push('Los partidos todavía no han comenzado.');
     } else if (tournament.format === 'knockout') {
       message = 'Tus cruces pendientes se resolverán por W.O. a favor del rival.';

@@ -86,7 +86,7 @@ import { ActivatedRoute } from '@angular/router';
             </div>
           </header>
 
-          <form class="form-stack" (submit)="save($event)">
+          <form class="form-stack" (submit)="savePrimary($event)">
             <div class="name-field">
               <h2 class="field-label">Nombre del torneo *</h2>
               <ion-input
@@ -236,9 +236,18 @@ import { ActivatedRoute } from '@angular/router';
     @if (!gateMessage()) {
       <ion-footer class="form-footer">
         <div class="form-footer__actions">
-          <ion-button class="action form-footer__primary" (click)="save($event)">
+          <ion-button class="action form-footer__primary" (click)="savePrimary($event)">
             {{ primaryLabel() }}
           </ion-button>
+          @if (showDraftAction()) {
+            <ion-button
+              fill="clear"
+              class="quiet-action form-footer__secondary"
+              (click)="saveDraft($event)"
+            >
+              Guardar borrador
+            </ion-button>
+          }
           <ion-button fill="clear" class="quiet-action form-footer__secondary" (click)="back()">
             Cancelar
           </ion-button>
@@ -293,10 +302,12 @@ export class TournamentFormPage {
     }
     return `El máximo para ${format} es ${this.maxLimit()} jugadores.`;
   });
+  readonly isDraft = computed(() => this.tournament()?.status === 'draft');
   readonly primaryLabel = computed(() => {
-    if (!this.isEdit()) return 'Crear torneo';
+    if (!this.isEdit() || this.isDraft()) return 'Publicar torneo';
     return 'Guardar cambios';
   });
+  readonly showDraftAction = computed(() => !this.isEdit() || this.isDraft());
   readonly backHref = computed(() => (this.id ? `/torneos/${this.id}` : '/torneos'));
 
   readonly alert = alertCircleOutline;
@@ -393,7 +404,16 @@ export class TournamentFormPage {
     this.maxTouched.set(false);
   }
 
-  async save(event: Event): Promise<void> {
+  savePrimary(event: Event): void {
+    const publication = this.isEdit() && !this.isDraft() ? undefined : 'open';
+    void this.save(event, publication);
+  }
+
+  saveDraft(event: Event): void {
+    void this.save(event, 'draft');
+  }
+
+  private async save(event: Event, publication?: 'draft' | 'open'): Promise<void> {
     event.preventDefault();
     this.nameTouched.set(true);
     this.maxTouched.set(true);
@@ -411,15 +431,21 @@ export class TournamentFormPage {
       maxParticipants: maximum,
       advanceMode: this.format() === 'knockout' ? 'free' : this.advance(),
     };
+    const success =
+      publication === 'draft'
+        ? 'Borrador guardado'
+        : publication === 'open'
+          ? 'Torneo publicado'
+          : 'Cambios guardados';
     try {
       if (this.id) {
-        await this.store.updateConfiguration(this.id, configuration);
-        void this.ui.notify('Cambios guardados', 'success');
+        await this.store.updateConfiguration(this.id, configuration, publication);
+        void this.ui.notify(success, 'success');
         void this.router.navigate(['/torneos', this.id]);
         return;
       }
-      const newId = await this.store.create(configuration);
-      void this.ui.notify('Torneo creado', 'success');
+      const newId = await this.store.create(configuration, publication ?? 'open');
+      void this.ui.notify(success, 'success');
       void this.router.navigate(['/torneos', newId]);
     } catch (error) {
       this.store.notifyError(error, 'No se pudo guardar el torneo.');

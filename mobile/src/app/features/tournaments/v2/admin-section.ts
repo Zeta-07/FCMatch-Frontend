@@ -167,7 +167,17 @@ import { UiService } from '../../../core/proto/ui';
           <p class="meta">Sin disputas pendientes.</p>
         }
         @if (tournament().status === 'draft') {
-          <p class="meta">Se habilita al guardar la configuración.</p>
+          @if (role() === 'organizer' && !readOnly()) {
+            <div class="admin-row">
+              <div class="admin-row__body">
+                <strong>Borrador listo para publicar</strong>
+                <span>Revisa la configuración antes de abrir las inscripciones.</span>
+              </div>
+              <ion-button class="action" (click)="publish()">Publicar</ion-button>
+            </div>
+          } @else {
+            <p class="meta">Se habilita cuando el organizador publique el torneo.</p>
+          }
         }
         @if (tournament().status === 'finished') {
           <p class="meta">Competición cerrada.</p>
@@ -322,11 +332,17 @@ export class AdminSection {
   readonly collaboratorCandidates = computed(() => {
     const t = this.tournament();
     return t.participants.filter(
-      (p) => p.id !== t.organizerId && !t.collaboratorIds.includes(p.id),
+      (p) =>
+        p.id !== t.organizerId &&
+        p.participationStatus === 'active' &&
+        p.status === 'active' &&
+        !t.collaboratorIds.includes(p.id),
     );
   });
   readonly transferCandidates = computed(() =>
-    this.tournament().participants.filter((p) => p.id !== this.tournament().organizerId),
+    this.tournament().participants.filter(
+      (p) => p.id !== this.tournament().organizerId && p.participationStatus === 'active',
+    ),
   );
 
   name(id: string): string {
@@ -390,8 +406,8 @@ export class AdminSection {
       message: `${member?.username ?? 'Este jugador'} dejará de ser colaborador del torneo.`,
       details: [
         'Perderá el acceso a la gestión de partidos y a las evidencias.',
-        'Seguirá participando como jugador si mantiene su inscripción.',
-        'Podrás volver a asignarle el apoyo más adelante.',
+        'Su participación como jugador no cambia.',
+        'Si está retirado, necesitará volver a inscribirse para recibir el apoyo de nuevo.',
       ],
       confirmText: 'Quitar colaborador',
       cancelText: 'Volver',
@@ -438,6 +454,30 @@ export class AdminSection {
       void this.ui.notify('Organización transferida', 'success');
     } catch (error) {
       this.store.notifyError(error, 'No se pudo transferir la organización.');
+    }
+  }
+
+  async publish(): Promise<void> {
+    if (this.readOnly() || this.tournament().status !== 'draft') return;
+    const confirmed = await this.ui.confirm({
+      title: 'Publicar el torneo',
+      message: 'El torneo pasará a Abierto y se habilitarán las inscripciones.',
+      details: [
+        'La configuración quedará visible para los jugadores con el enlace.',
+        'Podrás iniciar la competición cuando se alcance el mínimo.',
+        'Publicar no inicia el torneo.',
+      ],
+      confirmText: 'Publicar torneo',
+      cancelText: 'Volver',
+      icon: this.play,
+      tone: 'primary',
+    });
+    if (!confirmed) return;
+    try {
+      await this.store.publish(this.tournament().id);
+      void this.ui.notify('Torneo publicado', 'success');
+    } catch (error) {
+      this.store.notifyError(error, 'No se pudo publicar el torneo.');
     }
   }
 

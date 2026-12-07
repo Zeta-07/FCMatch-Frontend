@@ -40,6 +40,12 @@ export type DelegationResult = { disputeId: string; publicId: string };
 export function matchError(error: unknown): string {
   if (error instanceof HttpErrorResponse) {
     const failure = serverFailure(error);
+    if (failure?.code === 'MATCH_BLOCKED') {
+      return (
+        failure.message ||
+        'El partido todavía está bloqueado por los resultados previos. Se habilitará cuando el Backend lo indique.'
+      );
+    }
     if (failure?.code === 'MATCH_STATE_CONFLICT') {
       if (!failure.message || failure.message === 'El estado o la versión del partido ha cambiado.')
         return 'El partido no admite esa acción en su estado actual: puede estar bloqueado, ya reportado o confirmado. Actualiza para ver el estado vigente.';

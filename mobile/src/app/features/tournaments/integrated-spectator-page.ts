@@ -282,7 +282,7 @@ import {
                   @if (stage.status === 'awaiting_validation') {
                     <div class="cancel-banner" role="status">
                       <ion-icon [icon]="warning" aria-hidden="true" />
-                      <p>La fase regular cerró; la organización debe validar los cruces.</p>
+                      <p>La fase regular cerró; el cuadro se está generando automáticamente.</p>
                     </div>
                   }
                   @for (group of stage.groups; track group.id) {
@@ -589,7 +589,7 @@ export class IntegratedSpectatorPage extends JoinTournamentPage {
     if (item.status === 'cancelled') return '—';
     if (item.format === 'groups') {
       const status = this.groups()?.status;
-      if (status === 'awaiting_validation') return 'Validar cruces';
+      if (status === 'awaiting_validation') return 'Generando cruces';
       if (status === 'knockout') return 'Eliminatorias';
       return 'Grupos';
     }

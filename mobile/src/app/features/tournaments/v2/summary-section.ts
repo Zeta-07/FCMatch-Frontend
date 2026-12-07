@@ -50,13 +50,14 @@ export type TournamentSection =
     @if (tournament().status === 'draft') {
       <div class="cta-panel">
         <div>
-          <p class="cta-panel__title">Completa la configuración</p>
-          <p class="meta">
-            {{ tournament().participants.length }} de {{ tournament().maxParticipants }} jugadores
-          </p>
+          <p class="cta-panel__title">Torneo en borrador</p>
+          <p class="meta">Revisa la configuración y publica cuando estés listo.</p>
         </div>
         @if (role() === 'organizer') {
-          <ion-button class="action" (click)="edit.emit()">Editar torneo</ion-button>
+          <ion-button class="action" (click)="publish.emit()">Publicar torneo</ion-button>
+          <ion-button fill="clear" class="quiet-action" (click)="edit.emit()">
+            Editar configuración
+          </ion-button>
         }
       </div>
     }
@@ -160,6 +161,7 @@ export class TournamentSummary {
   readonly goSection = output<TournamentSection>();
   readonly start = output<void>();
   readonly edit = output<void>();
+  readonly publish = output<void>();
 
   readonly alert = alertCircleOutline;
   readonly trophy = trophyOutline;
