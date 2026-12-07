@@ -96,11 +96,6 @@ import { Notifications } from '../../core/notifications/notifications';
             </nav>
           }
           <ion-buttons class="arena-header-actions">
-            @if (platform === 'mobile' && session.authenticated()) {
-              <ion-button routerLink="/buscar" fill="clear" aria-label="Buscar usuarios">
-                <ion-icon slot="icon-only" [icon]="searchIcon" aria-hidden="true" />
-              </ion-button>
-            }
             @if (platform === 'web' && session.authenticated()) {
               <ion-button
                 routerLink="/notificaciones"
@@ -153,7 +148,8 @@ import { Notifications } from '../../core/notifications/notifications';
           <fc-arena-hero />
         }
         <ng-content /></main
-    ></ion-content>`,
+    ></ion-content>
+    <ng-content select="[footer]" />`,
   styles: `
     :host {
       display: flex;

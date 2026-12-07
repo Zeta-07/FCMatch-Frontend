@@ -148,7 +148,8 @@ import { Notifications } from '../../core/notifications/notifications';
           <fc-arena-hero />
         }
         <ng-content /></main
-    ></ion-content>`,
+    ></ion-content>
+    <ng-content select="[footer]" />`,
   styles: `
     :host {
       display: flex;

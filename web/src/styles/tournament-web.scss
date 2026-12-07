@@ -1,0 +1,192 @@
+/* Adaptación de escritorio del diseño de torneos aprobado en móvil.
+   Solo cambia distribución y anchos; no introduce colores ni componentes nuevos. */
+
+.page-body--web {
+  max-width: 82rem;
+  padding: 1.5rem clamp(1rem, 2.5vw, 2.75rem) 3.5rem;
+}
+
+.page-body--web .page-head {
+  padding-top: 0;
+}
+
+.page-body--web .page-title {
+  font-size: clamp(2.2rem, 3.4vw, 3.1rem);
+}
+
+.page-body--web .tournament-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.page-body--web .identity-band:not(.is-compact) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 1.4rem 1.6rem;
+}
+
+.page-body--web .identity-band:not(.is-compact) .identity-actions {
+  align-self: center;
+  justify-content: flex-end;
+}
+
+.page-body--web .identity-band.is-compact {
+  padding-inline: 1.25rem;
+}
+
+.page-body--web .stat-strip {
+  max-width: none;
+}
+
+.page-body--web .section-segment {
+  margin-inline: 0;
+  padding-inline: 0.35rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 1rem;
+  background: var(--arena-header-surface);
+}
+
+.page-body--web .section-segment ion-segment-button {
+  flex: 0 1 auto;
+  min-width: 6.4rem;
+  --padding-start: 0.9rem;
+  --padding-end: 0.9rem;
+}
+
+.page-body--web .cta-panel {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.page-body--web .cta-panel ion-button {
+  justify-self: end;
+}
+
+.page-body--web .group-block {
+  max-width: none;
+}
+
+.page-body--web .admin-card {
+  padding: 1.15rem 1.25rem;
+}
+
+.page-body--web .form-stack {
+  max-width: 46rem;
+}
+
+.page-body--web:has(.form-stack) {
+  max-width: 54rem;
+}
+
+.form-footer__actions {
+  flex-direction: row;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  max-width: 54rem;
+  margin-inline: auto;
+}
+
+.form-footer__primary {
+  width: auto;
+  min-width: 13rem;
+}
+
+.start-footer .action {
+  display: block;
+  max-width: 22rem;
+  margin-inline-start: auto;
+}
+
+.action-footer__buttons {
+  max-width: 54rem;
+  margin-inline: auto;
+}
+
+.page-body--web:has(.scoreboard) {
+  max-width: 64rem;
+}
+
+.page-body--web .dispute-form {
+  max-width: 40rem;
+}
+
+@media (max-width: 74rem) {
+  .page-body--web {
+    max-width: 62rem;
+  }
+}
+
+@media (min-width: 68rem) {
+  fc-admin-section:has(.admin-card + .admin-card) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    align-items: start;
+  }
+
+  fc-admin-section .admin-card {
+    margin-top: 0;
+  }
+
+  fc-admin-section > .admin-card:last-child {
+    grid-column: 1 / -1;
+  }
+
+  fc-standings-section:has(.group-block + .group-block) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    align-items: start;
+  }
+
+  fc-standings-section > .admin-card {
+    grid-column: 1 / -1;
+  }
+
+  fc-standings-section .group-block + .group-block {
+    margin-top: 0;
+  }
+
+  fc-standings-section .standings-legend {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 56rem) {
+  .page-body--web {
+    padding-inline: 1rem;
+  }
+
+  .page-body--web .tournament-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .page-body--web .identity-band:not(.is-compact) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .page-body--web .identity-actions {
+    justify-content: flex-start;
+  }
+
+  .page-body--web .cta-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .page-body--web .cta-panel ion-button {
+    justify-self: start;
+  }
+
+  .form-footer__actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .form-footer__primary {
+    width: 100%;
+  }
+
+  .page-body--web .section-segment ion-segment-button {
+    min-width: 0;
+  }
+}
