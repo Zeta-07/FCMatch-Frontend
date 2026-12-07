@@ -44,6 +44,27 @@ export function tournamentError(error: unknown): string {
   return identityError(error);
 }
 
+/** Errores de consulta: nunca se presentan como un fallo de guardado. */
+export function tournamentQueryError(error: unknown): string {
+  if (error instanceof HttpErrorResponse) {
+    switch (error.status) {
+      case 400:
+        return 'El enlace del torneo no es válido. Vuelve a la lista y ábrelo de nuevo.';
+      case 403:
+        return 'No tienes permiso para consultar este torneo.';
+      case 404:
+        return 'No se encontró el torneo o el enlace ya no está disponible.';
+      case 409:
+        return 'El torneo ha cambiado. Actualiza para consultar su estado vigente.';
+      case 422:
+        return 'No se pudo consultar el torneo: el identificador o los filtros no son válidos. Vuelve a la lista y ábrelo de nuevo.';
+      case 429:
+        return 'Demasiadas solicitudes seguidas. Espera unos minutos e inténtalo de nuevo.';
+    }
+  }
+  return identityError(error);
+}
+
 @Injectable({ providedIn: 'root' })
 export class TournamentsApi {
   private readonly http = inject(HttpClient);

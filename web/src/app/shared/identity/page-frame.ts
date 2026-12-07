@@ -59,7 +59,7 @@ import { Notifications } from '../../core/notifications/notifications';
                   aria-label="Volver"
                 />
               } @else if (back()) {
-                <ion-button [routerLink]="back()" aria-label="Volver" fill="clear"
+                <ion-button [routerLink]="backTree()" aria-label="Volver" fill="clear"
                   ><ion-icon slot="icon-only" [icon]="backIcon" aria-hidden="true"
                 /></ion-button>
               }
@@ -201,6 +201,10 @@ export class PageFrame {
   });
   readonly back = input('');
   readonly historyBack = input(false);
+  readonly backTree = computed(() => {
+    const target = this.back();
+    return target ? this.router.parseUrl(target) : null;
+  });
   readonly profileEditor = input(false);
   readonly trackScroll = input(false);
   readonly scrollPosition = output<number>();

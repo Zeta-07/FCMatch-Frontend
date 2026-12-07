@@ -29,7 +29,7 @@ import type {
 } from '../proto/models';
 import type { TieView } from '../proto/selectors';
 import { UiService } from '../proto/ui';
-import { TournamentsApi, tournamentError } from './tournaments-api';
+import { TournamentsApi, tournamentQueryError } from './tournaments-api';
 
 export interface TournamentConfiguration {
   name: string;
@@ -186,7 +186,7 @@ export class PrototypeStore {
       });
       this.tournaments.set(mapped);
     } catch (error) {
-      this.error.set(tournamentError(error));
+      this.error.set(tournamentQueryError(error));
     } finally {
       this.loading.set(false);
     }
@@ -227,7 +227,7 @@ export class PrototypeStore {
       this.setRoleFromMembers(members);
       return vm;
     } catch (error) {
-      this.error.set(tournamentError(error));
+      this.error.set(tournamentQueryError(error));
       return null;
     } finally {
       this.loading.set(false);
