@@ -8,6 +8,9 @@ export type MatchLeg = 'Ida' | 'Vuelta' | 'Adicional';
 export type PrototypeRole = 'organizer' | 'collaborator' | 'participant' | 'spectator';
 export type StandingTone = 'success' | 'warning' | 'danger' | 'locked' | 'live' | 'info';
 export type MemberStatus = 'active' | 'withdrawn' | 'expelled' | 'disqualified';
+/** Estado de participación independiente del rol administrativo (contrato A1). */
+export type ParticipationStatus =
+  'none' | 'unknown' | 'active' | 'withdrawn' | 'expelled' | 'disqualified';
 
 export interface Player {
   id: string;
@@ -16,11 +19,14 @@ export interface Player {
   tone: number;
   /** Estado conservado por el Backend para identificar retiros y expulsiones. */
   status?: MemberStatus;
+  /** Participación persistida; no se infiere de los partidos ni del rol. */
+  participationStatus?: ParticipationStatus;
 }
 
 export interface PlayerIdentity {
   username: string;
   status: MemberStatus;
+  participationStatus: ParticipationStatus;
   tone: number;
 }
 

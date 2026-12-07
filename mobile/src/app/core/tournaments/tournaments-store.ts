@@ -16,6 +16,7 @@ import { Session } from '../session/session';
 import type {
   Match,
   MatchStatus,
+  ParticipationStatus,
   Player,
   PlayerIdentity,
   PrototypeRole,
@@ -293,38 +294,35 @@ export class PrototypeStore {
   private toVM(backend: TournamentBackend): TournamentVM {
     const { detail, members, matches, bracket, standings, groups } = backend;
     const activeMembers = members.filter((member) => member.status === 'active');
-    const matchParticipantIds = new Set(
-      matches.flatMap((match) => [match.homePublicId, match.awayPublicId]),
-    );
-    // El Backend conserva activo al organizador/colaborador que se retira como
-    // participante y borra is_participant. Si disputó partidos, esa es la
-    // evidencia real de que participó y ahora debe mostrarse como retirado.
-    const retainedRetiredIds = new Set(
-      members
-        .filter(
-          (member) =>
-            !member.isParticipant &&
-            (member.isOrganizer || member.isCollaborator) &&
-            matchParticipantIds.has(member.publicId),
-        )
-        .map((member) => member.publicId),
-    );
+    // El contrato A1 persiste la participación con independencia del rol. No se
+    // infiere desde los partidos: un administrador puede retirarse sin jugar.
+    const participationOf = (member: TournamentMember): ParticipationStatus =>
+      member.participationStatus ??
+      (member.isParticipant
+        ? member.status
+        : member.isOrganizer || member.isCollaborator
+          ? 'unknown'
+          : 'none');
     const rosterPlayers: Player[] = members
-      .filter((member) => member.isParticipant || retainedRetiredIds.has(member.publicId))
+      .filter((member) => participationOf(member) !== 'none')
       .map((member) => ({
         id: member.publicId,
         publicId: member.publicId,
         username: member.username,
         tone: toneFor(member.publicId),
-        status: retainedRetiredIds.has(member.publicId) ? ('withdrawn' as const) : member.status,
+        status: member.status,
+        participationStatus: participationOf(member),
       }));
     const uniqueRoster = [...new Map(rosterPlayers.map((player) => [player.id, player])).values()];
-    const uniquePlayers = uniqueRoster.filter((player) => player.status === 'active');
+    const uniquePlayers = uniqueRoster.filter(
+      (player) => player.participationStatus === 'active' && player.status === 'active',
+    );
     const identities: Record<string, PlayerIdentity> = {};
     for (const member of members) {
       identities[member.publicId] = {
         username: member.username,
-        status: retainedRetiredIds.has(member.publicId) ? 'withdrawn' : member.status,
+        status: member.status,
+        participationStatus: participationOf(member),
         tone: toneFor(member.publicId),
       };
     }
@@ -333,6 +331,7 @@ export class PrototypeStore {
         identities[match.homePublicId] = {
           username: match.homeUsername,
           status: 'active',
+          participationStatus: 'active',
           tone: toneFor(match.homePublicId),
         };
       }
@@ -340,6 +339,7 @@ export class PrototypeStore {
         identities[match.awayPublicId] = {
           username: match.awayUsername,
           status: 'active',
+          participationStatus: 'active',
           tone: toneFor(match.awayPublicId),
         };
       }
@@ -615,8 +615,12 @@ export class PrototypeStore {
     )[status];
   }
 
-  private configurationBody(configuration: TournamentConfiguration) {
+  private configurationBody(
+    configuration: TournamentConfiguration,
+    publication?: 'draft' | 'open',
+  ) {
     return {
+      ...(publication ? { publication } : {}),
       name: configuration.name.trim() || null,
       description: configuration.description.trim() || null,
       badge: configuration.badge,
@@ -627,14 +631,27 @@ export class PrototypeStore {
     };
   }
 
-  async create(configuration: TournamentConfiguration): Promise<string> {
-    const created = await this.api.create(this.configurationBody(configuration));
+  async create(
+    configuration: TournamentConfiguration,
+    publication: 'draft' | 'open' = 'open',
+  ): Promise<string> {
+    const created = await this.api.create(this.configurationBody(configuration, publication));
     await this.refresh(created.id);
     return created.id;
   }
 
-  async updateConfiguration(id: string, configuration: TournamentConfiguration): Promise<void> {
-    await this.api.update(id, this.configurationBody(configuration));
+  async updateConfiguration(
+    id: string,
+    configuration: TournamentConfiguration,
+    publication?: 'draft' | 'open',
+  ): Promise<void> {
+    await this.api.update(id, this.configurationBody(configuration, publication));
+    await this.refresh(id);
+  }
+
+  /** Publica un borrador ya configurado; no inicia la competición. */
+  async publish(id: string): Promise<void> {
+    await this.api.update(id, { publication: 'open' });
     await this.refresh(id);
   }
 
@@ -678,13 +695,14 @@ export class PrototypeStore {
   async expelPlayer(
     tournamentId: string,
     publicId: string,
-    reason: 'expelled' | 'withdrawn' = 'expelled',
+    reason: 'expelled' | 'withdrawn' | 'disqualified' = 'expelled',
+    explanation?: string,
   ) {
     const member = this.loaded
       .get(tournamentId)
       ?.members.find((item) => item.publicId === publicId);
     if (!member) return;
-    await this.api.remove(tournamentId, member.id, reason);
+    await this.api.remove(tournamentId, member.id, reason, explanation);
     await this.refresh(tournamentId);
   }
 
@@ -725,13 +743,6 @@ export class PrototypeStore {
       version: stage.version,
       groups: memberIds.map((ids) => ({ memberIds: ids })),
     });
-    await this.refresh(id);
-  }
-
-  async validateGroupSeeding(id: string): Promise<void> {
-    const stage = this.loaded.get(id)?.groups;
-    if (!stage) return;
-    await this.api.validateGroupSeeding(id, { version: stage.version, confirm: true });
     await this.refresh(id);
   }
 

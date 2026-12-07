@@ -1,6 +1,7 @@
 import {
   Match,
   MatchStatus,
+  ParticipationStatus,
   Player,
   StandingRow,
   Tie,
@@ -43,6 +44,7 @@ export function playerById(t: Tournament, id: string | null): Player | null {
         username: identity.username,
         tone: identity.tone,
         status: identity.status,
+        participationStatus: identity.participationStatus,
       }
     : null;
 }
@@ -51,19 +53,39 @@ export function playerName(t: Tournament, id: string | null): string {
   return playerById(t, id)?.username ?? 'Por definir';
 }
 
+/**
+ * Estado de participación efectivo para la etiqueta. El contrato A1 manda;
+ * `unknown` es legado sin historial y no se presenta como retiro inventado.
+ */
+function participationFlag(t: Tournament, id: string | null): ParticipationStatus | undefined {
+  if (!id) return undefined;
+  const identity = t.identities?.[id];
+  const participation = identity?.participationStatus;
+  const status = identity?.status ?? playerById(t, id)?.status;
+  if (participation && participation !== 'active' && participation !== 'none') {
+    return participation;
+  }
+  return status && status !== 'active' ? status : participation;
+}
+
 /** Etiqueta compacta para distinguir una baja sin perder su identidad. */
 export function playerFlag(t: Tournament, id: string | null): string {
-  const status = id ? (t.identities?.[id]?.status ?? playerById(t, id)?.status) : undefined;
+  const status = participationFlag(t, id);
   if (status === 'withdrawn') return 'Retirado';
   if (status === 'expelled') return 'Expulsado';
   if (status === 'disqualified') return 'Descalificado';
+  if (status === 'unknown') return 'Sin historial';
   return '';
 }
 
-export function playerFlagTone(t: Tournament, id: string | null): 'warning' | 'danger' | '' {
-  const status = id ? (t.identities?.[id]?.status ?? playerById(t, id)?.status) : undefined;
+export function playerFlagTone(
+  t: Tournament,
+  id: string | null,
+): 'warning' | 'danger' | 'locked' | '' {
+  const status = participationFlag(t, id);
   if (status === 'withdrawn') return 'warning';
   if (status === 'expelled' || status === 'disqualified') return 'danger';
+  if (status === 'unknown') return 'locked';
   return '';
 }
 

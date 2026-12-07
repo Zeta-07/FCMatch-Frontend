@@ -92,8 +92,8 @@ export type ValidateGroupSeedingRequest = {
  * puesto; los retiros pueden obligar cruces entre puestos iguales.
  * qualificationSlots = 2 por grupo, fijadas al inicio; bracketSlots es la siguiente
  * potencia de dos de esas plazas, hasta 16, sin reducir por retiros.
- * Al cerrar no genera KO automáticamente: exige validación del organizador.
- * Excepciones Fase 6: dos elegibles requieren validar final ida/vuelta; uno termina
+ * Al completar todos los partidos regulares computables genera KO automáticamente,
+ * con auditoría de sistema y notificaciones atómicas. Dos elegibles disputan final ida/vuelta; uno termina
  * campeón sin KO; cero termina sin campeón. Nunca inventa partidos ni resultados.
  *
  */
@@ -111,6 +111,9 @@ export type GroupStageView = {
     }>;
     lottery: StandingsLottery | null;
     closedAt: string | null;
+    /**
+     * Campo legado; fecha de transición o aprobación histórica. No implica que ahora exista una aprobación humana. awaiting_validation solo puede aparecer en datos anteriores pendientes de recuperación; no requiere botón ni acción de usuario.
+     */
     validatedAt: string | null;
     seeding: GroupSeeding | null;
     completionReason: string | null;
@@ -340,10 +343,20 @@ export type TournamentMember = {
      * Nombre público; nunca el correo.
      */
     username: string;
+    /**
+     * Indicador legado de participación; jugador activo solo cuando status es active. Usar participationStatus para identificar retirados, independientemente de sus roles.
+     */
     isParticipant: boolean;
     isCollaborator: boolean;
     isOrganizer: boolean;
+    /**
+     * Estado de la membresía, no del jugador. Un administrador retirado conserva una membresía active y sus permisos.
+     */
     status: 'active' | 'withdrawn' | 'expelled' | 'disqualified';
+    /**
+     * Estado persistido del jugador independiente del rol administrativo y de los partidos. none significa que nunca se inscribió desde la creación de la membresía; unknown es un dato legado sin historial suficiente, no un jugador activo. Solo active ocupa cupo. El retiro se conserva aunque no haya partidos. Una reinscripción válida vuelve a active y conserva las transiciones históricas en Backend.
+     */
+    readonly participationStatus: 'none' | 'unknown' | 'active' | 'withdrawn' | 'expelled' | 'disqualified';
     createdAt: string;
     updatedAt: string;
 };
@@ -378,14 +391,24 @@ export type TournamentCode = string;
 
 /**
  * {} crea borrador; campos omitidos conservan su valor en PATCH. Nombre,
- * descripción y fecha se pueden vaciar con null. Configuración completa válida
- * pasa automáticamente a abierto. Liga admite 8–20, eliminación 8–64 y grupos
+ * descripción y fecha se pueden vaciar con null. publication=draft permite
+ * guardar una configuración completa sin abrir inscripciones y persiste el
+ * modo explícito: PATCH posteriores sin publication mantienen el borrador.
+ * publication=open publica explícitamente y exige configuración completa.
+ * No se permite volver de abierto a borrador. Por compatibilidad, crear o
+ * completar borradores legados sin enviar publication conserva la apertura
+ * automática anterior; una vez elegido el modo explícito no se vuelve al legado.
+ * Liga admite 8–20, eliminación 8–64 y grupos
  * 8–32 participantes. advanceMode solo corresponde a liga/grupos; knockout
  * usa null. La fecha es informativa y nunca bloquea el inicio.
  * Insignia genérica por defecto; no se admiten URLs ni cargas de imagen aquí.
  *
  */
 export type TournamentConfigurationRequest = {
+    /**
+     * Intención explícita, no estado arbitrario. Omitir conserva el modo persistido; no habilita inscripciones en un borrador explícito. Requiere permisos de organizador. Publicar usa PATCH con publication=open; no inicia la competición.
+     */
+    publication?: 'draft' | 'open';
     /**
      * Se recortan espacios exteriores.
      */
@@ -420,9 +443,17 @@ export type TournamentTransferRequest = {
     confirm: true;
 };
 
-export type TournamentRemovalRequest = {
+export type TournamentRemovalRequest = ({
+    reason: 'expelled';
+} | {
+    reason: 'withdrawn' | 'disqualified';
+}) & {
     reason: 'withdrawn' | 'expelled' | 'disqualified';
     confirm: true;
+    /**
+     * Explicación privada obligatoria para expelled, opcional para otros motivos. Se recortan espacios antes de validar; vacía o solo espacios no es válida.
+     */
+    explanation?: string;
 };
 
 export type TournamentStartRequest = {
@@ -449,7 +480,10 @@ export type NotificationTarget = {
 
 export type Notification = {
     id: string;
-    type: 'match_created' | 'result_reported' | 'result_confirmed' | 'match_disputed' | 'round_started' | 'phase_started' | 'friend_request' | 'tournament_invitation';
+    type: 'match_created' | 'result_reported' | 'result_confirmed' | 'match_disputed' | 'round_started' | 'phase_started' | 'participation_ended' | 'friend_request' | 'tournament_invitation';
+    /**
+     * participation_ended apunta solo a tournament/overview; no incluye actor, categoría, explicación, marcadores ni disputas. Los demás tipos conservan sus destinos.
+     */
     target: NotificationTarget;
     readAt: string | null;
     createdAt: string;
@@ -637,12 +671,61 @@ export type Health = {
     database: 'connected';
 };
 
+export type CompetitionConflictError = {
+    error: {
+        code: 'MATCH_BLOCKED' | 'MATCH_STATE_CONFLICT';
+        message: string;
+        details: Array<unknown>;
+    };
+};
+
 export type ApiError = {
     error: {
         code: string;
         message: string;
         details: Array<unknown>;
     };
+};
+
+export type TournamentMemberWritable = {
+    id: string;
+    publicId: string;
+    /**
+     * Identificador público permanente de ocho dígitos.
+     */
+    publicNumber: string;
+    /**
+     * Nombre público; nunca el correo.
+     */
+    username: string;
+    /**
+     * Indicador legado de participación; jugador activo solo cuando status es active. Usar participationStatus para identificar retirados, independientemente de sus roles.
+     */
+    isParticipant: boolean;
+    isCollaborator: boolean;
+    isOrganizer: boolean;
+    /**
+     * Estado de la membresía, no del jugador. Un administrador retirado conserva una membresía active y sus permisos.
+     */
+    status: 'active' | 'withdrawn' | 'expelled' | 'disqualified';
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type TournamentMembersPageWritable = {
+    page: number;
+    limit: number;
+    total: number;
+    items: Array<TournamentMemberWritable>;
+};
+
+export type JoinTournamentResultWritable = {
+    outcome: 'joined';
+    tournament: TournamentDetail;
+    member: TournamentMemberWritable;
+} | {
+    outcome: 'spectator';
+    tournament: TournamentView;
 };
 
 export type RegisterRequestWritable = {
@@ -2871,9 +2954,9 @@ export type SetTournamentSeedingErrors = {
      */
     404: ApiError;
     /**
-     * Estado incompatible o versión obsoleta; no aplica cambios ni modifica resultados confirmados.
+     * Estado incompatible o versión obsoleta (MATCH_STATE_CONFLICT). Acciones de partido autorizado en torneo en curso rechazadas por blocked devuelven MATCH_BLOCKED, no un conflicto de versión. Los permisos y conflictos de interés se verifican antes; el bloqueo no impide consultas autorizadas. Ningún 409 aplica cambios ni modifica confirmados.
      */
-    409: ApiError;
+    409: CompetitionConflictError;
     /**
      * VALIDATION_ERROR; entrada inválida, sin reproducir secretos en details.
      */
@@ -3247,9 +3330,9 @@ export type SetTournamentGroupsErrors = {
      */
     404: ApiError;
     /**
-     * Estado incompatible o versión obsoleta; no aplica cambios ni modifica resultados confirmados.
+     * Estado incompatible o versión obsoleta (MATCH_STATE_CONFLICT). Acciones de partido autorizado en torneo en curso rechazadas por blocked devuelven MATCH_BLOCKED, no un conflicto de versión. Los permisos y conflictos de interés se verifican antes; el bloqueo no impide consultas autorizadas. Ningún 409 aplica cambios ni modifica confirmados.
      */
-    409: ApiError;
+    409: CompetitionConflictError;
     /**
      * PAYLOAD_TOO_LARGE; archivo o petición demasiado grandes.
      */
@@ -3350,9 +3433,9 @@ export type DrawTournamentGroupsErrors = {
      */
     404: ApiError;
     /**
-     * Estado incompatible o versión obsoleta; no aplica cambios ni modifica resultados confirmados.
+     * Estado incompatible o versión obsoleta (MATCH_STATE_CONFLICT). Acciones de partido autorizado en torneo en curso rechazadas por blocked devuelven MATCH_BLOCKED, no un conflicto de versión. Los permisos y conflictos de interés se verifican antes; el bloqueo no impide consultas autorizadas. Ningún 409 aplica cambios ni modifica confirmados.
      */
-    409: ApiError;
+    409: CompetitionConflictError;
     /**
      * PAYLOAD_TOO_LARGE; archivo o petición demasiado grandes.
      */
@@ -3415,9 +3498,9 @@ export type ValidateTournamentGroupSeedingErrors = {
      */
     404: ApiError;
     /**
-     * Estado incompatible o versión obsoleta; no aplica cambios ni modifica resultados confirmados.
+     * Estado incompatible o versión obsoleta (MATCH_STATE_CONFLICT). Acciones de partido autorizado en torneo en curso rechazadas por blocked devuelven MATCH_BLOCKED, no un conflicto de versión. Los permisos y conflictos de interés se verifican antes; el bloqueo no impide consultas autorizadas. Ningún 409 aplica cambios ni modifica confirmados.
      */
-    409: ApiError;
+    409: CompetitionConflictError;
     /**
      * PAYLOAD_TOO_LARGE; archivo o petición demasiado grandes.
      */
@@ -3525,9 +3608,9 @@ export type UpdateMatchReportErrors = {
      */
     404: ApiError;
     /**
-     * Estado incompatible o versión obsoleta; no aplica cambios ni modifica resultados confirmados.
+     * Estado incompatible o versión obsoleta (MATCH_STATE_CONFLICT). Acciones de partido autorizado en torneo en curso rechazadas por blocked devuelven MATCH_BLOCKED, no un conflicto de versión. Los permisos y conflictos de interés se verifican antes; el bloqueo no impide consultas autorizadas. Ningún 409 aplica cambios ni modifica confirmados.
      */
-    409: ApiError;
+    409: CompetitionConflictError;
     /**
      * PAYLOAD_TOO_LARGE; archivo o petición demasiado grandes.
      */
@@ -3595,9 +3678,9 @@ export type ReportMatchErrors = {
      */
     404: ApiError;
     /**
-     * Estado incompatible o versión obsoleta; no aplica cambios ni modifica resultados confirmados.
+     * Estado incompatible o versión obsoleta (MATCH_STATE_CONFLICT). Acciones de partido autorizado en torneo en curso rechazadas por blocked devuelven MATCH_BLOCKED, no un conflicto de versión. Los permisos y conflictos de interés se verifican antes; el bloqueo no impide consultas autorizadas. Ningún 409 aplica cambios ni modifica confirmados.
      */
-    409: ApiError;
+    409: CompetitionConflictError;
     /**
      * PAYLOAD_TOO_LARGE; archivo o petición demasiado grandes.
      */
@@ -3665,9 +3748,9 @@ export type ConfirmMatchErrors = {
      */
     404: ApiError;
     /**
-     * Estado incompatible o versión obsoleta; no aplica cambios ni modifica resultados confirmados.
+     * Estado incompatible o versión obsoleta (MATCH_STATE_CONFLICT). Acciones de partido autorizado en torneo en curso rechazadas por blocked devuelven MATCH_BLOCKED, no un conflicto de versión. Los permisos y conflictos de interés se verifican antes; el bloqueo no impide consultas autorizadas. Ningún 409 aplica cambios ni modifica confirmados.
      */
-    409: ApiError;
+    409: CompetitionConflictError;
     /**
      * VALIDATION_ERROR; entrada inválida, sin reproducir secretos en details.
      */
@@ -3721,9 +3804,9 @@ export type DisputeMatchErrors = {
      */
     404: ApiError;
     /**
-     * Estado incompatible o versión obsoleta; no aplica cambios ni modifica resultados confirmados.
+     * Estado incompatible o versión obsoleta (MATCH_STATE_CONFLICT). Acciones de partido autorizado en torneo en curso rechazadas por blocked devuelven MATCH_BLOCKED, no un conflicto de versión. Los permisos y conflictos de interés se verifican antes; el bloqueo no impide consultas autorizadas. Ningún 409 aplica cambios ni modifica confirmados.
      */
-    409: ApiError;
+    409: CompetitionConflictError;
     /**
      * VALIDATION_ERROR; entrada inválida, sin reproducir secretos en details.
      */
@@ -3776,9 +3859,9 @@ export type ResolveMatchDisputeErrors = {
      */
     404: ApiError;
     /**
-     * Estado incompatible o versión obsoleta; no aplica cambios ni modifica resultados confirmados.
+     * Estado incompatible o versión obsoleta (MATCH_STATE_CONFLICT). Acciones de partido autorizado en torneo en curso rechazadas por blocked devuelven MATCH_BLOCKED, no un conflicto de versión. Los permisos y conflictos de interés se verifican antes; el bloqueo no impide consultas autorizadas. Ningún 409 aplica cambios ni modifica confirmados.
      */
-    409: ApiError;
+    409: CompetitionConflictError;
     /**
      * VALIDATION_ERROR; entrada inválida, sin reproducir secretos en details.
      */
@@ -3832,9 +3915,9 @@ export type SetMatchResultErrors = {
      */
     404: ApiError;
     /**
-     * Estado incompatible o versión obsoleta; no aplica cambios ni modifica resultados confirmados.
+     * Estado incompatible o versión obsoleta (MATCH_STATE_CONFLICT). Acciones de partido autorizado en torneo en curso rechazadas por blocked devuelven MATCH_BLOCKED, no un conflicto de versión. Los permisos y conflictos de interés se verifican antes; el bloqueo no impide consultas autorizadas. Ningún 409 aplica cambios ni modifica confirmados.
      */
-    409: ApiError;
+    409: CompetitionConflictError;
     /**
      * VALIDATION_ERROR; entrada inválida, sin reproducir secretos en details.
      */
@@ -3888,9 +3971,9 @@ export type DelegateMatchDisputeErrors = {
      */
     404: ApiError;
     /**
-     * Estado incompatible o versión obsoleta; no aplica cambios ni modifica resultados confirmados.
+     * Estado incompatible o versión obsoleta (MATCH_STATE_CONFLICT). Acciones de partido autorizado en torneo en curso rechazadas por blocked devuelven MATCH_BLOCKED, no un conflicto de versión. Los permisos y conflictos de interés se verifican antes; el bloqueo no impide consultas autorizadas. Ningún 409 aplica cambios ni modifica confirmados.
      */
-    409: ApiError;
+    409: CompetitionConflictError;
     /**
      * VALIDATION_ERROR; entrada inválida, sin reproducir secretos en details.
      */
