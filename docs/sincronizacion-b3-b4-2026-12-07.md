@@ -29,7 +29,7 @@ Fecha: 07/12/2026. Rama: `feature/fase-7-integracion-movil`. Base móvil aprobad
 
 | Control                                                 | Resultado          |
 | ------------------------------------------------------- | ------------------ |
-| Playwright Web focalizado (`e2e/tournament-v2.spec.ts`) | 22/22              |
+| Playwright Web focalizado (`e2e/tournament-v2.spec.ts`) | 25/25              |
 | Lint / Stylelint / colores                              | Verde              |
 | Prettier                                                | Verde              |
 | Tipos E2E                                               | Verde              |
@@ -46,6 +46,7 @@ Recorridos reales con Backend `437d935`:
 - Partido real de semifinal: marcador, serie, historial y modal de reporte con evidencia.
 - Evidencia privada real cargada desde SeaweedFS con URL firmada en el detalle de partido.
 - Espectador real: solo lectura, sin gestión ni evidencias privadas.
+- Navegación: la flecha desde Partidos conserva sección y filtro/página; desde el cuadro conserva Competición/Cuadro; desde un partido directo vuelve al torneo en Partidos. El botón Atrás del navegador conserva el estado. Un identificador inválido muestra un error de consulta, nunca el de guardado.
 - AdminWeb: conectividad con API/PostgreSQL y tema unificado.
 
 Capturas: `docs/revision-b3/` (Web, escritorio/tablet/móvil, ambos temas) y `docs/revision-b4/` (AdminWeb).
@@ -61,6 +62,8 @@ FCMatch-Frontend:
 - `d2b565f` docs: documentar B3/B4 y capturas de revisión
 - `27cec5a` test(identity): alinear expectativa del listado Web/móvil
 - `79d0f41` fix: calcular el récord de jugadores desde partidos confirmados
+- `1b9d11a` fix: volver al torneo sin codificar la consulta
+- `15687e2` test(web): cubrir navegación y errores de consulta
 
 FCMatch-AdminWeb:
 
