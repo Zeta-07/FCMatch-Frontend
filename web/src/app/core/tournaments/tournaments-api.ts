@@ -13,6 +13,7 @@ import type {
   TournamentMember,
   JoinTournamentResult,
   TournamentRemovalRequest,
+  TournamentRemovalDetail,
   SeedingRequest,
   SeedingResponse,
   StandingsView,
@@ -151,6 +152,19 @@ export class TournamentsApi {
       this.http.post<TournamentMember>(
         `${this.path(id)}/members/${encodeURIComponent(memberId)}/removal`,
         body,
+        this.options(),
+      ),
+    );
+  }
+  removal(id: string) {
+    return firstValueFrom(
+      this.http.get<TournamentRemovalDetail>(`${this.path(id)}/removal`, this.options()),
+    );
+  }
+  memberRemoval(id: string, memberId: string) {
+    return firstValueFrom(
+      this.http.get<TournamentRemovalDetail>(
+        `${this.path(id)}/members/${encodeURIComponent(memberId)}/removal`,
         this.options(),
       ),
     );

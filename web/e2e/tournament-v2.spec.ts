@@ -849,20 +849,25 @@ test('identidad conservada: un expulsado mantiene su nombre en partidos y cuadro
   await expect(firstTie.locator('.player-flag').filter({ hasText: 'Expulsado' })).toBeVisible();
 });
 
-test('expulsión: exige explicación y la API recibe la intención', async ({ page }) => {
+test('expulsión: formulario compacto, sin errores previos y explicación obligatoria', async ({
+  page,
+}) => {
   const state = await stub(page, { status: 'open' });
   await openTournament(page);
   await segment(page, 'Jugadores').click();
   await page.getByRole('button', { name: 'Acciones para Jugador 2' }).click();
   await page.getByRole('button', { name: 'Expulsar del torneo' }).click();
-  const modal = page.locator('ion-modal.expel-modal');
+  const modal = page.locator('ion-modal.expulsion-modal');
   await expect(modal).toBeVisible();
-  await expect(modal.getByText('Expulsión del torneo')).toBeVisible();
+  const textarea = modal.getByLabel('Explicación de la expulsión');
+  await expect(textarea).toHaveValue('');
+  await expect(modal.getByText('Esta acción no se puede deshacer.')).toBeVisible();
+  await expect(modal.getByText('0/500', { exact: true })).toBeVisible();
+  await expect(modal.getByText('Escribe una explicación para continuar.')).toHaveCount(0);
   await modal.getByRole('button', { name: 'Expulsar del torneo' }).click();
   await expect(modal.getByText('Escribe una explicación para continuar.')).toBeVisible();
-  await modal
-    .getByLabel('Explicación de la expulsión')
-    .fill('Incumplimiento reiterado de las normas del torneo.');
+  await textarea.pressSequentially('Incumplimiento reiterado de las normas del torneo.');
+  await expect(modal.locator('.expulsion-counter')).not.toHaveText('0/500');
   await modal.getByRole('button', { name: 'Expulsar del torneo' }).click();
   await expect.poll(() => state.calls.some((call) => call.path.endsWith('/removal'))).toBe(true);
   const call = state.calls.find((item) => item.path.endsWith('/removal'))!;
@@ -1052,8 +1057,17 @@ test('MATCH_BLOCKED: muestra el mensaje del Backend sin tratarlo como versión',
   ).toBeVisible();
 });
 
-test('aviso de baja: etiqueta genérica y abre la vista del torneo', async ({ page }) => {
+test('aviso de baja histórico: etiqueta genérica y abre la vista del torneo', async ({ page }) => {
   await stub(page);
+  await page.route('**/api/v1/tournaments/*/removal', (route) =>
+    route.fulfill({
+      status: 404,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        error: { code: 'NOT_FOUND', message: 'No encontrado.', details: [] },
+      }),
+    }),
+  );
   await page.route('**/api/v1/notifications**', (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -1081,6 +1095,53 @@ test('aviso de baja: etiqueta genérica y abre la vista del torneo', async ({ pa
   await page.getByRole('button', { name: 'Abrir: Cambió la participación en un torneo' }).click();
   await expect(page).toHaveURL(new RegExp(`/torneos/${uuid(900)}`));
   await expect(page.locator('app-tournament-page:visible')).toHaveCount(1);
+});
+
+test('aviso de expulsión: muestra el torneo, el motivo real y abre como espectador', async ({
+  page,
+}) => {
+  await stub(page);
+  await page.route('**/api/v1/tournaments/*/removal', (route) =>
+    answer(route, {
+      memberId: uuid(102),
+      reason: 'expelled',
+      explanation: 'Incumplimiento grave y reiterado de las normas del torneo.',
+      createdAt: stamp,
+    }),
+  );
+  await page.route('**/api/v1/notifications**', (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path.endsWith('/unread-count')) return answer(route, { unreadCount: 1 });
+    if (path === '/api/v1/notifications')
+      return answer(route, {
+        items: [
+          {
+            id: uuid(801),
+            type: 'participation_expelled',
+            target: { kind: 'tournament', id: uuid(900), section: 'overview' },
+            readAt: null,
+            createdAt: stamp,
+            updatedAt: stamp,
+          },
+        ],
+        nextCursor: null,
+      });
+    return answer(route, {});
+  });
+  await page.goto('/notificaciones');
+  await expect(page.getByText('Expulsión en un torneo')).toBeVisible();
+  await expect(page.getByText('Liga sintética')).toBeVisible();
+  await page.getByRole('button', { name: 'Abrir: Expulsión en un torneo' }).click();
+  const modal = page.locator('ion-modal.removal-notice-modal');
+  await expect(modal).toBeVisible();
+  await expect(modal.getByText('Expulsión', { exact: true })).toBeVisible();
+  await expect(
+    modal.getByText('Incumplimiento grave y reiterado de las normas del torneo.'),
+  ).toBeVisible();
+  await expect(modal.getByText(/Solo tú y la organización autorizada/)).toBeVisible();
+  await modal.getByRole('button', { name: 'Ver torneo como espectador' }).click();
+  await expect(page).toHaveURL(new RegExp(`/torneos/${uuid(900)}`));
 });
 
 test('error de consulta: no se presenta como error de guardado', async ({ page }) => {

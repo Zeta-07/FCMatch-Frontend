@@ -364,4 +364,14 @@ Se exponen «Cancelar torneo» al organizador en borrador, abierto o en curso, y
 - **Tiendas.** Google Play y App Store quedan para una etapa posterior a producción; fuera de la Fase 11 y sin fechas ni cuentas de desarrollador por ahora.
 - **Alcance de esta tarea.** Solo documentación: sin cambios funcionales, sin infraestructura, sin publicar ni fusionar.
 
+## Flujo de expulsión unificado y consulta privada del motivo (07/12/2026)
+
+- **Componente compartido.** `shared/proto/expulsion-dialog.ts` (móvil canónico, distribuido a Web) concentra el formulario: explicación obligatoria de 1–500 caracteres, contador visible, validación solo tras intentar confirmar, consecuencias según estado y formato, aviso de acción irreversible y nota de privacidad. No hay motivo genérico preestablecido. El diálogo es compacto (máximo 460 px), adaptable y con botones que no se estiran en Web.
+- **Web y móvil.** `players-section` de ambos clientes usa el mismo componente; se retiró el modal duplicado y el botón ancho. La API de expulsión no cambia.
+- **Notificaciones.** Se etiquetan `participation_expelled`, `participation_withdrawn` y `participation_disqualified`; `participation_ended` se conserva para filas históricas. La bandeja muestra el nombre del torneo y abre un aviso `shared/proto/removal-notice.ts` con el motivo real, la explicación registrada y un acceso «Ver torneo como espectador».
+- **Privacidad.** El motivo se obtiene solo por `GET /tournaments/{id}/removal` (baja propia) o por el endpoint de miembro para el afectado/organizador/colaborador activo. Un tercero recibe 404. La explicación no aparece en listados de participantes, respuestas públicas ni destinos de notificación; los avisos históricos siguen abriendo el torneo si no hay detalle disponible.
+- **Compatibilidad.** Los avisos históricos `participation_ended` mantienen su navegación; si la auditoría existe, muestran el detalle. El rol del expulsado pasa a espectador y conserva acceso de lectura al torneo.
+- **Verificación.** Playwright Web 26/26 y móvil 23/23 (torneo integrado), más lint, formato, tipos y builds. Recorrido real con Web y móvil, ambos temas, capturas en `.local/demo/review/expulsion/`. Sin publicación ni fusión.
+
+
 

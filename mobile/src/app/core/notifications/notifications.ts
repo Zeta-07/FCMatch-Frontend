@@ -15,10 +15,22 @@ export function notificationLabel(type: Notification['type']): string {
     round_started: 'Comenzó una nueva jornada',
     phase_started: 'Comenzó una nueva fase',
     participation_ended: 'Cambió la participación en un torneo',
+    participation_expelled: 'Expulsión en un torneo',
+    participation_withdrawn: 'Retirada de un participante',
+    participation_disqualified: 'Descalificación en un torneo',
     friend_request: 'Tienes una solicitud de amistad',
     tournament_invitation: 'Tienes una invitación a un torneo',
   };
   return labels[type] ?? 'Nueva notificación';
+}
+
+export function isRemovalNotification(type: Notification['type']): boolean {
+  return (
+    type === 'participation_ended' ||
+    type === 'participation_expelled' ||
+    type === 'participation_withdrawn' ||
+    type === 'participation_disqualified'
+  );
 }
 
 function notificationError(error: unknown) {
@@ -282,10 +294,11 @@ export class Notifications {
     if (!this.canDeleteRead()) return;
     await this.mutate(() => this.api.deleteRead(), 'Se eliminaron las notificaciones leídas.');
   }
-  async open(item: Notification) {
+  async open(item: Notification): Promise<'removal' | undefined> {
     const revision = this.session.revision();
     if (!item.readAt && !(await this.mutate(() => this.api.markRead(item.id), ''))) return;
     if (!this.valid(revision)) return;
+    if (isRemovalNotification(item.type)) return 'removal';
     // El destino es un identificador tipado, nunca una URL: el recurso protege
     // sus permisos al abrirse. Amigos e invitaciones siguen en fases pendientes.
     const target = item.target;
@@ -302,5 +315,6 @@ export class Notifications {
     this.message.set(
       'Esta sección todavía no está disponible. Podrás abrirla cuando se incorpore su módulo.',
     );
+    return undefined;
   }
 }

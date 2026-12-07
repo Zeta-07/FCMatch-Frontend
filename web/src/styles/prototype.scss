@@ -2467,6 +2467,15 @@ ion-tab-button.tab-selected {
   --border-radius: 1.2rem;
 }
 
+.expulsion-modal,
+.removal-notice-modal {
+  --width: min(100%, 460px);
+  --height: min(100%, 34rem);
+  --border-radius: 1.2rem;
+  --background: var(--bg-primary);
+  --box-shadow: var(--arena-shadow);
+}
+
 .dispute-form {
   display: grid;
   gap: 1.15rem;

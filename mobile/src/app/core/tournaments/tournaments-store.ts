@@ -9,6 +9,7 @@ import type {
   StandingsView,
   TournamentDetail,
   TournamentMember,
+  TournamentRemovalDetail,
 } from '../api/types.gen';
 import { IdentityApi } from '../api/identity-api';
 import { MatchesApi } from '../matches/matches-api';
@@ -789,6 +790,27 @@ export class PrototypeStore {
     const publicId = this.session.profile()?.profile.publicId;
     if (!publicId) return;
     await this.expelPlayer(tournamentId, publicId, 'withdrawn');
+  }
+
+  private readonly tournamentNames = new Map<string, string>();
+
+  removalDetail(tournamentId: string): Promise<TournamentRemovalDetail> {
+    return this.api.removal(tournamentId);
+  }
+
+  memberRemoval(tournamentId: string, memberId: string): Promise<TournamentRemovalDetail> {
+    return this.api.memberRemoval(tournamentId, memberId);
+  }
+
+  /** Nombre del torneo para la bandeja, sin cargar el torneo completo. */
+  async tournamentName(tournamentId: string): Promise<string | null> {
+    const cached = this.tournamentNames.get(tournamentId);
+    if (cached !== undefined) return cached;
+    const detail = await this.api.get(tournamentId).catch(() => null);
+    const name = detail?.name?.trim();
+    if (!name) return null;
+    this.tournamentNames.set(tournamentId, name);
+    return name;
   }
 
   async drawGroups(id: string): Promise<void> {
