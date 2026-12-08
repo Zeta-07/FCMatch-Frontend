@@ -321,12 +321,9 @@ test.describe('Fase 2 REAL: UI API PostgreSQL', () => {
           .first()
           .getByRole('button', { name: /Abrir:/ })
           .click();
-        await expect(page).toHaveURL(/\/partidos\//);
-        await expect(page.locator('app-match-page:visible')).toHaveCount(1);
-        await expect(page.locator('app-match-page').getByRole('alert')).toContainText(
-          /No se encontró el partido/i,
-        );
-        await page.goBack();
+        // Las solicitudes de amistad aún no tienen módulo de destino: se informa
+        // sin inventar una navegación ni un recurso privado.
+        await expect(inbox(page)).toContainText('Esta sección todavía no está disponible');
         await expect(rows(page)).toHaveCount(3);
         const isolated = await snapshot();
         expect(isolated[0]).toEqual({ total: 26, active: 1, read: 0, unread: 1, deleted: 25 });
