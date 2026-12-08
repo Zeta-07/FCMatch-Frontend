@@ -60,6 +60,18 @@ for (const file of styleFiles) {
   }
 }
 
+// La aceptación real v2 es única y se distribuye sin ediciones locales. Las
+// suites heredadas (*.legacy.ts / tournaments-real.spec.ts) no se ejecutan.
+const acceptance = 'tournaments-v2-real.spec.ts';
+for (const app of ['web', 'mobile']) {
+  const source = resolve(root, 'client-tooling', acceptance);
+  const destination = resolve(root, app, 'e2e', acceptance);
+  if (check) {
+    if (!(await readFile(source)).equals(await readFile(destination)))
+      throw new Error('Pruebas reales de torneos v2 desincronizadas.');
+  } else await cp(source, destination);
+}
+
 console.info(
-  `${check ? 'Verificados' : 'Distribuidos'} ${files.length} módulos y ${styleFiles.length} estilos de torneos desde móvil hacia Web. Las páginas contenedoras y la navegación de cada cliente siguen independientes.`,
+  `${check ? 'Verificados' : 'Distribuidos'} ${files.length} módulos y ${styleFiles.length} estilos de torneos desde móvil hacia Web, y ${acceptance} en Web y móvil. Las páginas contenedoras y la navegación de cada cliente siguen independientes.`,
 );
