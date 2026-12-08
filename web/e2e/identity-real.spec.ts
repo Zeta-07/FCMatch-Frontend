@@ -267,8 +267,11 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
   });
   test.afterEach(async () => {
     for (const context of extraContexts) await context.close();
-    if (seeded.length)
+    if (seeded.length) {
+      await pool.query('DELETE FROM fcmatch.sessions WHERE user_id=ANY($1::uuid[])', [seeded]);
+      await pool.query('DELETE FROM fcmatch.action_tokens WHERE user_id=ANY($1::uuid[])', [seeded]);
       await pool.query('DELETE FROM fcmatch.users WHERE id=ANY($1::uuid[])', [seeded]);
+    }
     if (!child?.connected) return;
     await new Promise<void>((resolveClosed, reject) => {
       const timer = setTimeout(
@@ -316,7 +319,7 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
     await expect(page).not.toHaveURL(/#token=/);
   }
 
-  test('registro → verificación → acceso → perfil/foto/búsqueda → correo → sesiones → contraseña', async ({
+  test('registro → verificación → acceso → perfil/foto/búsqueda → correo', async ({
     page,
     context,
     browser,
@@ -629,6 +632,17 @@ test.describe('Aceptación con API/PostgreSQL/SMTP/S3 reales', () => {
     await expect(
       page.getByRole('heading', { name: 'Mi perfil', exact: true }).locator('..'),
     ).toContainText(newAddress);
+  });
+
+  test('sesiones y contraseña tras cambio de correo', async ({ page, context, browser }) => {
+    test.setTimeout(180000);
+    const passwordHash = await createRequire(resolve(runner!))('argon2').hash(password);
+    const inserted = await pool.query(
+      'INSERT INTO fcmatch.users(username,email,password_hash,email_verified_at) VALUES($1,$2,$3,now()) RETURNING id',
+      [username, newAddress, passwordHash],
+    );
+    seeded.push(inserted.rows[0]!.id as string);
+    await login(page, newAddress);
     const sibling = await context.newPage();
     await Promise.all([reload(page), goto(sibling, new URL('/perfil', page.url()).href)]);
     await expect(page.getByRole('heading', { name: 'Mi perfil', exact: true })).toBeVisible();
