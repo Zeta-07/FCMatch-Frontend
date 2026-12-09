@@ -439,6 +439,25 @@ async function stub(
       void joinLink;
       return answer(route, { ...view, canJoin: true, access: 'join' });
     }
+    if (/^\/api\/v1\/tournaments\/[^/]+\/join$/.test(path) && request.method() === 'POST') {
+      const target = state.members.find((item) => item.publicId === uuid(state.account));
+      if (target) {
+        state.members[state.members.indexOf(target)] = {
+          ...target,
+          isParticipant: true,
+          status: 'active',
+          participationStatus: 'active',
+        };
+      }
+      state.tournament = {
+        ...state.tournament,
+        participantCount: Math.min(
+          state.tournament.participantCount + 1,
+          state.tournament.maxParticipants,
+        ),
+      };
+      return answer(route, { outcome: 'joined', tournament: state.tournament, member: target });
+    }
     if (/^\/api\/v1\/tournaments\/spectate\/[^/]+$/.test(path)) {
       const { inviteCode, joinLink, ...view } = state.tournament;
       void inviteCode;
@@ -686,6 +705,27 @@ test('listado: unirse por código valida y abre la invitación', async ({ page }
   await dialog.getByRole('button', { name: 'Consultar torneo', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/join/${code}$`));
   await expect(page.getByRole('heading', { name: 'Liga sintética' })).toBeVisible();
+});
+
+test('resumen: el organizador participa como jugador sin perder permisos', async ({ page }) => {
+  const state = await stub(page, { status: 'open' });
+  state.members[0] = { ...state.members[0]!, isParticipant: false, participationStatus: 'none' };
+  state.tournament = { ...state.tournament, participantCount: 7 };
+  await openTournament(page);
+  const summary = page.locator('fc-tournament-summary:visible');
+  await expect(summary.getByText(/7 de 8 jugadores/)).toBeVisible();
+  const participate = summary.getByRole('button', {
+    name: 'Participar como jugador',
+    exact: true,
+  });
+  await expect(participate).toBeVisible();
+  await participate.click();
+  await expect(participate).toHaveCount(0);
+  await expect(summary.getByText(/8 de 8 jugadores/)).toBeVisible();
+  await expect(summary.getByRole('button', { name: 'Comenzar torneo', exact: true })).toBeVisible();
+  await segment(page, 'Jugadores').click();
+  const players = page.locator('fc-players-section:visible');
+  await expect(players.getByText(/Jugador 1/).first()).toBeVisible();
 });
 
 test('liga: tabla y gestión del organizador', async ({ page }) => {

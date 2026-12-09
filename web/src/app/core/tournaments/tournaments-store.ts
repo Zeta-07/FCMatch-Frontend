@@ -792,6 +792,16 @@ export class PrototypeStore {
     await this.expelPlayer(tournamentId, publicId, 'withdrawn');
   }
 
+  /** Inscribe al usuario actual como jugador; el Backend valida estado, cupo y código. */
+  async joinAsPlayer(tournamentId: string): Promise<'joined' | 'spectator'> {
+    const code =
+      this.loaded.get(tournamentId)?.detail.inviteCode ?? this.byId(tournamentId)?.inviteCode;
+    if (!code) throw new Error('El código de invitación no está disponible.');
+    const result = await this.api.join(tournamentId, code);
+    await this.refresh(tournamentId);
+    return result.outcome;
+  }
+
   private readonly tournamentNames = new Map<string, string>();
 
   removalDetail(tournamentId: string): Promise<TournamentRemovalDetail> {

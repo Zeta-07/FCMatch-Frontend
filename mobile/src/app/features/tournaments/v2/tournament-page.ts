@@ -165,6 +165,7 @@ type MatchFocus = 'all' | 'disputed';
                 (start)="start()"
                 (edit)="edit()"
                 (publish)="publish()"
+                (participate)="participate()"
               />
             }
             @case ('competicion') {
@@ -538,6 +539,21 @@ export class TournamentPage implements OnDestroy {
       void this.ui.notify('Torneo publicado', 'success');
     } catch (error) {
       this.store.notifyError(error, 'No se pudo publicar el torneo.');
+    }
+  }
+
+  async participate(): Promise<void> {
+    if (!this.tournament()) return;
+    try {
+      const outcome = await this.store.joinAsPlayer(this.id);
+      void this.ui.notify(
+        outcome === 'joined'
+          ? 'Inscripción confirmada. Ya apareces en Jugadores.'
+          : 'No se realizó la inscripción: el torneo está completo.',
+        outcome === 'joined' ? 'success' : 'medium',
+      );
+    } catch (error) {
+      this.store.notifyError(error, 'No se pudo completar la inscripción.');
     }
   }
 

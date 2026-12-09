@@ -88,6 +88,11 @@ export type TournamentSection =
               Gestionar torneo
             </ion-button>
           }
+          @if (canParticipate()) {
+            <ion-button fill="clear" class="quiet-action" (click)="participate.emit()">
+              Participar como jugador
+            </ion-button>
+          }
         }
       </div>
     }
@@ -162,6 +167,7 @@ export class TournamentSummary {
   readonly start = output<void>();
   readonly edit = output<void>();
   readonly publish = output<void>();
+  readonly participate = output<void>();
 
   readonly alert = alertCircleOutline;
   readonly trophy = trophyOutline;
@@ -185,6 +191,15 @@ export class TournamentSummary {
       t.status === 'open' &&
       t.participants.length >= 8 &&
       t.participants.length <= t.maxParticipants
+    );
+  });
+  readonly canParticipate = computed(() => {
+    const t = this.tournament();
+    return (
+      this.role() === 'organizer' &&
+      t.status === 'open' &&
+      t.participants.length < t.maxParticipants &&
+      !this.sessionPlayerId()
     );
   });
 
