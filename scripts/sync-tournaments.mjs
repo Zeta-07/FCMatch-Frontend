@@ -29,6 +29,7 @@ const files = [
   'features/tournaments/v2/admin-section.ts',
   'features/tournaments/v2/bracket-section.ts',
   'features/tournaments/v2/bracket-tie.ts',
+  'features/tournaments/v2/join-code-dialog.ts',
   'features/tournaments/v2/matches-section.ts',
   'features/tournaments/v2/players-section.ts',
   'features/tournaments/v2/standings-section.ts',

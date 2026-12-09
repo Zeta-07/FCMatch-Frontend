@@ -433,6 +433,12 @@ async function stub(
       state.members = Array.from({ length: 8 }, (_, index) => member(index + 1, index === 0));
       return answer(route, created, 201);
     }
+    if (/^\/api\/v1\/tournaments\/join\/[^/]+$/.test(path)) {
+      const { inviteCode, joinLink, ...view } = state.tournament;
+      void inviteCode;
+      void joinLink;
+      return answer(route, { ...view, canJoin: true, access: 'join' });
+    }
     if (/^\/api\/v1\/tournaments\/spectate\/[^/]+$/.test(path)) {
       const { inviteCode, joinLink, ...view } = state.tournament;
       void inviteCode;
@@ -656,6 +662,30 @@ test('listado filtra, pagina de cuatro en cuatro y navega al torneo', async ({ p
   await segment(screen, 'Todos').click();
   await screen.getByRole('button', { name: 'Abrir Liga sintética' }).click();
   await expect(page.locator('app-tournament-page:visible')).toHaveCount(1);
+});
+
+test('listado: unirse por código valida y abre la invitación', async ({ page }) => {
+  await stub(page);
+  await page.goto('/torneos');
+  const screen = page.locator('app-tournament-list-page:visible');
+  await screen.getByRole('button', { name: 'Unirse por código', exact: true }).click();
+  const dialog = page.getByRole('alertdialog', { name: 'Unirse por código' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Cancelar', exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
+  await screen.getByRole('button', { name: 'Unirse por código', exact: true }).click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Consultar torneo', exact: true }).click();
+  await expect(
+    dialog.getByText('Introduce un código válido de 32 caracteres.', { exact: true }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/torneos$/);
+  await dialog.getByRole('textbox', { name: 'Código del torneo' }).fill(code);
+  await dialog.getByRole('button', { name: 'Consultar torneo', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/join/${code}$`));
+  await expect(page.getByRole('heading', { name: 'Liga sintética' })).toBeVisible();
 });
 
 test('liga: tabla y gestión del organizador', async ({ page }) => {
@@ -1206,6 +1236,7 @@ test('listado: crear junto al título y navegación Web sin duplicar acciones', 
   await stub(page);
   await page.goto('/torneos');
   await expect(page.getByRole('button', { name: '+ Crear torneo' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Unirse por código' })).toBeVisible();
   await expect(page.locator('.identity-header ion-button[aria-label="Crear torneo"]')).toHaveCount(
     0,
   );

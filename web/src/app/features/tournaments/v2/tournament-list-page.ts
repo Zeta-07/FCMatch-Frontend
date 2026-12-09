@@ -29,6 +29,7 @@ import { Pager } from '../../../shared/proto/pager';
 import { StatusPill } from '../../../shared/proto/status-pill';
 import { PollingSession } from '../../../core/sync/polling';
 import { PageFrame } from '../../../shared/identity/page-frame';
+import { JoinCodeDialog } from './join-code-dialog';
 
 type Filter = 'all' | 'live' | 'open' | 'draft' | 'history';
 
@@ -45,96 +46,128 @@ type Filter = 'all' | 'live' | 'open' | 'draft' | 'history';
     StatusPill,
     Pager,
     PageFrame,
+    JoinCodeDialog,
   ],
   template: `<fc-page-frame>
-    <div class="page-body page-body--web">
-      <header class="page-head">
-        <div>
-          <h1 class="page-title">Tus torneos</h1>
-          <p class="meta">{{ store.tournaments().length }} torneos</p>
-        </div>
-        <ion-button class="action page-create" (click)="create()">+ Crear torneo</ion-button>
-      </header>
+      <div class="page-body page-body--web">
+        <header class="page-head list-head">
+          <div>
+            <h1 class="page-title">Tus torneos</h1>
+            <p class="meta">{{ store.tournaments().length }} torneos</p>
+          </div>
+          <div class="page-actions">
+            <ion-button fill="outline" class="outline-action" (click)="showJoinCode()">
+              Unirse por código
+            </ion-button>
+            <ion-button class="action page-create" (click)="create()">+ Crear torneo</ion-button>
+          </div>
+        </header>
 
-      <ion-segment
-        class="filter-segment"
-        [value]="filter()"
-        (ionChange)="changeFilter($event)"
-        aria-label="Filtrar torneos"
-      >
-        <ion-segment-button value="all"><ion-label>Todos</ion-label></ion-segment-button>
-        <ion-segment-button value="live"><ion-label>En curso</ion-label></ion-segment-button>
-        <ion-segment-button value="open"><ion-label>Abiertos</ion-label></ion-segment-button>
-        <ion-segment-button value="draft"><ion-label>Borrador</ion-label></ion-segment-button>
-        <ion-segment-button value="history"><ion-label>Historial</ion-label></ion-segment-button>
-      </ion-segment>
+        <ion-segment
+          class="filter-segment"
+          [value]="filter()"
+          (ionChange)="changeFilter($event)"
+          aria-label="Filtrar torneos"
+        >
+          <ion-segment-button value="all"><ion-label>Todos</ion-label></ion-segment-button>
+          <ion-segment-button value="live"><ion-label>En curso</ion-label></ion-segment-button>
+          <ion-segment-button value="open"><ion-label>Abiertos</ion-label></ion-segment-button>
+          <ion-segment-button value="draft"><ion-label>Borrador</ion-label></ion-segment-button>
+          <ion-segment-button value="history"><ion-label>Historial</ion-label></ion-segment-button>
+        </ion-segment>
 
-      @if (store.error()) {
-        <div class="empty-state" role="alert">
-          <ion-icon [icon]="flag" aria-hidden="true" />
-          <p>{{ store.error() }}</p>
-        </div>
-      }
-      <div class="tournament-list" [attr.aria-busy]="store.loading()">
-        @for (tournament of visible(); track tournament.id) {
-          <button
-            type="button"
-            class="tournament-card"
-            (click)="open(tournament)"
-            [attr.aria-label]="'Abrir ' + tournament.name"
-          >
-            <fc-emblem [badge]="tournament.badge" size="sm" />
-            <span class="tournament-card__body">
-              <span class="tournament-card__head">
-                <span class="tournament-card__name">{{ tournament.name }}</span>
-              </span>
-              <span class="tournament-card__meta">
-                {{ formatLabel(tournament) }} · {{ playerCount(tournament.participantCount) }}
-              </span>
-              <span class="tournament-card__note">
-                <fc-status
-                  [tone]="tone(tournament)"
-                  [label]="store.statusLabel(tournament.status)"
-                />
-                <span class="tournament-card__note-text">{{ note(tournament) }}</span>
-              </span>
-              @if (tournament.status === 'in_progress') {
-                <span
-                  class="progress"
-                  role="progressbar"
-                  [attr.aria-label]="'Partidos confirmados de ' + tournament.name"
-                  [attr.aria-valuenow]="progressOf(tournament).confirmed"
-                  [attr.aria-valuemin]="0"
-                  [attr.aria-valuemax]="progressOf(tournament).total"
-                >
-                  <span [style.width.%]="progressPercent(tournament)"></span>
-                </span>
-              }
-            </span>
-            <ion-icon class="tournament-card__chevron" [icon]="chevron" aria-hidden="true" />
-          </button>
-        } @empty {
-          <div class="empty-state">
+        @if (store.error()) {
+          <div class="empty-state" role="alert">
             <ion-icon [icon]="flag" aria-hidden="true" />
-            <p>No hay torneos con este filtro.</p>
+            <p>{{ store.error() }}</p>
           </div>
         }
-      </div>
+        <div class="tournament-list" [attr.aria-busy]="store.loading()">
+          @for (tournament of visible(); track tournament.id) {
+            <button
+              type="button"
+              class="tournament-card"
+              (click)="open(tournament)"
+              [attr.aria-label]="'Abrir ' + tournament.name"
+            >
+              <fc-emblem [badge]="tournament.badge" size="sm" />
+              <span class="tournament-card__body">
+                <span class="tournament-card__head">
+                  <span class="tournament-card__name">{{ tournament.name }}</span>
+                </span>
+                <span class="tournament-card__meta">
+                  {{ formatLabel(tournament) }} · {{ playerCount(tournament.participantCount) }}
+                </span>
+                <span class="tournament-card__note">
+                  <fc-status
+                    [tone]="tone(tournament)"
+                    [label]="store.statusLabel(tournament.status)"
+                  />
+                  <span class="tournament-card__note-text">{{ note(tournament) }}</span>
+                </span>
+                @if (tournament.status === 'in_progress') {
+                  <span
+                    class="progress"
+                    role="progressbar"
+                    [attr.aria-label]="'Partidos confirmados de ' + tournament.name"
+                    [attr.aria-valuenow]="progressOf(tournament).confirmed"
+                    [attr.aria-valuemin]="0"
+                    [attr.aria-valuemax]="progressOf(tournament).total"
+                  >
+                    <span [style.width.%]="progressPercent(tournament)"></span>
+                  </span>
+                }
+              </span>
+              <ion-icon class="tournament-card__chevron" [icon]="chevron" aria-hidden="true" />
+            </button>
+          } @empty {
+            <div class="empty-state">
+              <ion-icon [icon]="flag" aria-hidden="true" />
+              <p>No hay torneos con este filtro.</p>
+            </div>
+          }
+        </div>
 
-      <fc-pager
-        [page]="page()"
-        [total]="filtered().length"
-        label="torneos"
-        (pageChange)="page.set($event)"
-      />
-    </div>
-  </fc-page-frame>`,
+        <fc-pager
+          [page]="page()"
+          [total]="filtered().length"
+          label="torneos"
+          (pageChange)="page.set($event)"
+        />
+      </div>
+    </fc-page-frame>
+
+    <fc-join-code-dialog
+      [isOpen]="joinOpen()"
+      (dismissed)="hideJoinCode()"
+      (confirmed)="openJoin($event)"
+    />`,
+  styles: `
+    .list-head {
+      flex-wrap: wrap;
+    }
+    .page-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 0.5rem;
+    }
+    @media (max-width: 480px) {
+      .page-actions {
+        width: 100%;
+      }
+      .page-actions ion-button {
+        flex: 1 1 9rem;
+      }
+    }
+  `,
 })
 export class TournamentListPage implements OnDestroy {
   readonly store = inject(PrototypeStore);
   private readonly router = inject(Router);
   readonly filter = signal<Filter>('all');
   readonly page = signal(1);
+  readonly joinOpen = signal(false);
   readonly flag = flagOutline;
   readonly chevron = chevronForwardOutline;
   private poller: PollingSession | undefined;
@@ -268,5 +301,18 @@ export class TournamentListPage implements OnDestroy {
 
   create(): void {
     void this.router.navigate(['/torneos/crear']);
+  }
+
+  showJoinCode(): void {
+    this.joinOpen.set(true);
+  }
+
+  hideJoinCode(): void {
+    this.joinOpen.set(false);
+  }
+
+  openJoin(code: string): void {
+    this.joinOpen.set(false);
+    void this.router.navigate(['/join', code]);
   }
 }

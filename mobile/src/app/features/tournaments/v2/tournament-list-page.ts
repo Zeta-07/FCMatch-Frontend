@@ -33,6 +33,7 @@ import { StatusPill } from '../../../shared/proto/status-pill';
 import { PollingSession } from '../../../core/sync/polling';
 import { BrandMark } from '../../../shared/proto/brand-mark';
 import { ThemeToggle } from '../../../shared/design/theme-toggle';
+import { JoinCodeDialog } from './join-code-dialog';
 
 type Filter = 'all' | 'live' | 'open' | 'draft' | 'history';
 
@@ -53,6 +54,7 @@ type Filter = 'all' | 'live' | 'open' | 'draft' | 'history';
     Emblem,
     StatusPill,
     Pager,
+    JoinCodeDialog,
   ],
   host: { class: 'app-page' },
   template: `<ion-header class="app-header app-header--brand">
@@ -64,12 +66,17 @@ type Filter = 'all' | 'live' | 'open' | 'draft' | 'history';
 
     <ion-content>
       <div class="page-body">
-        <header class="page-head">
+        <header class="page-head list-head">
           <div>
             <h1 class="page-title">Tus torneos</h1>
             <p class="meta">{{ store.tournaments().length }} torneos</p>
           </div>
-          <ion-button class="action page-create" (click)="create()">+ Crear torneo</ion-button>
+          <div class="page-actions">
+            <ion-button fill="outline" class="outline-action" (click)="showJoinCode()">
+              Unirse por código
+            </ion-button>
+            <ion-button class="action page-create" (click)="create()">+ Crear torneo</ion-button>
+          </div>
         </header>
 
         <ion-segment
@@ -144,13 +151,39 @@ type Filter = 'all' | 'live' | 'open' | 'draft' | 'history';
           (pageChange)="page.set($event)"
         />
       </div>
-    </ion-content>`,
+    </ion-content>
+
+    <fc-join-code-dialog
+      [isOpen]="joinOpen()"
+      (dismissed)="hideJoinCode()"
+      (confirmed)="openJoin($event)"
+    />`,
+  styles: `
+    .list-head {
+      flex-wrap: wrap;
+    }
+    .page-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 0.5rem;
+    }
+    @media (max-width: 480px) {
+      .page-actions {
+        width: 100%;
+      }
+      .page-actions ion-button {
+        flex: 1 1 9rem;
+      }
+    }
+  `,
 })
 export class TournamentListPage implements OnDestroy {
   readonly store = inject(PrototypeStore);
   private readonly router = inject(Router);
   readonly filter = signal<Filter>('all');
   readonly page = signal(1);
+  readonly joinOpen = signal(false);
   readonly flag = flagOutline;
   readonly chevron = chevronForwardOutline;
   private poller: PollingSession | undefined;
@@ -284,5 +317,18 @@ export class TournamentListPage implements OnDestroy {
 
   create(): void {
     void this.router.navigate(['/torneos/crear']);
+  }
+
+  showJoinCode(): void {
+    this.joinOpen.set(true);
+  }
+
+  hideJoinCode(): void {
+    this.joinOpen.set(false);
+  }
+
+  openJoin(code: string): void {
+    this.joinOpen.set(false);
+    void this.router.navigate(['/join', code]);
   }
 }
