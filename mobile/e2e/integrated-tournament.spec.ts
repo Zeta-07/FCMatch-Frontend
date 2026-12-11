@@ -453,7 +453,7 @@ async function stub(
         ...state.tournament,
         participantCount: Math.min(
           state.tournament.participantCount + 1,
-          state.tournament.maxParticipants,
+          state.tournament.maxParticipants ?? Number.MAX_SAFE_INTEGER,
         ),
       };
       return answer(route, { outcome: 'joined', tournament: state.tournament, member: target });
