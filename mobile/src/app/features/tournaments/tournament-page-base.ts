@@ -81,6 +81,9 @@ export abstract class TournamentPageBase extends AccessiblePage {
   }
   protected abstract reset(): void;
   abstract load(): Promise<void>;
+  protected mapError(error: unknown): string {
+    return tournamentError(error);
+  }
   protected current(generation: number, revision: number) {
     return this.active && generation === this.generation && revision === this.session.revision();
   }
@@ -95,7 +98,7 @@ export abstract class TournamentPageBase extends AccessiblePage {
     try {
       await work(valid);
     } catch (error) {
-      if (valid()) this.error.set(tournamentError(error));
+      if (valid()) this.error.set(this.mapError(error));
     } finally {
       if (valid()) this.busy.set(false);
     }

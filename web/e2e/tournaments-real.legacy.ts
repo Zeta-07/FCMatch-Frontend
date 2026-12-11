@@ -474,8 +474,8 @@ test.describe('Torneos F4 REAL: navegador → API → PostgreSQL', () => {
         .getByRole('button', { name: 'Inscribirme como participante', exact: true })
         .click();
       await expect.poll(async () => (await world.snapshot())[0]?.participants).toBe(7);
-      await detail(page).getByRole('button', { name: 'Dejar de participar', exact: true }).click();
-      await confirm(page, '¿Dejar de participar?');
+      await detail(page).getByRole('button', { name: 'Retirarme del torneo', exact: true }).click();
+      await confirm(page, '¿Retirarte del torneo?');
       await expect.poll(async () => (await world.snapshot())[0]?.participants).toBe(6);
       await expect(
         detail(page).getByRole('heading', { name: 'Administración del torneo', exact: true }),

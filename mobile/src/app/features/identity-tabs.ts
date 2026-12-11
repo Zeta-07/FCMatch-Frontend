@@ -6,10 +6,9 @@ import { IonLabel } from '@ionic/angular/ion-label';
 import { IonIcon } from '@ionic/angular/ion-icon';
 import { IonBadge } from '@ionic/angular/ion-badge';
 import {
-  personOutline,
-  searchOutline,
-  settingsOutline,
   notificationsOutline,
+  personOutline,
+  settingsOutline,
   trophyOutline,
 } from 'ionicons/icons';
 import { Notifications } from '../core/notifications/notifications';
@@ -28,7 +27,7 @@ import { Notifications } from '../core/notifications/notifications';
         href="/notificaciones"
         [attr.aria-label]="notifications.countLabel()"
         (focus)="notifications.refreshCount()"
-        ><ion-icon [icon]="bell" aria-hidden="true" /><ion-label>Notificaciones</ion-label>
+        ><ion-icon [icon]="bell" aria-hidden="true" /><ion-label>Avisos</ion-label>
         @if (notifications.countReady() && notifications.unreadCount() > 0) {
           <ion-badge aria-hidden="true">{{
             notifications.unreadCount() > 99 ? '99+' : notifications.unreadCount()
@@ -36,15 +35,8 @@ import { Notifications } from '../core/notifications/notifications';
         }
       </ion-tab-button>
       <ion-tab-button tab="perfil" href="/perfil"
-        ><ion-icon [icon]="person" aria-hidden="true" /><ion-label
-          >Mi perfil</ion-label
-        ></ion-tab-button
-      >
-      <ion-tab-button tab="buscar" href="/buscar"
-        ><ion-icon [icon]="search" aria-hidden="true" /><ion-label
-          >Buscar</ion-label
-        ></ion-tab-button
-      >
+        ><ion-icon [icon]="person" aria-hidden="true" /><ion-label>Perfil</ion-label>
+      </ion-tab-button>
       <ion-tab-button tab="ajustes" href="/ajustes"
         ><ion-icon [icon]="settings" aria-hidden="true" /><ion-label
           >Ajustes</ion-label
@@ -53,19 +45,33 @@ import { Notifications } from '../core/notifications/notifications';
     </ion-tab-bar></ion-tabs
   >`,
   styles: `
+    ion-tab-bar {
+      --border: 1px solid var(--border-subtle);
+      background: var(--bg-primary);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
     ion-tab-button {
       min-width: 0;
-      font-size: 0.75rem;
+      font-size: 0.72rem;
+      font-weight: 600;
       --padding-start: 0.125rem;
       --padding-end: 0.125rem;
+      --color: var(--text-secondary);
+      --color-selected: var(--arena-action);
     }
     ion-label {
-      white-space: normal;
-      overflow-wrap: anywhere;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    ion-icon {
+      font-size: 1.25rem;
     }
     ion-badge {
       --background: var(--arena-action);
       --color: var(--color-on-primary);
+      font-size: 0.6rem;
     }
   `,
 })
@@ -74,6 +80,5 @@ export class IdentityTabs {
   readonly notifications = inject(Notifications);
   readonly bell = notificationsOutline;
   readonly person = personOutline;
-  readonly search = searchOutline;
   readonly settings = settingsOutline;
 }

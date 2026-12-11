@@ -45,6 +45,8 @@ jobs:
   tournaments-real:
     # Backend publication must precede consumer publication. No floating remote
     # implementation is treated as evidence for an unpublished local candidate.
+    # Opt-in: aceptación v2 (liga: lista, inicio desde la UI, tabla, temas y
+    # espectador) contra API y PostgreSQL reales; nunca sustituye por mocks.
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     strategy:
@@ -99,9 +101,9 @@ jobs:
       - name: Verificar tipos E2E con declaraciones Node del Backend seleccionado
         working-directory: clients/${{ matrix.app }}
         run: node scripts/check-e2e-types.mjs ../../backend/node_modules/@types/node
-      - name: Aceptación de torneos con API y PostgreSQL reales
+      - name: Aceptación v2 de torneos con API y PostgreSQL reales
         working-directory: clients/${{ matrix.app }}
-        run: npm test -- tournaments-real.spec.ts
+        run: npm test -- tournaments-v2-real.spec.ts
         env:
           PUBLIC_API_BASE_URL: http://localhost:3009/api/v1
           FCMATCH_TOURNAMENTS_BACKEND_ROOT: ${{ github.workspace }}/backend

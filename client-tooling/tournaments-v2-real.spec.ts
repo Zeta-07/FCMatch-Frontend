@@ -5,18 +5,14 @@ import { readFileSync } from 'node:fs';
 import { mkdir, realpath, writeFile } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type {
-  TournamentDetail,
-  TournamentMember,
-  TournamentMembersPage,
-  BrowserSession,
-  CsrfContext,
-} from '../src/app/core/api/types.gen';
+import type { TournamentDetail, BrowserSession, CsrfContext } from '../src/app/core/api/types.gen';
 
 // This canonical file is copied unchanged to each app/e2e; type imports resolve there.
 type Account = { email: string; username: string; password: string };
 type Snapshot = { id: string; status: string; participants: number }[];
-type Actor = { call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> };
+type Actor = {
+  call<T>(method: 'GET' | 'POST' | 'PATCH', path: string, body?: unknown): Promise<T>;
+};
 type World = {
   accounts: Account[];
   api: string;
@@ -80,11 +76,6 @@ const test = base.extend<{ world: World }>({
         if (url.pathname.startsWith('/api/v1/') && url.origin !== new URL(api).origin)
           return route.abort('blockedbyclient');
         return route.continue(); // Real HTTP only: never fulfill/mock acceptance traffic.
-      });
-      target.on('request', (req) => {
-        expect(
-          /\/api\/v1\/.*\/(start|invitations|matches)(\/|$)/.test(new URL(req.url()).pathname),
-        ).toBe(false);
       });
     };
     await guard(context);
@@ -280,10 +271,8 @@ const test = base.extend<{ world: World }>({
 });
 
 const detail = (page: Page) => page.locator('app-tournament-page:visible');
-const row = (page: Page, username: string) =>
-  detail(page)
-    .locator('ion-item')
-    .filter({ has: page.getByRole('link', { name: username, exact: true }) });
+const segment = (page: Page, label: string) =>
+  page.locator('ion-segment-button').filter({ hasText: label });
 async function ready(page: Page, title: string) {
   const heading = page.getByRole('heading', { name: title, exact: true });
   await expect(heading).toBeVisible();
@@ -310,30 +299,6 @@ async function credentials(page: Page, account: Account) {
     });
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
 }
-async function choose(page: Page, label: string, value: string) {
-  await page.locator(`ion-select[label="${label}"]`).click();
-  const overlay = page.locator('ion-alert:visible');
-  await overlay.getByRole('radio', { name: value, exact: true }).click();
-  await overlay.getByRole('button', { name: /^(OK|Aceptar)$/ }).click();
-  await expect(overlay).not.toBeVisible();
-}
-async function confirm(page: Page, title: string) {
-  const alert = page.locator('ion-alert:visible');
-  await expect(alert.getByText(title, { exact: true })).toBeVisible();
-  await alert.getByRole('button', { name: 'Confirmar', exact: true }).click();
-  await expect(alert).not.toBeVisible();
-  await expect(detail(page).getByText('Cambio guardado.', { exact: true })).toBeVisible();
-}
-async function openTournament(world: World, name: string) {
-  const owner = await world.actor(0);
-  const tournament = await owner.call<TournamentDetail>('POST', '/tournaments', {
-    name,
-    format: 'league',
-    maxParticipants: 8,
-    advanceMode: 'free',
-  });
-  return { owner, tournament };
-}
 async function joinActor(world: World, tournament: TournamentDetail, index: number) {
   const actor = await world.actor(index);
   await actor.call('POST', `/tournaments/${tournament.id}/join`, { code: tournament.inviteCode });
@@ -341,7 +306,7 @@ async function joinActor(world: World, tournament: TournamentDetail, index: numb
 }
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off' });
-test.describe('Torneos F4 REAL: navegador → API → PostgreSQL', () => {
+test.describe('Torneos v2 REAL: navegador → API → PostgreSQL', () => {
   test.describe.configure({ retries: 0 });
   test.skip(!root || !envFile, 'Opt-in: Backend y perfil _test explícitos; nunca desarrollo.');
   test.setTimeout(180000);
@@ -349,159 +314,46 @@ test.describe('Torneos F4 REAL: navegador → API → PostgreSQL', () => {
     await page.setViewportSize(
       mobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 },
     );
+    await page.addInitScript(() => localStorage.setItem('fcmatch-theme', 'dark'));
   });
-  for (const theme of ['dark', 'light'] as const) {
-    test(`${theme}: borrador, edición, inscripción, colaboración, transferencia y cancelación`, async ({
-      page,
-      world,
-    }) => {
-      await page.addInitScript((value) => localStorage.setItem('fcmatch-theme', value), theme);
-      await login(page, world.accounts[0]!);
-      await page.goto('/torneos');
-      await ready(page, 'Tu próxima competición.');
-      await page.getByRole('link', { name: 'Crear torneo', exact: true }).click();
-      await ready(page, 'Tu torneo empieza aquí.');
-      await page
-        .getByRole('textbox', { name: 'Nombre del torneo', exact: true })
-        .fill('Copa de aceptación');
-      await page.getByRole('button', { name: 'Guardar torneo', exact: true }).click();
-      await expect(page).toHaveURL(/\/torneos\/[a-f0-9-]{36}$/);
-      await expect.poll(async () => (await world.snapshot())[0]?.status).toBe('draft');
-      const id = new URL(page.url()).pathname.split('/').at(-1)!;
-      await detail(page).getByRole('link', { name: 'Editar configuración', exact: true }).click();
-      await ready(page, 'Da forma a tu torneo.');
-      await choose(page, 'Formato', 'Liga');
-      await page
-        .getByRole('spinbutton', { name: 'Máximo de participantes', exact: true })
-        .fill('8');
-      await choose(page, 'Modalidad de avance', 'Ritmo libre');
-      await page.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
-      await expect.poll(async () => (await world.snapshot())[0]?.status).toBe('open');
-      await detail(page)
-        .getByRole('button', { name: 'Inscribirme como participante', exact: true })
-        .click();
-      await expect.poll(async () => (await world.snapshot())[0]?.participants).toBe(1);
-      const code = (await detail(page).locator('code.code').innerText()).trim();
-      const invitation = new URL(
-        (await detail(page).locator('a.code').getAttribute('href')) ?? '',
-        page.url(),
-      );
-      expect(invitation.pathname).toBe(`/join/${code}`);
-      expect(['localhost', '127.0.0.1', '[::1]'].includes(invitation.hostname)).toBe(true);
-      const guest = await world.visitor();
-      await guest.addInitScript((value) => localStorage.setItem('fcmatch-theme', value), theme);
-      // Preserve the rendered invitation path, but remain on this isolated test
-      // client's origin: never follow a developer's configured Web host/port.
-      await guest.goto(invitation.pathname);
-      await ready(guest, 'Una nueva competición.');
-      await guest.getByRole('link', { name: 'Iniciar sesión para unirme', exact: true }).click();
-      await ready(guest, 'Iniciar sesión');
-      expect(new URL(guest.url()).searchParams.get('volver')).toBe(`/join/${code}`);
-      await credentials(guest, world.accounts[1]!);
-      await expect(guest).toHaveURL(new RegExp(`/join/${code}$`));
-      await guest.getByRole('button', { name: 'Confirmar inscripción', exact: true }).click();
-      await expect(guest).toHaveURL(new RegExp(`/torneos/${id}$`));
-      await expect.poll(async () => (await world.snapshot())[0]?.participants).toBe(2);
-      await detail(page).getByRole('button', { name: 'Actualizar', exact: true }).click();
-      const member = row(page, world.accounts[1]!.username);
-      await member.getByRole('button', { name: 'Asignar colaborador', exact: true }).click();
-      await confirm(page, '¿Asignar colaborador?');
-      await member.getByRole('button', { name: 'Retirar colaboración', exact: true }).click();
-      await confirm(page, '¿Retirar colaboración?');
-      await member.getByRole('button', { name: 'Asignar colaborador', exact: true }).click();
-      await confirm(page, '¿Asignar colaborador?');
-      await detail(guest).getByRole('button', { name: 'Actualizar', exact: true }).click();
-      await expect(detail(guest).getByText('Roles actualizados.', { exact: false })).toBeVisible();
-      await expect(
-        detail(guest).getByRole('heading', { name: 'Administración del torneo', exact: true }),
-      ).toHaveCount(0);
-      await expect(
-        detail(guest).getByRole('button', { name: 'Cancelar torneo', exact: true }),
-      ).toHaveCount(0);
-      await captureTournament(page, theme);
-      await member.getByRole('button', { name: 'Transferir organización', exact: true }).click();
-      await confirm(page, '¿Transferir la organización?');
-      await expect(
-        detail(page).getByRole('heading', { name: 'Administración del torneo', exact: true }),
-      ).toHaveCount(0);
-      await detail(guest).getByRole('button', { name: 'Actualizar', exact: true }).click();
-      await detail(guest).getByRole('button', { name: 'Cancelar torneo', exact: true }).click();
-      await guest
-        .locator('ion-alert:visible')
-        .getByRole('button', { name: 'Volver', exact: true })
-        .click();
-      expect((await world.snapshot())[0]?.status).toBe('open');
-      await detail(guest).getByRole('button', { name: 'Cancelar torneo', exact: true }).click();
-      await confirm(guest, '¿Cancelar el torneo?');
-      await expect.poll(async () => (await world.snapshot())[0]?.status).toBe('cancelled');
+  test('liga v2: lista, torneo, inicio, tabla y espectador', async ({ page, world }) => {
+    const owner = await world.actor(0);
+    const tournament = await owner.call<TournamentDetail>('POST', '/tournaments', {
+      name: 'Liga v2 real',
+      format: 'league',
+      maxParticipants: 8,
+      advanceMode: 'free',
     });
-
-    test(`${theme}: cupo completo, espectador, retiro, moderación y retorno público de login`, async ({
-      page,
-      world,
-    }) => {
-      await page.addInitScript((value) => localStorage.setItem('fcmatch-theme', value), theme);
-      const { owner, tournament } = await openTournament(world, 'Participación real');
-      for (let index = 1; index <= 8; index++) await joinActor(world, tournament, index);
-      await page.goto(`/join/${tournament.inviteCode}`);
-      await ready(page, 'Una nueva competición.');
-      await expect(
-        page.getByText('Vista de espectador, solo lectura.', { exact: false }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole('button', { name: 'Confirmar inscripción', exact: true }),
-      ).toHaveCount(0);
-      await page.getByRole('link', { name: 'Ver como espectador', exact: true }).click();
-      await ready(page, 'Desde la grada.');
-      await expect(
-        page.getByRole('heading', { name: 'Administración del torneo', exact: true }),
-      ).toHaveCount(0);
-      expect((await world.snapshot())[0]?.participants).toBe(8);
-      await login(page, world.accounts[0]!);
-      await page.goto(`/torneos/${tournament.id}`);
-      await ready(page, 'Participación real');
-      await row(page, world.accounts[1]!.username)
-        .getByRole('button', { name: 'Expulsar', exact: true })
-        .click();
-      await confirm(page, '¿Expulsar participante?');
-      await expect.poll(async () => (await world.snapshot())[0]?.participants).toBe(7);
-      await row(page, world.accounts[2]!.username)
-        .getByRole('button', { name: 'Descalificar', exact: true })
-        .click();
-      await confirm(page, '¿Descalificar participante?');
-      await expect.poll(async () => (await world.snapshot())[0]?.participants).toBe(6);
-      await detail(page)
-        .getByRole('button', { name: 'Inscribirme como participante', exact: true })
-        .click();
-      await expect.poll(async () => (await world.snapshot())[0]?.participants).toBe(7);
-      await detail(page).getByRole('button', { name: 'Dejar de participar', exact: true }).click();
-      await confirm(page, '¿Dejar de participar?');
-      await expect.poll(async () => (await world.snapshot())[0]?.participants).toBe(6);
-      await expect(
-        detail(page).getByRole('heading', { name: 'Administración del torneo', exact: true }),
-      ).toBeVisible();
-      const members = await owner.call<TournamentMembersPage>(
-        'GET',
-        `/tournaments/${tournament.id}/members`,
-      );
-      const state = (username: string): TournamentMember | undefined =>
-        members.items.find((member) => member.username === username);
-      expect(state(world.accounts[0]!.username)?.isOrganizer).toBe(true);
-      expect(state(world.accounts[0]!.username)?.isParticipant).toBe(false);
-      expect(state(world.accounts[1]!.username)?.status).toBe('expelled');
-      expect(state(world.accounts[2]!.username)?.status).toBe('disqualified');
-      const guest = await world.visitor();
-      await guest.addInitScript((value) => localStorage.setItem('fcmatch-theme', value), theme);
-      await guest.goto(`/join/${tournament.inviteCode}`);
-      await ready(guest, 'Una nueva competición.');
-      await guest.getByRole('link', { name: 'Iniciar sesión para unirme', exact: true }).click();
-      await ready(guest, 'Iniciar sesión');
-      await credentials(guest, world.accounts[9]!);
-      await expect(guest).toHaveURL(new RegExp(`/join/${tournament.inviteCode}$`));
-      expect((await world.snapshot())[0]?.participants).toBe(6);
-      await guest.getByRole('button', { name: 'Confirmar inscripción', exact: true }).click();
-      await expect(guest).toHaveURL(new RegExp(`/torneos/${tournament.id}$`));
-      await expect.poll(async () => (await world.snapshot())[0]?.participants).toBe(7);
-    });
-  }
+    await owner.call('PATCH', `/tournaments/${tournament.id}`, { publication: 'open' });
+    for (let index = 0; index <= 7; index++) await joinActor(world, tournament, index);
+    expect((await world.snapshot())[0]).toMatchObject({ status: 'open', participants: 8 });
+    await login(page, world.accounts[0]!);
+    if (mobile) await page.getByText('Torneos', { exact: true }).click();
+    else await page.goto('/torneos');
+    await expect(page.getByRole('heading', { name: 'Tus torneos', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Abrir Liga v2 real', exact: true }).click();
+    await expect(detail(page)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Liga v2 real', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Comenzar torneo', exact: true }).click();
+    const dialog = page.getByRole('alertdialog', { name: 'Comenzar Liga' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Comenzar torneo', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/torneos/${tournament.id}\\?ver=competicion$`));
+    await segment(page, 'Tabla').click();
+    const table = page.getByRole('table').first();
+    await expect(table).toBeVisible();
+    await expect(table).toContainText(world.accounts[1]!.username);
+    await captureTournament(page, 'dark');
+    await page.getByRole('button', { name: 'Activar tema claro', exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    const guest = await world.visitor();
+    await guest.goto(`/join/${tournament.inviteCode}`);
+    await expect(
+      guest.getByText('La inscripción no está disponible desde esta vista.', { exact: false }),
+    ).toBeVisible();
+    await guest.getByRole('link', { name: 'Ver como espectador', exact: true }).click();
+    await expect(guest.getByRole('heading', { name: 'Liga v2 real', exact: true })).toBeVisible();
+    await expect(guest.getByText('Ver como espectador', { exact: true })).toHaveCount(0);
+    await expect(guest.getByText('Gestión', { exact: true })).toHaveCount(0);
+  });
 });

@@ -82,31 +82,10 @@ ion-button::part(native) {
   --color: var(--action-danger);
 }
 
+/* Los tokens del segmento viven en styles/arena.scss para reutilizarlos en
+   todos los filtros; aquí solo se ajusta la separación de la página. */
 ion-segment {
   margin-block-start: 1.5rem;
-  padding: 0.25rem;
-  background: var(--bg-primary);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--arena-radius-control);
-}
-
-ion-segment-button {
-  min-width: 0;
-  min-height: 44px;
-  font-size: 0.875rem;
-  letter-spacing: normal;
-  text-transform: none;
-
-  --color: var(--text-secondary);
-  --color-checked: var(--text-primary);
-  --indicator-color: var(--arena-action);
-  --border-radius: var(--arena-radius-control);
-  --padding-start: 0.4rem;
-  --padding-end: 0.4rem;
-}
-
-ion-segment-button.ios {
-  --color-checked: var(--color-on-primary);
 }
 
 .inbox-feedback {

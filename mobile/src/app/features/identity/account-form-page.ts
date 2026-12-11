@@ -14,13 +14,23 @@ import { PageFrame } from '../../shared/identity/page-frame';
 import { AccessiblePage } from '../../shared/identity/accessible-page';
 import { TextField } from '../../shared/identity/text-field';
 import { ProfileDetails } from '../../shared/identity/profile-details';
+import { AvatarEditor } from '../../shared/identity/avatar-editor';
 import { Feedback } from '../../shared/identity/feedback';
 import { passwordValid } from '../../shared/identity/validators';
 import { IdentityApi, identityError, MAIL_ACCEPTED } from '../../core/api/identity-api';
 import { Session } from '../../core/session/session';
 
 @Component({
-  imports: [PageFrame, TextField, ProfileDetails, Feedback, FormField, IonButton, RouterLink],
+  imports: [
+    PageFrame,
+    TextField,
+    ProfileDetails,
+    AvatarEditor,
+    Feedback,
+    FormField,
+    IonButton,
+    RouterLink,
+  ],
   selector: 'app-account-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<fc-page-frame
@@ -65,6 +75,15 @@ import { Session } from '../../core/session/session';
             }
             <p class="muted">JPG, PNG o WebP · Máx. 5 MiB</p>
           </div>
+          @if (pendingFile(); as photo) {
+            <fc-avatar-editor
+              [file]="photo"
+              [busy]="avatarBusy()"
+              [error]="avatarError()"
+              (confirm)="saveAvatar($event.crop)"
+              (dismiss)="cancelAvatar()"
+            />
+          }
         }
         <form
           (submit)="save($event)"
@@ -151,6 +170,9 @@ export class AccountFormPage extends AccessiblePage {
         : 'Cambiar correo';
   readonly busy = signal(false);
   readonly loading = signal(false);
+  readonly pendingFile = signal<File | null>(null);
+  readonly avatarBusy = signal(false);
+  readonly avatarError = signal('');
   private readonly ready = signal(false);
   readonly formDisabled = computed(() => this.busy() || this.loading() || !this.ready());
   private active = false;
@@ -247,7 +269,7 @@ export class AccountFormPage extends AccessiblePage {
       if (current())
         this.error.set(
           error instanceof Error && error.message === 'PROFILE_SAVE_MISMATCH'
-            ? 'El servidor no confirmó los cambios enviados. Revisa los datos antes de reintentar.'
+            ? 'No se confirmaron los cambios enviados. Revisa los datos antes de reintentar.'
             : identityError(error),
         );
     } finally {
@@ -299,25 +321,49 @@ export class AccountFormPage extends AccessiblePage {
       this.fields.repeat().reset('');
     });
   }
-  async upload(event: Event) {
+  upload(event: Event) {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
     if (!file || this.formDisabled()) return;
+    this.error.set('');
     if (file.size > 5242880) {
-      this.error.set('La foto supera los 5 MiB.');
+      this.error.set('La foto supera los 5 MiB. Elige una imagen más pequeña.');
       return;
     }
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
       this.error.set('Selecciona una imagen JPG, PNG o WebP.');
       return;
     }
-    await this.run(async (current) => {
-      await this.api.avatar(file);
-      if (!current()) return;
+    this.avatarError.set('');
+    this.message.set('');
+    this.pendingFile.set(file);
+  }
+  cancelAvatar() {
+    this.pendingFile.set(null);
+    this.avatarError.set('');
+    if (!this.avatarBusy()) this.message.set('Cambio de foto cancelado.');
+  }
+  async saveAvatar(crop: string) {
+    const file = this.pendingFile();
+    if (!file || this.avatarBusy()) return;
+    this.avatarBusy.set(true);
+    this.avatarError.set('');
+    const version = this.version;
+    const revision = this.session.revision();
+    try {
+      await this.api.avatar(file, crop);
+      if (!this.current(version, revision)) return;
       const own = await this.api.own();
-      if (current()) this.session.profile.set(own);
-    }, 'Foto actualizada.');
+      if (!this.current(version, revision)) return;
+      this.session.profile.set(own);
+      this.pendingFile.set(null);
+      this.message.set('Foto actualizada.');
+    } catch (error) {
+      if (this.current(version, revision)) this.avatarError.set(identityError(error));
+    } finally {
+      if (this.current(version, revision)) this.avatarBusy.set(false);
+    }
   }
   removePhoto() {
     void this.run(async (current) => {
@@ -337,5 +383,8 @@ export class AccountFormPage extends AccessiblePage {
     this.model.set({ username: '', league: '', email: '', current: '', password: '', repeat: '' });
     this.error.set('');
     this.message.set('');
+    this.pendingFile.set(null);
+    this.avatarError.set('');
+    this.avatarBusy.set(false);
   }
 }

@@ -1,5 +1,7 @@
-import { Component, inject, input, output, viewChild } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { Component, computed, inject, input, output, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { filter, map, startWith } from 'rxjs';
 import { IonHeader } from '@ionic/angular/ion-header';
 import { IonToolbar } from '@ionic/angular/ion-toolbar';
 import { IonButtons } from '@ionic/angular/ion-buttons';
@@ -57,7 +59,7 @@ import { Notifications } from '../../core/notifications/notifications';
                   aria-label="Volver"
                 />
               } @else if (back()) {
-                <ion-button [routerLink]="back()" aria-label="Volver" fill="clear"
+                <ion-button [routerLink]="backTree()" aria-label="Volver" fill="clear"
                   ><ion-icon slot="icon-only" [icon]="backIcon" aria-hidden="true"
                 /></ion-button>
               }
@@ -68,7 +70,10 @@ import { Notifications } from '../../core/notifications/notifications';
           </a>
           @if (platform === 'web' && session.authenticated()) {
             <nav aria-label="Principal" class="top-nav">
-              <a routerLink="/torneos" routerLinkActive="active" ariaCurrentWhenActive="page"
+              <a
+                routerLink="/torneos"
+                [class.active]="tournamentsSection()"
+                [attr.aria-current]="tournamentsSection() ? 'page' : null"
                 ><ion-icon [icon]="tournamentsIcon" aria-hidden="true" /><span class="nav-label"
                   >Torneos</span
                 ></a
@@ -143,7 +148,8 @@ import { Notifications } from '../../core/notifications/notifications';
           <fc-arena-hero />
         }
         <ng-content /></main
-    ></ion-content>`,
+    ></ion-content>
+    <ng-content select="[footer]" />`,
   styles: `
     :host {
       display: flex;
@@ -174,8 +180,31 @@ export class PageFrame {
   readonly settingsIcon = settingsOutline;
   readonly session = inject(Session);
   readonly platform = inject(CLIENT_PLATFORM);
+  private readonly router = inject(Router);
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map((event) => event.urlAfterRedirects),
+      startWith(this.router.url),
+    ),
+    { initialValue: this.router.url },
+  );
+  /** El detalle de un partido sigue perteneciendo a la sección Torneos. */
+  readonly tournamentsSection = computed(() => {
+    const path = this.currentUrl().split(/[?#]/)[0] ?? '';
+    return (
+      path === '/torneos' ||
+      path.startsWith('/torneos/') ||
+      path === '/partidos' ||
+      path.startsWith('/partidos/')
+    );
+  });
   readonly back = input('');
   readonly historyBack = input(false);
+  readonly backTree = computed(() => {
+    const target = this.back();
+    return target ? this.router.parseUrl(target) : null;
+  });
   readonly profileEditor = input(false);
   readonly trackScroll = input(false);
   readonly scrollPosition = output<number>();

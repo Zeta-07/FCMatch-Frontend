@@ -1,8 +1,10 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Session } from '../session/session';
 import { NotificationsApi, type NotificationFilter } from './notifications-api';
 import type { Notification } from '../api/types.gen';
+import { PollingSession } from '../sync/polling';
 
 export function notificationLabel(type: Notification['type']): string {
   const labels: Record<Notification['type'], string> = {
@@ -12,10 +14,23 @@ export function notificationLabel(type: Notification['type']): string {
     match_disputed: 'Un partido requiere revisión',
     round_started: 'Comenzó una nueva jornada',
     phase_started: 'Comenzó una nueva fase',
+    participation_ended: 'Cambió la participación en un torneo',
+    participation_expelled: 'Expulsión en un torneo',
+    participation_withdrawn: 'Retirada de un participante',
+    participation_disqualified: 'Descalificación en un torneo',
     friend_request: 'Tienes una solicitud de amistad',
     tournament_invitation: 'Tienes una invitación a un torneo',
   };
   return labels[type] ?? 'Nueva notificación';
+}
+
+export function isRemovalNotification(type: Notification['type']): boolean {
+  return (
+    type === 'participation_ended' ||
+    type === 'participation_expelled' ||
+    type === 'participation_withdrawn' ||
+    type === 'participation_disqualified'
+  );
 }
 
 function notificationError(error: unknown) {
@@ -35,6 +50,7 @@ function notificationError(error: unknown) {
 export class Notifications {
   private readonly api = inject(NotificationsApi);
   private readonly session = inject(Session);
+  private readonly router = inject(Router);
   private readonly epoch = signal(-1);
   private generation = 0;
   private readonly rows = signal<Notification[]>([]);
@@ -43,6 +59,14 @@ export class Notifications {
   private readonly readAvailable = signal(false);
   private countFlight: Promise<void> | undefined;
   private countSequence = 0;
+  private pagesLoaded = 0;
+  private readonly countPoller = new PollingSession({
+    intervalMs: 30_000,
+    task: async () => {
+      if (!this.session.authenticated()) return;
+      await this.refreshCount();
+    },
+  });
   private readonly current = computed(
     () => this.session.authenticated() && this.epoch() === this.session.revision(),
   );
@@ -69,7 +93,12 @@ export class Notifications {
       const authenticated = this.session.authenticated();
       untracked(() => {
         this.synchronize();
-        if (authenticated) void this.refreshCount();
+        if (authenticated) {
+          this.countPoller.start();
+          void this.refreshCount();
+        } else {
+          this.countPoller.stop();
+        }
       });
     });
   }
@@ -87,6 +116,7 @@ export class Notifications {
     this.readAvailable.set(false);
     this.nextCursor.set(null);
     this.filter.set('all');
+    this.pagesLoaded = 0;
     this.error.set('');
     this.message.set('');
     this.loading.set(false);
@@ -145,6 +175,7 @@ export class Notifications {
       this.rows.set(page.items);
       this.nextCursor.set(page.nextCursor);
       this.readAvailable.set(Boolean(readPage?.items.length));
+      this.pagesLoaded = 1;
     } catch (error) {
       if (this.valid(revision, generation)) this.error.set(notificationError(error));
     } finally {
@@ -160,6 +191,38 @@ export class Notifications {
     await this.refresh();
   }
 
+  /**
+   * Refresco silencioso de la bandeja visible: conserva filtro, páginas ya
+   * cargadas y scroll. Solo la primera página se sustituye cuando el usuario
+   * no ha paginado; con más páginas se combinan por identificador.
+   */
+  async pollInbox(): Promise<void> {
+    this.synchronize();
+    if (!this.session.authenticated() || this.busy() || this.loading() || this.loadingMore())
+      return;
+    const revision = this.session.revision();
+    const generation = this.generation;
+    const [page, , readPage] = await Promise.all([
+      this.api.list(this.filter()),
+      this.refreshCount(),
+      this.api.list('read', undefined, 1).catch(() => null),
+    ]);
+    if (!this.valid(revision, generation)) return;
+    const existing = this.rows();
+    if (this.pagesLoaded <= 1) {
+      this.rows.set(page.items);
+      this.nextCursor.set(page.nextCursor);
+      if (page.items.length) this.pagesLoaded = 1;
+    } else {
+      const fresh = new Map(page.items.map((item) => [item.id, item]));
+      const existingIds = new Set(existing.map((item) => item.id));
+      const merged = existing.map((item) => fresh.get(item.id) ?? item);
+      const added = page.items.filter((item) => !existingIds.has(item.id));
+      this.rows.set([...added, ...merged]);
+    }
+    this.readAvailable.set(Boolean(readPage?.items.length));
+  }
+
   async loadMore() {
     const cursor = this.nextCursor();
     if (!cursor || this.loading() || this.loadingMore() || this.busy()) return;
@@ -173,6 +236,7 @@ export class Notifications {
       const ids = new Set(this.rows().map((item) => item.id));
       this.rows.update((rows) => [...rows, ...page.items.filter((item) => !ids.has(item.id))]);
       this.nextCursor.set(page.nextCursor);
+      this.pagesLoaded += 1;
     } catch (error) {
       if (this.valid(revision, generation)) this.error.set(notificationError(error));
     } finally {
@@ -206,6 +270,7 @@ export class Notifications {
       this.rows.set(page.items);
       this.nextCursor.set(page.nextCursor);
       this.readAvailable.set(Boolean(readPage?.items.length));
+      this.pagesLoaded = 1;
       this.message.set(success);
       return true;
     } catch (error) {
@@ -229,14 +294,27 @@ export class Notifications {
     if (!this.canDeleteRead()) return;
     await this.mutate(() => this.api.deleteRead(), 'Se eliminaron las notificaciones leídas.');
   }
-  async open(item: Notification) {
+  async open(item: Notification): Promise<'removal' | undefined> {
     const revision = this.session.revision();
     if (!item.readAt && !(await this.mutate(() => this.api.markRead(item.id), ''))) return;
     if (!this.valid(revision)) return;
-    // Producers and their protected destination pages arrive in later phases.
-    // Never turn API targets into arbitrary URLs or simulate an unimplemented domain.
+    if (isRemovalNotification(item.type)) return 'removal';
+    // El destino es un identificador tipado, nunca una URL: el recurso protege
+    // sus permisos al abrirse. Amigos e invitaciones siguen en fases pendientes.
+    const target = item.target;
+    if (target.kind === 'match') {
+      await this.router.navigate(['/partidos', target.id]);
+      return;
+    }
+    if (target.kind === 'tournament') {
+      await this.router.navigate(['/torneos', target.id], {
+        queryParams: target.section === 'matches' ? { seccion: 'partidos' } : {},
+      });
+      return;
+    }
     this.message.set(
       'Esta sección todavía no está disponible. Podrás abrirla cuando se incorpore su módulo.',
     );
+    return undefined;
   }
 }

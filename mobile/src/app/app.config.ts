@@ -9,7 +9,7 @@ import { CLIENT_PLATFORM } from './shared/identity/client-platform';
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideIonicAngular(),
+    provideIonicAngular({ mode: 'md' }),
     provideHttpClient(withInterceptors([identityInterceptor])),
     { provide: CLIENT_PLATFORM, useValue: 'mobile' },
     provideRouter(routes),

@@ -5,11 +5,13 @@ import {
   Component,
   ElementRef,
   computed,
+  effect,
   inject,
   signal,
   viewChild,
 } from '@angular/core';
-import type { OnInit } from '@angular/core';
+import type { OnDestroy, OnInit } from '@angular/core';
+import { Router } from '@angular/router';
 import { AlertController } from '@ionic/angular/alert-controller';
 import { IonButton } from '@ionic/angular/ion-button';
 import { IonIcon } from '@ionic/angular/ion-icon';
@@ -18,12 +20,19 @@ import { IonList } from '@ionic/angular/ion-list';
 import { IonSegment } from '@ionic/angular/ion-segment';
 import { IonSegmentButton } from '@ionic/angular/ion-segment-button';
 import { notificationsOutline, refreshOutline } from 'ionicons/icons';
-import { Notifications, notificationLabel } from '../../core/notifications/notifications';
+import {
+  Notifications,
+  isRemovalNotification,
+  notificationLabel,
+} from '../../core/notifications/notifications';
 import { Session } from '../../core/session/session';
-import type { Notification } from '../../core/api/types.gen';
+import type { Notification, TournamentRemovalDetail } from '../../core/api/types.gen';
+import { PollingSession } from '../../core/sync/polling';
+import { PrototypeStore } from '../../core/tournaments/tournaments-store';
 import { AccessiblePage } from '../../shared/identity/accessible-page';
 import { Feedback } from '../../shared/identity/feedback';
 import { PageFrame } from '../../shared/identity/page-frame';
+import { RemovalNotice } from '../../shared/proto/removal-notice';
 
 @Component({
   selector: 'app-notifications-page',
@@ -32,6 +41,7 @@ import { PageFrame } from '../../shared/identity/page-frame';
     DatePipe,
     PageFrame,
     Feedback,
+    RemovalNotice,
     IonButton,
     IonIcon,
     IonItem,
@@ -124,6 +134,9 @@ import { PageFrame } from '../../shared/identity/page-frame';
                       <div class="notification-copy">
                         <span class="reading-state">{{ item.readAt ? 'Leída' : 'No leída' }}</span>
                         <h3>{{ label(item.type) }}</h3>
+                        @if (tournamentName(item); as tournament) {
+                          <p class="meta">{{ tournament }}</p>
+                        }
                         <time [attr.datetime]="item.createdAt">{{
                           item.createdAt | date: 'dd/MM/y, HH:mm'
                         }}</time>
@@ -174,21 +187,41 @@ import { PageFrame } from '../../shared/identity/page-frame';
             <p class="inbox-end">Has llegado al final de esta bandeja.</p>
           }
         </section>
+
+        <fc-removal-notice
+          [isOpen]="removalOpen()"
+          [tournamentName]="removalTournamentName()"
+          [detail]="removalDetail()"
+          [loading]="removalLoading()"
+          [error]="removalError()"
+          (dismissed)="closeRemoval()"
+          (openTournament)="openRemovalTournament()"
+        />
       </div>
     </fc-page-frame>
   }`,
 })
-export class NotificationsPage extends AccessiblePage implements OnInit {
+export class NotificationsPage extends AccessiblePage implements OnInit, OnDestroy {
   private entered = false;
   private active = true;
+  private poller: PollingSession | undefined;
   readonly visible = signal(true);
   private readonly changeDetector = inject(ChangeDetectorRef);
   private dismissAlert: (() => Promise<boolean>) | undefined;
   private readonly session = inject(Session);
   readonly notifications = inject(Notifications);
   private readonly alerts = inject(AlertController);
+  private readonly store = inject(PrototypeStore);
+  private readonly router = inject(Router);
   private readonly inboxHeading = viewChild.required<ElementRef<HTMLElement>>('inboxHeading');
   private readonly confirming = signal(false);
+  readonly removalOpen = signal(false);
+  readonly removalLoading = signal(false);
+  readonly removalError = signal('');
+  readonly removalDetail = signal<TournamentRemovalDetail | null>(null);
+  readonly removalTournamentName = signal('');
+  private readonly tournamentNames = signal<Record<string, string>>({});
+  private removalTournamentId = '';
   readonly refreshIcon = refreshOutline;
   readonly notificationIcon = notificationsOutline;
   readonly label = notificationLabel;
@@ -215,8 +248,28 @@ export class NotificationsPage extends AccessiblePage implements OnInit {
       : 'Puedes consultar el resto en Todas.',
   );
 
+  constructor() {
+    super();
+    effect(() => {
+      for (const item of this.notifications.items()) {
+        if (item.target.kind === 'tournament' && isRemovalNotification(item.type))
+          void this.ensureTournamentName(item.target.id);
+      }
+    });
+  }
+
   ngOnInit() {
     void this.notifications.refresh();
+  }
+
+  tournamentName(item: Notification): string {
+    return item.target.kind === 'tournament' ? (this.tournamentNames()[item.target.id] ?? '') : '';
+  }
+
+  private async ensureTournamentName(id: string): Promise<void> {
+    if (this.tournamentNames()[id] !== undefined) return;
+    const name = await this.store.tournamentName(id);
+    if (name) this.tournamentNames.update((names) => ({ ...names, [id]: name }));
   }
 
   ionViewWillEnter() {
@@ -225,11 +278,13 @@ export class NotificationsPage extends AccessiblePage implements OnInit {
     this.changeDetector.detectChanges();
     if (this.entered) void this.notifications.refresh();
     this.entered = true;
+    this.startPolling();
   }
 
   ionViewWillLeave() {
     this.active = false;
     this.visible.set(false);
+    this.stopPolling();
     // Ionic detaches cached views from change detection. Remove private DOM
     // before detachment, rather than waiting for a later logout signal.
     this.changeDetector.detectChanges();
@@ -237,7 +292,29 @@ export class NotificationsPage extends AccessiblePage implements OnInit {
 
   ionViewDidLeave() {
     this.active = false;
+    this.stopPolling();
     void this.dismissAlert?.();
+  }
+
+  ngOnDestroy() {
+    this.stopPolling();
+  }
+
+  private startPolling() {
+    if (this.poller) return;
+    this.poller = new PollingSession({
+      intervalMs: 15_000,
+      task: async (isCurrent) => {
+        if (!isCurrent() || !this.active) return;
+        await this.notifications.pollInbox();
+      },
+    });
+    this.poller.start();
+  }
+
+  private stopPolling() {
+    this.poller?.stop();
+    this.poller = undefined;
   }
 
   changeFilter(value: unknown) {
@@ -259,9 +336,53 @@ export class NotificationsPage extends AccessiblePage implements OnInit {
   async open(item: Notification) {
     if (this.pending()) return;
     const revision = this.session.revision();
-    await this.notifications.open(item);
-    if (this.active && revision === this.session.revision())
-      this.inboxHeading().nativeElement.focus({ preventScroll: true });
+    const result = await this.notifications.open(item);
+    if (!this.active || revision !== this.session.revision()) return;
+    if (result === 'removal') {
+      await this.openRemoval(item);
+      return;
+    }
+    this.inboxHeading().nativeElement.focus({ preventScroll: true });
+  }
+
+  private async openRemoval(item: Notification): Promise<void> {
+    if (item.target.kind !== 'tournament') return;
+    this.removalTournamentId = item.target.id;
+    this.removalOpen.set(true);
+    this.removalLoading.set(true);
+    this.removalError.set('');
+    this.removalDetail.set(null);
+    this.removalTournamentName.set(this.tournamentNames()[item.target.id] ?? '');
+    try {
+      const detail = await this.store.removalDetail(item.target.id);
+      this.removalDetail.set(detail);
+      const name = await this.store.tournamentName(item.target.id);
+      if (name) this.removalTournamentName.set(name);
+    } catch {
+      if (item.type === 'participation_ended') {
+        this.closeRemoval();
+        void this.router.navigate(['/torneos', item.target.id]);
+        return;
+      }
+      this.removalError.set(
+        'El motivo solo está disponible para el jugador afectado y la organización autorizada. Puedes abrir el torneo para consultar el estado.',
+      );
+    } finally {
+      this.removalLoading.set(false);
+    }
+  }
+
+  closeRemoval(): void {
+    this.removalOpen.set(false);
+    this.removalDetail.set(null);
+    this.removalError.set('');
+    this.removalTournamentId = '';
+  }
+
+  openRemovalTournament(): void {
+    const id = this.removalTournamentId;
+    this.closeRemoval();
+    if (id) void this.router.navigate(['/torneos', id]);
   }
 
   async confirmDeleteRead() {

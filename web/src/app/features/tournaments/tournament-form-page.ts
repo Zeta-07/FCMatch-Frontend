@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { IonButton } from '@ionic/angular/ion-button';
 import { IonInput } from '@ionic/angular/ion-input';
@@ -11,6 +11,14 @@ import { PageFrame } from '../../shared/identity/page-frame';
 import { Feedback } from '../../shared/identity/feedback';
 import { TextField } from '../../shared/identity/text-field';
 import { TournamentPageBase } from './tournament-page-base';
+
+type FormatRange = { label: string; min: number; max: number };
+
+const ranges: Record<'league' | 'knockout' | 'groups', FormatRange> = {
+  league: { label: 'Liga', min: 8, max: 20 },
+  knockout: { label: 'Eliminación directa', min: 8, max: 64 },
+  groups: { label: 'Grupos + eliminación', min: 8, max: 32 },
+};
 
 @Component({
   selector: 'app-tournament-form-page',
@@ -33,10 +41,7 @@ import { TournamentPageBase } from './tournament-page-base';
           <h1 class="arena-display">
             {{ id ? 'Da forma a tu torneo.' : 'Tu torneo empieza aquí.' }}
           </h1>
-          <p>
-            Puedes guardar una configuración incompleta como borrador. El servidor valida la
-            configuración y determina el estado.
-          </p>
+          <p>Completa los datos del torneo. Puedes guardar un borrador y terminarlo más tarde.</p>
         </div>
       </header>
       <section class="arena-panel">
@@ -46,11 +51,15 @@ import { TournamentPageBase } from './tournament-page-base';
         }
         @if (ready()) {
           <form class="form-grid" (submit)="save($event)">
+            <p class="hint form-legend">
+              * Campos obligatorios. Los campos sin asterisco son opcionales.
+            </p>
             <fc-text-field
-              label="Nombre del torneo"
+              label="Nombre del torneo *"
               [(value)]="name"
+              [required]="true"
               [disabled]="busy()"
-              helper="Obligatorio para completar la configuración; puede quedar vacío en borrador."
+              helper="Obligatorio para publicar el torneo. Puedes guardar el borrador sin completarlo."
             />
             <ion-textarea
               label="Descripción (opcional)"
@@ -62,7 +71,7 @@ import { TournamentPageBase } from './tournament-page-base';
               [disabled]="busy()"
             />
             <ion-select
-              label="Insignia"
+              label="Insignia (opcional)"
               labelPlacement="stacked"
               fill="outline"
               cancelText="Cancelar"
@@ -75,13 +84,13 @@ import { TournamentPageBase } from './tournament-page-base';
               ><ion-select-option value="trophy">Trofeo</ion-select-option></ion-select
             >
             <ion-select
-              label="Formato"
+              label="Formato *"
               labelPlacement="stacked"
               fill="outline"
               cancelText="Cancelar"
               okText="Aceptar"
               [value]="format()"
-              (ionChange)="format.set($event.detail.value)"
+              (ionChange)="changeFormat($event.detail.value)"
               [disabled]="busy()"
               ><ion-select-option value="">Sin definir</ion-select-option
               ><ion-select-option value="league">Liga</ion-select-option
@@ -91,22 +100,24 @@ import { TournamentPageBase } from './tournament-page-base';
               ></ion-select
             >
             <ion-input
-              label="Máximo de participantes"
+              label="Máximo de participantes *"
               labelPlacement="stacked"
               fill="outline"
               type="number"
               inputmode="numeric"
+              [class.field-invalid]="maximumTouched() && maximumError()"
               [value]="maximum()"
               (ionInput)="maximum.set('' + ($event.detail.value ?? ''))"
+              (ionBlur)="maximumTouched.set(true)"
               [disabled]="busy()"
             />
-            <p>
-              Liga: 8–20. Eliminación directa: 8–64. Grupos: 8–32. El servidor aplica los límites
-              del formato.
-            </p>
-            @if (format() !== 'knockout') {
+            <p class="hint">{{ participantRange() }}</p>
+            @if (maximumTouched() && maximumError()) {
+              <p class="field-error" role="alert">{{ maximumError() }}</p>
+            }
+            @if (format() === 'league' || format() === 'groups') {
               <ion-select
-                label="Modalidad de avance"
+                label="Modalidad de avance *"
                 labelPlacement="stacked"
                 fill="outline"
                 cancelText="Cancelar"
@@ -118,20 +129,27 @@ import { TournamentPageBase } from './tournament-page-base';
                 ><ion-select-option value="free">Ritmo libre</ion-select-option
                 ><ion-select-option value="rounds">Por jornadas</ion-select-option></ion-select
               >
+              <p class="hint">Obligatoria para Liga y Grupos + eliminación.</p>
             }
             <ion-input
-              label="Fecha de inicio informativa (opcional, hora local)"
+              label="Fecha de inicio (opcional, hora local)"
               labelPlacement="stacked"
               fill="outline"
               type="datetime-local"
+              [class.field-invalid]="dateTouched() && dateError()"
               [value]="date()"
               (ionInput)="date.set($event.detail.value ?? '')"
+              (ionBlur)="dateTouched.set(true)"
               [disabled]="busy()"
             />
-            <p>La fecha no bloquea el inicio. Inicio competitivo pendiente de siguiente fase.</p>
-            <ion-button type="submit" [disabled]="busy()">{{
-              id ? 'Guardar cambios' : 'Guardar torneo'
-            }}</ion-button>
+            <p class="hint">Solo es informativa: no impide iniciar el torneo.</p>
+            @if (dateTouched() && dateError()) {
+              <p class="field-error" role="alert">{{ dateError() }}</p>
+            }
+            <div class="actions">
+              <ion-button type="submit" [disabled]="busy()">{{ saveLabel() }}</ion-button>
+            </div>
+            <p class="hint">Puedes guardar un borrador y completarlo después.</p>
           </form>
         }
       </section></fc-page-frame
@@ -153,6 +171,50 @@ export class TournamentFormPage extends TournamentPageBase {
   readonly advance = signal<NonNullable<TournamentConfigurationRequest['advanceMode']> | ''>('');
   readonly maximum = signal('');
   readonly date = signal('');
+  readonly maximumTouched = signal(false);
+  readonly dateTouched = signal(false);
+  readonly range = computed<FormatRange | null>(() => {
+    const format = this.format();
+    return format ? ranges[format] : null;
+  });
+  readonly participantRange = computed(() => {
+    const range = this.range();
+    return range
+      ? `${range.label}: de ${range.min} a ${range.max} participantes.`
+      : 'Elige un formato para ver el rango de participantes.';
+  });
+  readonly maximumError = computed(() => {
+    const raw = this.maximum().trim();
+    if (!raw) return '';
+    if (!/^\d+$/.test(raw) || !Number.isSafeInteger(Number(raw)))
+      return 'Escribe un número entero de participantes.';
+    const range = this.range();
+    const value = Number(raw);
+    if (range && (value < range.min || value > range.max))
+      return `${range.label} admite entre ${range.min} y ${range.max} participantes.`;
+    return '';
+  });
+  readonly dateError = computed(() => {
+    const raw = this.date();
+    if (!raw) return '';
+    return Number.isNaN(new Date(raw).getTime()) ? 'Elige una fecha válida.' : '';
+  });
+  readonly saveLabel = computed(() => {
+    const format = this.format();
+    const complete =
+      this.name().trim() !== '' &&
+      format !== '' &&
+      this.maximum().trim() !== '' &&
+      !this.maximumError() &&
+      !this.dateError() &&
+      (format === 'knockout' || this.advance() !== '');
+    if (!complete) return 'Guardar borrador';
+    return this.id ? 'Guardar cambios' : 'Guardar torneo';
+  });
+  changeFormat(value: unknown) {
+    this.format.set(value === 'league' || value === 'knockout' || value === 'groups' ? value : '');
+    if (this.format() === 'knockout') this.advance.set('');
+  }
   protected reset() {
     this.ready.set(false);
     this.name.set('');
@@ -162,6 +224,8 @@ export class TournamentFormPage extends TournamentPageBase {
     this.advance.set('');
     this.maximum.set('');
     this.date.set('');
+    this.maximumTouched.set(false);
+    this.dateTouched.set(false);
   }
   async load() {
     if (!this.id) {
@@ -177,7 +241,7 @@ export class TournamentFormPage extends TournamentPageBase {
       let page = 1;
       let found = false;
       while (valid()) {
-        const members = await this.api.members(this.id, page);
+        const members = await this.api.members(this.id, page, 50);
         if (!valid()) return;
         const actor = members.items.find((member) => member.publicId === profile.profile.publicId);
         if (actor) {
@@ -213,16 +277,18 @@ export class TournamentFormPage extends TournamentPageBase {
   async save(event: Event) {
     event.preventDefault();
     if (!this.ready()) return;
+    this.maximumTouched.set(true);
+    this.dateTouched.set(true);
+    if (this.maximumError()) {
+      this.error.set('Revisa el máximo de participantes.');
+      return;
+    }
+    if (this.dateError()) {
+      this.error.set('Revisa la fecha de inicio.');
+      return;
+    }
     const maximum = this.maximum().trim();
-    if (maximum && (!/^\d+$/.test(maximum) || !Number.isSafeInteger(Number(maximum)))) {
-      this.error.set('Introduce un número entero de participantes.');
-      return;
-    }
     const date = this.date() ? new Date(this.date()) : null;
-    if (date && Number.isNaN(date.getTime())) {
-      this.error.set('Introduce una fecha válida.');
-      return;
-    }
     const body: TournamentConfigurationRequest = {
       name: this.name().trim() || null,
       description: this.description().trim() || null,

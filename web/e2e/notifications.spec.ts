@@ -452,7 +452,7 @@ test.describe('Fase 2: notificaciones, contrato interceptado explícitamente', (
     }
   }
 
-  test('destinos futuros informan sin rutas ficticias ni solicitudes a otros dominios', async ({
+  test('destinos no implementados informan sin rutas ficticias ni solicitudes a otros dominios', async ({
     page,
   }) => {
     const state = await stub(
@@ -466,7 +466,9 @@ test.describe('Fase 2: notificaciones, contrato interceptado explícitamente', (
       await expect(rows(page)).toHaveCount(count);
     }
     await expect(rows(page)).toHaveCount(8);
-    for (let index = 0; index < 8; index++) {
+    // Amigos e invitaciones siguen en fases pendientes; solo esos destinos
+    // informan sin navegar. Partido y torneo abren su recurso protegido.
+    for (const index of [6, 7]) {
       await rows(page)
         .nth(index)
         .getByRole('button', { name: /Abrir|Ver destino/i })
