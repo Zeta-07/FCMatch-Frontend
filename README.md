@@ -13,7 +13,22 @@ node scripts/sync-notifications.mjs --check
 
 Los modelos se copian desde el OpenAPI Backend; no se importan fuentes de otra aplicación en runtime. Para la aceptación real, se indica explícitamente el fixture de pruebas Backend y su BD aislada `_test`; instrucciones y evidencia en el informe de fase. Los destinos de módulos futuros muestran su indisponibilidad, no pantallas ficticias.
 
-## Fase 1 — Etapa 1 local
+## Fase 7 — Integración móvil de Torneos
+
+La app `mobile/` reproduce el prototipo aprobado de Torneos (`prototipo-torneos-movil/`) conectado al Backend de Fase 7: listado, vista general, inicio, formulario, detalle de partido, jugadores, gestión y espectador. Usa los componentes y estilos del prototipo, modo Material de Ionic, Manrope/Barlow Condensed y la paleta oscura aprobada.
+
+```powershell
+node scripts/sync-tournaments.mjs --check
+
+npm --prefix mobile run lint
+npm --prefix mobile run format:check
+npm --prefix mobile run build
+npm --prefix mobile test
+```
+
+Las rutas de torneo viven dentro de las pestañas para conservar la navegación inferior. El formulario no incluye fecha de inicio; Eliminación directa es el formato predeterminado y la capacidad inicial es 8. La validación de cruces de grupos es temporal hasta que el Backend automaticé esa transición. Web y AdminWeb conservan su interfaz: la sincronización de `themes.scss` y de esta identidad visual entre los tres clientes sigue pendiente en PR separados, por lo que `sync-design --check` informará diferencias mientras dure la divergencia intencional. No se publican credenciales ni entornos demo.
+
+## Fase 1 - Etapa 1 local## Fase 1 - Etapa 1 local
 
 Se reciben los modelos del contrato objetivo de identidad de Backend. No hay pantallas ni autenticación implementadas todavía: las operaciones `planned` no son endpoints disponibles. Usar los tipos de operación (`RegisterUserData['body']`, etc.) para peticiones: el generador separa variantes `Writable` de campos `writeOnly`. Web y móvil en navegador serán la aceptación funcional; Android/iOS y almacenamiento seguro nativo quedan para Fase 11. Políticas y trazabilidad en `FCMatch-Backend/docs/fase-1-identidad.md`, sin imports entre repositorios. Cambios locales pendientes de revisión, sin commits o push.
 

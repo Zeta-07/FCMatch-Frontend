@@ -22,8 +22,8 @@ async function stub(page: Page, theme: 'dark' | 'light') {
   const state = {
     items: [1, 2].map((n) => ({
       id: id(n),
-      type: 'match_created',
-      target: { kind: 'match', id: id(n + 10) },
+      type: 'friend_request',
+      target: { kind: 'friend_request', id: id(n + 10) },
       createdAt: stamp,
       updatedAt: stamp,
       readAt: null as string | null,

@@ -6,35 +6,18 @@ export const routes: Routes = [
     path: 'join/:code',
     title: 'Unirse al torneo · FCMatch',
     loadComponent: () =>
-      import('./features/tournaments/join-tournament-page').then((m) => m.JoinTournamentPage),
+      import('./features/tournaments/integrated-spectator-page').then(
+        (m) => m.IntegratedSpectatorPage,
+      ),
   },
   {
     path: 'espectador/:code',
     title: 'Torneo · FCMatch',
     data: { spectator: true },
     loadComponent: () =>
-      import('./features/tournaments/join-tournament-page').then((m) => m.JoinTournamentPage),
-  },
-  {
-    path: 'torneos/crear',
-    title: 'Crear torneo · FCMatch',
-    canActivate: [sessionGuard],
-    loadComponent: () =>
-      import('./features/tournaments/tournament-form-page').then((m) => m.TournamentFormPage),
-  },
-  {
-    path: 'torneos/:id/editar',
-    title: 'Editar torneo · FCMatch',
-    canActivate: [sessionGuard],
-    loadComponent: () =>
-      import('./features/tournaments/tournament-form-page').then((m) => m.TournamentFormPage),
-  },
-  {
-    path: 'torneos/:id',
-    title: 'Torneo · FCMatch',
-    canActivate: [sessionGuard],
-    loadComponent: () =>
-      import('./features/tournaments/tournament-page').then((m) => m.TournamentPage),
+      import('./features/tournaments/integrated-spectator-page').then(
+        (m) => m.IntegratedSpectatorPage,
+      ),
   },
   {
     path: 'iniciar-sesion',
@@ -117,7 +100,57 @@ export const routes: Routes = [
         title: 'Mis torneos · FCMatch',
         canActivate: [sessionGuard],
         loadComponent: () =>
-          import('./features/tournaments/tournaments-page').then((m) => m.TournamentsPage),
+          import('./features/tournaments/v2/tournament-list-page').then(
+            (m) => m.TournamentListPage,
+          ),
+      },
+      {
+        path: 'torneos/crear',
+        title: 'Crear torneo · FCMatch',
+        canActivate: [sessionGuard],
+        loadComponent: () =>
+          import('./features/tournaments/v2/tournament-form-page').then(
+            (m) => m.TournamentFormPage,
+          ),
+      },
+      {
+        path: 'torneos/:id/editar',
+        title: 'Editar torneo · FCMatch',
+        canActivate: [sessionGuard],
+        loadComponent: () =>
+          import('./features/tournaments/v2/tournament-form-page').then(
+            (m) => m.TournamentFormPage,
+          ),
+      },
+      {
+        path: 'torneos/:id/iniciar',
+        title: 'Iniciar torneo · FCMatch',
+        canActivate: [sessionGuard],
+        loadComponent: () =>
+          import('./features/tournaments/v2/tournament-start-page').then(
+            (m) => m.TournamentStartPage,
+          ),
+      },
+      {
+        path: 'torneos/:id/partidos/:matchId',
+        title: 'Partido · FCMatch',
+        canActivate: [sessionGuard],
+        loadComponent: () =>
+          import('./features/tournaments/v2/match-detail-page').then((m) => m.MatchDetailPage),
+      },
+      {
+        path: 'partidos/:id',
+        title: 'Partido · FCMatch',
+        canActivate: [sessionGuard],
+        loadComponent: () =>
+          import('./features/tournaments/v2/match-detail-page').then((m) => m.MatchDetailPage),
+      },
+      {
+        path: 'torneos/:id',
+        title: 'Torneo · FCMatch',
+        canActivate: [sessionGuard],
+        loadComponent: () =>
+          import('./features/tournaments/v2/tournament-page').then((m) => m.TournamentPage),
       },
       {
         path: 'notificaciones',

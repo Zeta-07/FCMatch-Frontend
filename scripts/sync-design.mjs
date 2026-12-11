@@ -11,6 +11,18 @@ const targets =
   targetIndex >= 0
     ? [resolve(args[targetIndex + 1])]
     : [resolve(root, 'web'), resolve(root, 'mobile')];
+const requiredFontDependencies = [
+  '@fontsource-variable/manrope',
+  '@fontsource/barlow-condensed',
+];
+const requiredFontStyles = [
+  'node_modules/@fontsource-variable/manrope/wght.css',
+  'node_modules/@fontsource/barlow-condensed/latin-500.css',
+  'node_modules/@fontsource/barlow-condensed/latin-600.css',
+  'node_modules/@fontsource/barlow-condensed/latin-700.css',
+  'node_modules/@fontsource/barlow-condensed/latin-800.css',
+  'node_modules/@fontsource/barlow-condensed/latin-700-italic.css',
+];
 const mappings = [
   ['web/public/assets/branding/Logo.png', 'public/assets/branding/Logo.png'],
   [
@@ -51,6 +63,14 @@ for (const target of targets) {
       if (from !== to) await cp(from, to);
     }
   }
+  const manifest = JSON.parse(await readFile(resolve(target, 'package.json'), 'utf8'));
+  for (const dependency of requiredFontDependencies)
+    if (!manifest.dependencies?.[dependency])
+      throw new Error(`Fuente tipográfica ausente en ${target}: ${dependency}`);
+  const angular = await readFile(resolve(target, 'angular.json'), 'utf8');
+  for (const style of requiredFontStyles)
+    if (!angular.includes(style))
+      throw new Error(`Estilo tipográfico ausente en ${target}: ${style}`);
   const fingerprint = createHash('sha256')
     .update(await readFile(resolve(root, 'web/src/styles/themes.scss')))
     .digest('hex');

@@ -13,6 +13,14 @@ import type {
   TournamentMember,
   JoinTournamentResult,
   TournamentRemovalRequest,
+  TournamentRemovalDetail,
+  SeedingRequest,
+  SeedingResponse,
+  StandingsView,
+  ScheduleView,
+  GroupStageView,
+  GroupVersionRequest,
+  SetTournamentGroupsRequest,
 } from '../api/types.gen';
 
 export function tournamentError(error: unknown): string {
@@ -29,9 +37,30 @@ export function tournamentError(error: unknown): string {
       case 413:
         return 'La solicitud es demasiado grande. Reduce el nombre o la descripción.';
       case 415:
-        return 'El formato de los datos no es compatible con el servidor.';
+        return 'No se pudieron procesar los datos enviados.';
       case 422:
-        return 'Revisa la configuración. El servidor no pudo aceptar estos datos.';
+        return 'Revisa la configuración. No se pudo guardar con estos datos.';
+    }
+  }
+  return identityError(error);
+}
+
+/** Errores de consulta: nunca se presentan como un fallo de guardado. */
+export function tournamentQueryError(error: unknown): string {
+  if (error instanceof HttpErrorResponse) {
+    switch (error.status) {
+      case 400:
+        return 'El enlace del torneo no es válido. Vuelve a la lista y ábrelo de nuevo.';
+      case 403:
+        return 'No tienes permiso para consultar este torneo.';
+      case 404:
+        return 'No se encontró el torneo o el enlace ya no está disponible.';
+      case 409:
+        return 'El torneo ha cambiado. Actualiza para consultar su estado vigente.';
+      case 422:
+        return 'No se pudo consultar el torneo: el identificador o los filtros no son válidos. Vuelve a la lista y ábrelo de nuevo.';
+      case 429:
+        return 'Demasiadas solicitudes seguidas. Espera unos minutos e inténtalo de nuevo.';
     }
   }
   return identityError(error);
@@ -51,11 +80,11 @@ export class TournamentsApi {
   private path(id: string) {
     return `${this.base}/tournaments/${encodeURIComponent(id)}`;
   }
-  list(page = 1) {
+  list(page = 1, limit = 4) {
     return firstValueFrom(
       this.http.get<TournamentsPage>(`${this.base}/tournaments`, {
         ...this.options(),
-        params: { page, limit: 20 },
+        params: { page, limit },
       }),
     );
   }
@@ -70,11 +99,11 @@ export class TournamentsApi {
   update(id: string, body: TournamentConfigurationRequest) {
     return firstValueFrom(this.http.patch<TournamentDetail>(this.path(id), body, this.options()));
   }
-  members(id: string, page = 1) {
+  members(id: string, page = 1, limit = 4) {
     return firstValueFrom(
       this.http.get<TournamentMembersPage>(`${this.path(id)}/members`, {
         ...this.options(),
-        params: { page, limit: 50 },
+        params: { page, limit },
       }),
     );
   }
@@ -108,11 +137,34 @@ export class TournamentsApi {
       ),
     );
   }
-  remove(id: string, memberId: string, reason: TournamentRemovalRequest['reason']) {
+  remove(
+    id: string,
+    memberId: string,
+    reason: TournamentRemovalRequest['reason'],
+    explanation?: string,
+  ) {
+    const body: TournamentRemovalRequest = {
+      reason,
+      confirm: true,
+      ...(explanation === undefined ? {} : { explanation }),
+    };
     return firstValueFrom(
       this.http.post<TournamentMember>(
         `${this.path(id)}/members/${encodeURIComponent(memberId)}/removal`,
-        { reason, confirm: true },
+        body,
+        this.options(),
+      ),
+    );
+  }
+  removal(id: string) {
+    return firstValueFrom(
+      this.http.get<TournamentRemovalDetail>(`${this.path(id)}/removal`, this.options()),
+    );
+  }
+  memberRemoval(id: string, memberId: string) {
+    return firstValueFrom(
+      this.http.get<TournamentRemovalDetail>(
+        `${this.path(id)}/members/${encodeURIComponent(memberId)}/removal`,
         this.options(),
       ),
     );
@@ -132,6 +184,61 @@ export class TournamentsApi {
         `${this.path(id)}/cancel`,
         { confirm: true },
         this.options(),
+      ),
+    );
+  }
+  setSeeding(id: string, body: SeedingRequest) {
+    return firstValueFrom(
+      this.http.put<SeedingResponse>(`${this.path(id)}/seeding`, body, this.options()),
+    );
+  }
+  start(id: string) {
+    return firstValueFrom(
+      this.http.post<TournamentDetail>(`${this.path(id)}/start`, {}, this.options()),
+    );
+  }
+  standings(id: string) {
+    return firstValueFrom(
+      this.http.get<StandingsView>(`${this.path(id)}/standings`, this.options()),
+    );
+  }
+  schedule(id: string) {
+    return firstValueFrom(this.http.get<ScheduleView>(`${this.path(id)}/schedule`, this.options()));
+  }
+  groups(id: string) {
+    return firstValueFrom(this.http.get<GroupStageView>(`${this.path(id)}/groups`, this.options()));
+  }
+  drawGroups(id: string, body: GroupVersionRequest) {
+    return firstValueFrom(
+      this.http.post<GroupStageView>(`${this.path(id)}/groups/draw`, body, this.options()),
+    );
+  }
+  setGroups(id: string, body: SetTournamentGroupsRequest) {
+    return firstValueFrom(
+      this.http.put<GroupStageView>(`${this.path(id)}/groups`, body, this.options()),
+    );
+  }
+  spectatorStandings(code: string) {
+    return firstValueFrom(
+      this.http.get<StandingsView>(
+        `${this.base}/tournaments/spectate/${encodeURIComponent(code)}/standings`,
+        this.options(false),
+      ),
+    );
+  }
+  spectatorSchedule(code: string) {
+    return firstValueFrom(
+      this.http.get<ScheduleView>(
+        `${this.base}/tournaments/spectate/${encodeURIComponent(code)}/schedule`,
+        this.options(false),
+      ),
+    );
+  }
+  spectatorGroups(code: string) {
+    return firstValueFrom(
+      this.http.get<GroupStageView>(
+        `${this.base}/tournaments/spectate/${encodeURIComponent(code)}/groups`,
+        this.options(false),
       ),
     );
   }

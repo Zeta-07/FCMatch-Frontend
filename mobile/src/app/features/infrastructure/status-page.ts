@@ -19,9 +19,9 @@ import { ApiStatus } from '../../shared/design/api-status';
     <ion-content
       ><main class="page-shell arena-status-shell">
         <section class="arena-panel arena-status-panel">
-          <p class="muted">Móvil</p>
-          <h1 class="arena-display">Base técnica móvil</h1>
-          <p class="muted">Fase 0 · Angular, Ionic y Capacitor.</p>
+          <p class="muted">Conexión</p>
+          <h1 class="arena-display">Estado de la conexión</h1>
+          <p class="muted">Comprueba que la aplicación puede comunicarse con el servicio.</p>
           <fc-api-status />
         </section></main
     ></ion-content>`,
