@@ -43,6 +43,11 @@ fc-page-frame {
     flex-wrap: wrap;
   }
 
+  .arena-header-actions ion-button::part(native) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
   .arena-back {
     margin: 0;
   }

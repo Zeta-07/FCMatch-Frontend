@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page, type Route } from '@playwright/test';
+import { registerR1Checks } from './r1-tournament-checks';
 import type {
   Bracket,
   GroupStageView,
@@ -660,6 +661,8 @@ async function openTournament(page: Page, id = uuid(900)) {
 
 const segment = (target: Page | Locator, label: string) =>
   target.locator('ion-segment-button').filter({ hasText: label });
+
+registerR1Checks({ stub, openTournament, segment, uuid });
 
 async function openMatch(page: Page, id: string) {
   await page.goto(`/partidos/${id}`);

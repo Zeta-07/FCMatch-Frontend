@@ -73,6 +73,16 @@ for (const app of ['web', 'mobile']) {
   } else await cp(source, destination);
 }
 
+for (const app of ['web', 'mobile']) {
+  const file = 'r1-tournament-checks.ts';
+  const source = resolve(root, 'client-tooling', file);
+  const destination = resolve(root, app, 'e2e', file);
+  if (check) {
+    if (!(await readFile(source)).equals(await readFile(destination)))
+      throw new Error('Pruebas R1 desincronizadas.');
+  } else await cp(source, destination);
+}
+
 console.info(
   `${check ? 'Verificados' : 'Distribuidos'} ${files.length} módulos y ${styleFiles.length} estilos de torneos desde móvil hacia Web, y ${acceptance} en Web y móvil. Las páginas contenedoras y la navegación de cada cliente siguen independientes.`,
 );

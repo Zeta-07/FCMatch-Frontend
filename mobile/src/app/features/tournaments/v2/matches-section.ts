@@ -201,7 +201,7 @@ export class MatchesSection {
   }
 
   roundLabel(match: Match): string {
-    const group = match.group ? `Grupo ${match.group} · ` : '';
+    const group = match.group ? `${match.group} · ` : '';
     return `${group}${match.round}${match.leg ? ' · ' + match.leg : ''}`;
   }
 
