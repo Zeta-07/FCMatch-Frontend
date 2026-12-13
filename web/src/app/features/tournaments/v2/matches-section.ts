@@ -4,14 +4,20 @@ import {
   computed,
   effect,
   input,
+  inject,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { IonIcon } from '@ionic/angular/ion-icon';
+import { IonButton } from '@ionic/angular/ion-button';
+import { IonModal } from '@ionic/angular/ion-modal';
+import { IonSelect } from '@ionic/angular/ion-select';
+import { IonSelectOption } from '@ionic/angular/ion-select-option';
 import { IonLabel } from '@ionic/angular/ion-label';
 import { IonSegment } from '@ionic/angular/ion-segment';
 import { IonSegmentButton } from '@ionic/angular/ion-segment-button';
-import { chevronForwardOutline, footballOutline } from 'ionicons/icons';
+import { chevronForwardOutline, footballOutline, optionsOutline } from 'ionicons/icons';
 import { MATCH_STATUS_LABELS, Match, MatchStatus } from '../../../core/proto/models';
 import type { TournamentVM } from '../../../core/tournaments/tournaments-store';
 import {
@@ -24,6 +30,8 @@ import {
 import { Avatar } from '../../../shared/proto/avatar';
 import { Pager } from '../../../shared/proto/pager';
 import { StatusPill } from '../../../shared/proto/status-pill';
+import type { MatchQuery } from '../../../core/matches/matches-api';
+import { TournamentViewState } from '../tournament-view-state';
 
 type Filter = 'all' | 'pending' | 'reported' | 'disputed' | 'confirmed';
 
@@ -40,7 +48,19 @@ const priority: Record<MatchStatus, number> = {
 @Component({
   selector: 'fc-matches-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonSegment, IonSegmentButton, IonLabel, IonIcon, Avatar, StatusPill, Pager],
+  imports: [
+    IonButton,
+    IonModal,
+    IonSelect,
+    IonSelectOption,
+    IonSegment,
+    IonSegmentButton,
+    IonLabel,
+    IonIcon,
+    Avatar,
+    StatusPill,
+    Pager,
+  ],
   template: `
     <ion-segment
       class="filter-segment"
@@ -54,6 +74,78 @@ const priority: Record<MatchStatus, number> = {
       <ion-segment-button value="disputed"><ion-label>Disputas</ion-label></ion-segment-button>
       <ion-segment-button value="confirmed"><ion-label>Finalizados</ion-label></ion-segment-button>
     </ion-segment>
+
+    <div class="match-filter-bar">
+      <ion-button
+        fill="outline"
+        class="outline-action"
+        (click)="openFilters()"
+        [attr.aria-label]="
+          'Filtros' + (activeCriteria() ? ', ' + activeCriteria() + ' criterios activos' : '')
+        "
+      >
+        <ion-icon slot="start" [icon]="options" aria-hidden="true" />
+        Filtros
+        @if (activeCriteria()) {
+          <span class="match-filter-count">{{ activeCriteria() }}</span>
+        }
+      </ion-button>
+      @if (activeCriteria()) {
+        <span class="meta" role="status">{{ criteriaLabel() }}</span>
+      }
+    </div>
+
+    <ion-modal
+      class="match-filters-modal"
+      [isOpen]="filtersOpen()"
+      (didDismiss)="filtersOpen.set(false)"
+      aria-label="Filtros de partidos"
+    >
+      <ng-template>
+        <section class="match-filters-panel">
+          <h2>Filtros de partidos</h2>
+          <ion-select
+            label="Jugador"
+            labelPlacement="stacked"
+            fill="outline"
+            interface="popover"
+            [value]="draftPlayer()"
+            (ionChange)="draftPlayer.set($event.detail.value)"
+          >
+            <ion-select-option value="">Todos los jugadores</ion-select-option>
+            @for (player of filterPlayers(); track player.id) {
+              <ion-select-option [value]="player.id">{{ player.username }}</ion-select-option>
+            }
+          </ion-select>
+          <ion-select
+            label="Jornada o ronda"
+            labelPlacement="stacked"
+            fill="outline"
+            interface="popover"
+            [value]="draftRound()"
+            (ionChange)="draftRound.set($event.detail.value)"
+          >
+            <ion-select-option value="">Todas las jornadas</ion-select-option>
+            @for (round of filterRounds(); track round.key) {
+              <ion-select-option [value]="round.key">{{ round.label }}</ion-select-option>
+            }
+          </ion-select>
+          <p class="meta">Los cambios se guardan al aplicar. El estado seleccionado se conserva.</p>
+          <div class="match-filter-actions">
+            <ion-button
+              fill="clear"
+              class="quiet-action"
+              (click)="draftPlayer.set(''); draftRound.set('')"
+              >Limpiar</ion-button
+            >
+            <ion-button fill="outline" class="outline-action" (click)="filtersOpen.set(false)"
+              >Cancelar</ion-button
+            >
+            <ion-button class="primary-action" (click)="applyFilters()">Aplicar</ion-button>
+          </div>
+        </section>
+      </ng-template>
+    </ion-modal>
 
     <ul class="match-list">
       @for (match of visible(); track match.id) {
@@ -127,26 +219,93 @@ const priority: Record<MatchStatus, number> = {
       [page]="page()"
       [total]="filtered().length"
       label="partidos"
-      (pageChange)="page.set($event)"
+      (pageChange)="changePage($event)"
     />
   `,
 })
 export class MatchesSection {
   readonly tournament = input.required<TournamentVM>();
+  private readonly tournamentId = computed(() => this.tournament().id);
   readonly focus = input<Filter>('all');
   readonly openMatch = output<Match>();
-  readonly chosen = signal<Filter | null>(null);
+  private readonly viewState = inject(TournamentViewState);
+  readonly query = signal<MatchQuery>({});
   readonly page = signal(1);
   readonly chevron = chevronForwardOutline;
   readonly ball = footballOutline;
+  readonly options = optionsOutline;
+  readonly filtersOpen = signal(false);
+  readonly draftPlayer = signal('');
+  readonly draftRound = signal('');
+  readonly selectedPlayer = computed(() => this.query().participant ?? '');
+  readonly selectedRound = computed(() =>
+    this.query().round ? `${this.query().phase}:${this.query().round}` : '',
+  );
+  readonly activeCriteria = computed(
+    () => Number(!!this.selectedPlayer()) + Number(!!this.selectedRound()),
+  );
+  readonly filterPlayers = computed(() => {
+    const ids = new Set(this.tournament().matches.flatMap((match) => [match.homeId, match.awayId]));
+    return [...ids]
+      .map((id) => ({ id, username: this.name(id) }))
+      .sort((a, b) => a.username.localeCompare(b.username, 'es'));
+  });
+  readonly filterRounds = computed(() => {
+    const t = this.tournament();
+    const rounds = new Map<string, string>();
+    const labels = new Map(t.matches.map((match) => [match.id, match.round]));
+    for (const match of t.backend.matches) {
+      const key = `${match.stage}:${match.round}`;
+      const label = labels.get(match.id) ?? `Jornada ${match.round}`;
+      rounds.set(key, (match.stage === 'regular' ? 'Fase regular · ' : 'Eliminatorias · ') + label);
+    }
+    return [...rounds].map(([key, label]) => ({ key, label }));
+  });
+  readonly criteriaLabel = computed(() =>
+    [
+      this.selectedPlayer() ? this.name(this.selectedPlayer()) : '',
+      this.filterRounds().find((round) => round.key === this.selectedRound())?.label,
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  );
 
-  readonly filter = computed(() => this.chosen() ?? this.focus());
+  openFilters(): void {
+    this.draftPlayer.set(this.selectedPlayer());
+    this.draftRound.set(this.selectedRound());
+    this.filtersOpen.set(true);
+  }
+
+  applyFilters(): void {
+    const [phase, round] = this.draftRound().split(':');
+    this.query.update((query) => ({
+      ...query,
+      participant: this.draftPlayer() || undefined,
+      phase: phase === 'regular' || phase === 'knockout' ? phase : undefined,
+      round: round ? Number(round) : undefined,
+    }));
+    this.page.set(1);
+    this.persist();
+    this.filtersOpen.set(false);
+  }
+
+  readonly filter = computed(() => this.query().status ?? 'all');
 
   readonly filtered = computed(() => {
     const t = this.tournament();
     const list = [...t.matches].sort((a, b) => priority[a.status] - priority[b.status]);
     const current = this.filter();
-    return current === 'all' ? list : list.filter((m) => m.status === current);
+    const raw = new Map(t.backend.matches.map((match) => [match.id, match]));
+    return list.filter(
+      (m) =>
+        (current === 'all' || m.status === current) &&
+        (!this.selectedPlayer() ||
+          m.homeId === this.selectedPlayer() ||
+          m.awayId === this.selectedPlayer()) &&
+        (!this.query().round ||
+          (raw.get(m.id)?.round === this.query().round &&
+            raw.get(m.id)?.stage === this.query().phase)),
+    );
   });
 
   readonly visible = computed(() => {
@@ -156,13 +315,21 @@ export class MatchesSection {
 
   constructor() {
     effect(() => {
-      this.focus();
-      this.chosen.set(null);
-      this.page.set(1);
+      const id = this.tournamentId();
+      const focus = this.focus();
+      untracked(() => {
+        const query = this.viewState.getMatches(id);
+        this.query.set(focus === 'disputed' ? { ...query, status: 'disputed' } : query);
+        this.page.set(focus === 'disputed' && query.status !== 'disputed' ? 1 : (query.page ?? 1));
+        this.persist();
+      });
     });
     effect(() => {
       const max = Math.max(1, Math.ceil(this.filtered().length / 4));
-      if (this.page() > max) this.page.set(max);
+      if (this.page() > max) {
+        this.page.set(max);
+        this.persist();
+      }
     });
   }
 
@@ -175,9 +342,19 @@ export class MatchesSection {
       value === 'disputed' ||
       value === 'confirmed'
     ) {
-      this.chosen.set(value);
+      this.query.update((query) => ({ ...query, status: value === 'all' ? undefined : value }));
       this.page.set(1);
+      this.persist();
     }
+  }
+
+  changePage(page: number): void {
+    this.page.set(page);
+    this.persist();
+  }
+
+  private persist(): void {
+    this.viewState.saveMatches(this.tournament().id, { ...this.query(), page: this.page() });
   }
 
   player(id: string) {

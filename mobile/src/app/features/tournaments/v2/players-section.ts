@@ -260,8 +260,6 @@ export class PlayersSection implements OnInit {
         'fcmatch:players-return',
         JSON.stringify({ id: this.tournament().id, page: this.page() }),
       );
-      const scroll = sessionStorage.getItem('fcmatch:tournament-scroll');
-      sessionStorage.setItem('fcmatch:restore-scroll', scroll ?? '0');
     } catch {
       /* almacenamiento no disponible */
     }

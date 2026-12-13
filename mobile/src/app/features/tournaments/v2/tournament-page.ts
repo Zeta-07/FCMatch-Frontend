@@ -42,6 +42,7 @@ import { MatchesSection } from './matches-section';
 import { PlayersSection } from './players-section';
 import { StandingsSection } from './standings-section';
 import { TournamentSection, TournamentSummary } from './summary-section';
+import { TournamentViewState } from '../tournament-view-state';
 
 interface SectionOption {
   id: TournamentSection;
@@ -87,7 +88,7 @@ type MatchFocus = 'all' | 'disputed';
         </ion-toolbar>
       </ion-header>
 
-      <ion-content (ionScroll)="rememberScroll($event)">
+      <ion-content [scrollEvents]="true" (ionScroll)="rememberScroll($event)">
         <div class="page-body">
           <section
             class="identity-band"
@@ -233,6 +234,9 @@ type MatchFocus = 'all' | 'disputed';
 })
 export class TournamentPage implements OnDestroy {
   readonly store = inject(PrototypeStore);
+  private readonly viewState = inject(TournamentViewState);
+  private entryLoad: Promise<unknown> = Promise.resolve();
+  private returnScrollTop = 0;
   private readonly router = inject(Router);
   private readonly ui = inject(UiService);
   private readonly route = inject(ActivatedRoute);
@@ -296,8 +300,9 @@ export class TournamentPage implements OnDestroy {
   );
 
   ionViewWillEnter(): void {
+    this.returnScrollTop = this.viewState.scrollTop(this.id, this.active());
     this.viewActive = true;
-    void this.store
+    this.entryLoad = this.store
       .ensureProfile()
       .then(() => this.store.loadTournament(this.id))
       .then(() => {
@@ -333,26 +338,17 @@ export class TournamentPage implements OnDestroy {
   }
 
   async ionViewDidEnter(): Promise<void> {
-    try {
-      const raw = sessionStorage.getItem('fcmatch:restore-scroll');
-      if (raw !== null) {
-        sessionStorage.removeItem('fcmatch:restore-scroll');
-        const top = Number(raw);
-        if (Number.isFinite(top) && top > 0) {
-          requestAnimationFrame(() => void this.content()?.scrollToPoint(0, top, 0));
-        }
-      }
-    } catch {
-      /* almacenamiento no disponible */
-    }
+    const top = this.returnScrollTop;
+    await this.entryLoad;
+    if (!this.viewActive) return;
+    requestAnimationFrame(() => {
+      if (this.viewActive) void this.content()?.scrollToPoint(0, top, 0);
+    });
   }
 
   rememberScroll(event: CustomEvent<{ scrollTop?: number }>): void {
-    try {
-      sessionStorage.setItem('fcmatch:tournament-scroll', String(event.detail?.scrollTop ?? 0));
-    } catch {
-      /* almacenamiento no disponible */
-    }
+    if (this.viewActive)
+      this.viewState.rememberScroll(this.id, this.active(), event.detail?.scrollTop ?? 0);
   }
 
   constructor() {

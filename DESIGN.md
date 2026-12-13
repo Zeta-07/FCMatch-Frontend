@@ -171,3 +171,10 @@ El propietario aprobó el prototipo `prototipo-torneos-movil/` como referencia v
 - **Títulos principales.** En móvil, «Tus torneos», «Mi perfil», «Avisos» y «Ajustes» usan Barlow Condensed itálica, peso 700, `clamp(2rem, 8.5vw, 2.6rem)`, línea 0.95 y tracking compacto, igual que el titular deportivo aprobado. Web conserva su escala.
 - **Avisos.** En móvil, Actualizar ocupa su propia fila y Marcar todas / Eliminar leídas comparten una cuadrícula de dos columnas con 44px; Web mantiene su distribución actual. La página se apoya en componentes Ionic y en los tokens existentes.
 - **Límites.** Cambios exclusivamente de presentación; sin tocar rutas, permisos, datos ni lógica. Validado por comparación de métricas y capturas en ambos temas a 320/390px; no sustituye la validación nativa.
+
+## 10. R3 — filtros de Partidos
+
+- Los cinco estados principales permanecen visibles. Un único botón Ionic «Filtros» abre un panel compacto para Jugador y Jornada o ronda; muestra el número de criterios adicionales aplicados y su resumen textual, sin depender únicamente del color.
+- Modal Ionic con etiquetas persistentes, geometría y superficies Arena Elite, altura por contenido y scroll en poca altura. «Aplicar» confirma el borrador y vuelve a la primera página; «Limpiar» vacía solo el borrador (requiere aplicar); «Cancelar», Escape o fondo conservan los criterios vigentes. El filtro principal de estado no se borra.
+- La misma sección y estilos se distribuyen de móvil a Web. Se reutiliza `MatchQuery` con identificador público del jugador y jornada numérica más fase, sin modificar contratos, datos, carga competitiva ni permisos. Las opciones proceden de los partidos recibidos, incluidas identidades históricas.
+- Filtros y página se conservan por torneo en memoria de sesión, también al reconstruir la sección después de consultar un perfil. El desplazamiento se recuerda por torneo y sección mediante `ion-content`; se restaura al volver del detalle después de cargar los datos. Se preservan las cabeceras y mecanismos de retorno aprobados en R2.

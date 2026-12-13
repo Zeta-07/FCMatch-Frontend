@@ -34,6 +34,7 @@ const files = [
   'features/tournaments/v2/players-section.ts',
   'features/tournaments/v2/standings-section.ts',
   'features/tournaments/v2/summary-section.ts',
+  'features/tournaments/tournament-view-state.ts',
 ];
 const styleFiles = ['prototype.scss', 'integrated-spectator.scss'];
 
@@ -74,7 +75,11 @@ for (const app of ['web', 'mobile']) {
 }
 
 for (const app of ['web', 'mobile']) {
-  for (const file of ['r1-tournament-checks.ts', 'r1-removal-checks.ts']) {
+  for (const file of [
+    'r1-tournament-checks.ts',
+    'r1-removal-checks.ts',
+    'r3-match-filter-checks.ts',
+  ]) {
     const source = resolve(root, 'client-tooling', file);
     const destination = resolve(root, app, 'e2e', file);
     if (check) {
