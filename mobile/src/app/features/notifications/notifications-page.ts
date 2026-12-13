@@ -26,7 +26,8 @@ import {
   notificationLabel,
 } from '../../core/notifications/notifications';
 import { Session } from '../../core/session/session';
-import type { Notification, TournamentRemovalDetail } from '../../core/api/types.gen';
+import type { Notification, TournamentRemovalNotice } from '../../core/api/types.gen';
+import { HttpErrorResponse } from '@angular/common/http';
 import { PollingSession } from '../../core/sync/polling';
 import { PrototypeStore } from '../../core/tournaments/tournaments-store';
 import { AccessiblePage } from '../../shared/identity/accessible-page';
@@ -192,6 +193,7 @@ import { RemovalNotice } from '../../shared/proto/removal-notice';
           [isOpen]="removalOpen()"
           [tournamentName]="removalTournamentName()"
           [detail]="removalDetail()"
+          [notificationType]="removalType()"
           [loading]="removalLoading()"
           [error]="removalError()"
           (dismissed)="closeRemoval()"
@@ -218,10 +220,12 @@ export class NotificationsPage extends AccessiblePage implements OnInit, OnDestr
   readonly removalOpen = signal(false);
   readonly removalLoading = signal(false);
   readonly removalError = signal('');
-  readonly removalDetail = signal<TournamentRemovalDetail | null>(null);
+  readonly removalDetail = signal<TournamentRemovalNotice | null>(null);
+  readonly removalType = signal<Notification['type']>('participation_ended');
   readonly removalTournamentName = signal('');
   private readonly tournamentNames = signal<Record<string, string>>({});
   private removalTournamentId = '';
+  private removalRequest = 0;
   readonly refreshIcon = refreshOutline;
   readonly notificationIcon = notificationsOutline;
   readonly label = notificationLabel;
@@ -283,6 +287,7 @@ export class NotificationsPage extends AccessiblePage implements OnInit, OnDestr
 
   ionViewWillLeave() {
     this.active = false;
+    this.closeRemoval();
     this.visible.set(false);
     this.stopPolling();
     // Ionic detaches cached views from change detection. Remove private DOM
@@ -297,6 +302,8 @@ export class NotificationsPage extends AccessiblePage implements OnInit, OnDestr
   }
 
   ngOnDestroy() {
+    this.active = false;
+    this.closeRemoval();
     this.stopPolling();
   }
 
@@ -347,33 +354,62 @@ export class NotificationsPage extends AccessiblePage implements OnInit, OnDestr
 
   private async openRemoval(item: Notification): Promise<void> {
     if (item.target.kind !== 'tournament') return;
+    const request = ++this.removalRequest;
+    const revision = this.session.revision();
+    const current = () =>
+      this.active &&
+      this.removalOpen() &&
+      request === this.removalRequest &&
+      revision === this.session.revision();
     this.removalTournamentId = item.target.id;
+    this.removalType.set(item.type);
     this.removalOpen.set(true);
     this.removalLoading.set(true);
     this.removalError.set('');
     this.removalDetail.set(null);
     this.removalTournamentName.set(this.tournamentNames()[item.target.id] ?? '');
     try {
-      const detail = await this.store.removalDetail(item.target.id);
+      const detail = await this.store.removalNotice(item.target.id, item.id);
+      if (!current()) return;
       this.removalDetail.set(detail);
-      const name = await this.store.tournamentName(item.target.id);
-      if (name) this.removalTournamentName.set(name);
-    } catch {
-      if (item.type === 'participation_ended') {
+      const name = await this.store.tournamentName(item.target.id).catch(() => '');
+      if (current() && name) this.removalTournamentName.set(name);
+    } catch (error) {
+      if (!current()) return;
+      if (
+        item.type === 'participation_ended' &&
+        error instanceof HttpErrorResponse &&
+        error.status === 404
+      ) {
         this.closeRemoval();
         void this.router.navigate(['/torneos', item.target.id]);
         return;
       }
+      const status = error instanceof HttpErrorResponse ? error.status : -1;
       this.removalError.set(
-        'El motivo solo está disponible para el jugador afectado y la organización autorizada. Puedes abrir el torneo para consultar el estado.',
+        status === 0
+          ? 'No se pudo conectar. Comprueba tu conexión y vuelve a abrir el aviso.'
+          : status === 401
+            ? 'Tu sesión ha terminado. Inicia sesión de nuevo.'
+            : status === 403
+              ? 'No tienes permiso para consultar este aviso.'
+              : status === 404
+                ? 'Este aviso ya no está disponible o no puedes consultarlo.'
+                : status === 429
+                  ? 'Demasiadas solicitudes. Inténtalo más tarde.'
+                  : status >= 500
+                    ? 'El servidor no pudo consultar la baja. Inténtalo más tarde.'
+                    : 'No se pudo consultar la baja. Vuelve a abrir el aviso.',
       );
     } finally {
-      this.removalLoading.set(false);
+      if (current()) this.removalLoading.set(false);
     }
   }
 
   closeRemoval(): void {
+    this.removalRequest++;
     this.removalOpen.set(false);
+    this.removalLoading.set(false);
     this.removalDetail.set(null);
     this.removalError.set('');
     this.removalTournamentId = '';

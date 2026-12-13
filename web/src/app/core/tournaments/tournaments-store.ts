@@ -10,6 +10,7 @@ import type {
   TournamentDetail,
   TournamentMember,
   TournamentRemovalDetail,
+  TournamentRemovalNotice,
 } from '../api/types.gen';
 import { IdentityApi } from '../api/identity-api';
 import { MatchesApi } from '../matches/matches-api';
@@ -806,6 +807,9 @@ export class PrototypeStore {
 
   removalDetail(tournamentId: string): Promise<TournamentRemovalDetail> {
     return this.api.removal(tournamentId);
+  }
+  removalNotice(tournamentId: string, notificationId: string): Promise<TournamentRemovalNotice> {
+    return this.api.removalNotice(tournamentId, notificationId);
   }
 
   memberRemoval(tournamentId: string, memberId: string): Promise<TournamentRemovalDetail> {

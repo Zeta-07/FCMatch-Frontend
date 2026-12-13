@@ -74,13 +74,14 @@ for (const app of ['web', 'mobile']) {
 }
 
 for (const app of ['web', 'mobile']) {
-  const file = 'r1-tournament-checks.ts';
-  const source = resolve(root, 'client-tooling', file);
-  const destination = resolve(root, app, 'e2e', file);
-  if (check) {
-    if (!(await readFile(source)).equals(await readFile(destination)))
-      throw new Error('Pruebas R1 desincronizadas.');
-  } else await cp(source, destination);
+  for (const file of ['r1-tournament-checks.ts', 'r1-removal-checks.ts']) {
+    const source = resolve(root, 'client-tooling', file);
+    const destination = resolve(root, app, 'e2e', file);
+    if (check) {
+      if (!(await readFile(source)).equals(await readFile(destination)))
+        throw new Error('Pruebas R1 desincronizadas.');
+    } else await cp(source, destination);
+  }
 }
 
 console.info(

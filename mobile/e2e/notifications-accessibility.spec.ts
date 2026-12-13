@@ -233,8 +233,7 @@ for (const theme of ['dark', 'light'] as const) {
       `${theme}: contraste del outline nativo con su entorno`,
     ).toBeGreaterThanOrEqual(3);
 
-    // La app adoptó el modo Material del prototipo aprobado; iOS deja de ser un modo soportado.
-    for (const mode of ['md'] as const) {
+    for (const mode of ['md', 'ios'] as const) {
       await page.goto(`/notificaciones?ionic:mode=${mode}`);
       await expect(rows(page)).toHaveCount(2);
       const selected = screen(page).locator('ion-segment-button[value="all"]');

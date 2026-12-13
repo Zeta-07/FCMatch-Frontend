@@ -396,9 +396,8 @@ test.describe('Fase 2: notificaciones, contrato interceptado explícitamente', (
         expect(bellBox!.width).toBeGreaterThanOrEqual(44);
         expect(bellBox!.height).toBeGreaterThanOrEqual(44);
         if (mobile) {
-          for (const tab of ['perfil', 'ajustes'])
+          for (const tab of ['perfil', 'buscar', 'ajustes'])
             await expect(page.locator(`ion-tab-button[tab="${tab}"]:visible`)).toBeVisible();
-          await expect(page.locator('ion-tab-button[tab="buscar"]:visible')).toHaveCount(0);
         }
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
           true,

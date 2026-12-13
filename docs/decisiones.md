@@ -400,3 +400,11 @@ El propietario autorizó publicar y cerrar técnicamente las fases 5, 6 y 7 en W
 - Se amplían únicamente las áreas táctiles insuficientes a 44 px (ojo de contraseña, accesos públicos de cabecera y selección manual de grupos), conservando los iconos. Se elimina el prefijo duplicado de Grupo en Partidos.
 - Se reutilizan los distribuidores existentes móvil→Web para torneos y Web→móvil para identidad. No se cambian temas, logos, API ni Backend. Las actualizaciones disponibles se documentan, no se mezclan con R1 ni con cambios nativos excluidos.
 - Informe y resultados: `docs/refinamiento-r1-2026-12-11.md`. Sin R2–R4 ni publicación; commit exclusivamente local. La publicación queda pendiente de autorización.
+
+## Complemento R1 — notificaciones de bajas (12/12/2026)
+
+- Autorización expresa: nuevas retiradas voluntarias no avisan al propio actor; se mantienen auditoría, avisos a otros afectados y notificaciones históricas. Precisión añadida al DERCAS de los tres repositorios y al original del workspace; no reconciliación documental general de R2–R4.
+- El cliente consulta el aviso por su identificador y torneo en el endpoint aditivo definido por Backend, no la baja propia del lector. Categoría y contexto de destinatario llegan del servicio. Rivales sin autorización no reciben explicaciones privadas; las consultas anteriores siguen disponibles para sus otros usos.
+- El diálogo diferencia retirada/expulsión/descalificación, conserva la categoría durante errores y solo muestra explicación/privacidad si existe texto autorizado. «Ver torneo» mantiene `/torneos/:id` y los permisos vigentes. Red, sesión, acceso, recurso no disponible, límite y servidor tienen mensajes distintos; una consulta fallida no se presenta automáticamente como restricción de privacidad. Respuestas tardías tras cerrar/navegar/cambiar sesión se descartan.
+- Altura por contenido con máximo de ventana y panel desplazable, incluyendo sus acciones al 200 % y en poca altura. Sin el alto fijo heredado de expulsión. Conserva Arena Elite, temas, iconos y objetivos táctiles R1.
+- Fuentes canónicas: secciones/API/diálogo/estilos de torneos desde móvil mediante `sync-tournaments`; página de notificaciones desde Web mediante `sync-notifications`. Pruebas compartidas en `client-tooling/r1-removal-checks.ts`. Sin lógica competitiva nueva, migraciones, R2 ni publicación.

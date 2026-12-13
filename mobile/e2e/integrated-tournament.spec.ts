@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page, type Route } from '@playwright/test';
 import { registerR1Checks } from './r1-tournament-checks';
+import { registerR1RemovalChecks } from './r1-removal-checks';
 import type {
   Bracket,
   GroupStageView,
@@ -663,6 +664,7 @@ const segment = (target: Page | Locator, label: string) =>
   target.locator('ion-segment-button').filter({ hasText: label });
 
 registerR1Checks({ stub, openTournament, segment, uuid });
+registerR1RemovalChecks({ stub, uuid });
 
 async function openMatch(page: Page, id: string) {
   await page.goto(`/partidos/${id}`);
@@ -1132,7 +1134,7 @@ test('MATCH_BLOCKED: muestra el mensaje del Backend sin tratarlo como versión',
 
 test('aviso de baja histórico: etiqueta genérica y abre la vista del torneo', async ({ page }) => {
   await stub(page);
-  await page.route('**/api/v1/tournaments/*/removal', (route) =>
+  await page.route('**/api/v1/tournaments/*/removal-notices/*', (route) =>
     route.fulfill({
       status: 404,
       contentType: 'application/json',
@@ -1170,14 +1172,13 @@ test('aviso de baja histórico: etiqueta genérica y abre la vista del torneo', 
   await expect(page.locator('app-tournament-page:visible')).toHaveCount(1);
 });
 
-test('aviso de expulsión: muestra el torneo, el motivo real y abre como espectador', async ({
-  page,
-}) => {
+test('aviso de expulsión: muestra el torneo, el motivo real y abre el torneo', async ({ page }) => {
   await stub(page);
-  await page.route('**/api/v1/tournaments/*/removal', (route) =>
+  await page.route('**/api/v1/tournaments/*/removal-notices/*', (route) =>
     answer(route, {
       memberId: uuid(102),
       reason: 'expelled',
+      audience: 'self',
       explanation: 'Incumplimiento grave y reiterado de las normas del torneo.',
       createdAt: stamp,
     }),
@@ -1212,8 +1213,10 @@ test('aviso de expulsión: muestra el torneo, el motivo real y abre como especta
   await expect(
     modal.getByText('Incumplimiento grave y reiterado de las normas del torneo.'),
   ).toBeVisible();
-  await expect(modal.getByText(/Solo tú y la organización autorizada/)).toBeVisible();
-  await modal.getByRole('button', { name: 'Ver torneo como espectador' }).click();
+  await expect(
+    modal.getByText(/Solo el jugador afectado y la organización autorizada/),
+  ).toBeVisible();
+  await modal.getByRole('button', { name: 'Ver torneo', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/torneos/${uuid(900)}`));
 });
 
