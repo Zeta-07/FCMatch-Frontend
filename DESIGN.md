@@ -163,3 +163,11 @@ El propietario aprobó el prototipo `prototipo-torneos-movil/` como referencia v
 - **Notificaciones.** Una sola cabecera visible («Tu actividad, al día.») con subtítulo y contador; se elimina el título duplicado de la bandeja y el título visible recupera el foco tras las mutaciones. Acciones secundarias agrupadas en una barra compacta con `ion-button`; filas densas con acciones en línea, sin botones de ancho completo en pantallas estrechas. Se conservan estados, confirmaciones, segmentos y los avisos de R1.1.
 - **Escritorio.** Acciones principales contenidas: 24rem dentro del contenido y 26rem en el pie, manteniendo `expand="block"` de Ionic dentro de su contenedor.
 - **Base técnica.** Solo variables y propiedades de Ionic/Angular, componentes compartidos y tokens de Arena Elite; sin colores, dependencias ni estilos propios nuevos. La página de notificaciones es la misma para Web y móvil; cada cliente conserva su cabecera.
+
+## 9. R2 móvil — cabeceras principales unificadas (13/12/2026)
+
+- **Componente único.** `fc-brand-header` reúne la cabecera de Torneos, Perfil, Avisos y Ajustes: `ion-header`/`ion-toolbar` de Ionic, logo por tema (2.5rem), nombre «FCMatch» (1.25rem/800), altura 4rem, padding 1rem/0.5rem, borde inferior sutil y sin sombra. El botón de tema (44px) ocupa el extremo derecho en todas; admite contenido proyectado para volver y acciones públicas.
+- **Torneos, Perfil y Avisos** comparten así marca, tamaño, alineación, altura, texto, sombra y control de tema. Se eliminaron la cabecera propia de Torneos y las reglas móviles de `identity-header` que quedaron sin uso.
+- **Títulos principales.** En móvil, «Tus torneos», «Mi perfil», «Avisos» y «Ajustes» usan Barlow Condensed itálica, peso 700, `clamp(2rem, 8.5vw, 2.6rem)`, línea 0.95 y tracking compacto, igual que el titular deportivo aprobado. Web conserva su escala.
+- **Avisos.** En móvil, Actualizar ocupa su propia fila y Marcar todas / Eliminar leídas comparten una cuadrícula de dos columnas con 44px; Web mantiene su distribución actual. La página se apoya en componentes Ionic y en los tokens existentes.
+- **Límites.** Cambios exclusivamente de presentación; sin tocar rutas, permisos, datos ni lógica. Validado por comparación de métricas y capturas en ambos temas a 320/390px; no sustituye la validación nativa.

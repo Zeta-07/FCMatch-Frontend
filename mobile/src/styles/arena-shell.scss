@@ -149,18 +149,6 @@ fc-page-frame {
 }
 
 .mobile-frame {
-  .identity-header {
-    border-bottom: 0;
-  }
-
-  .identity-header ion-toolbar {
-    --min-height: 4.625rem;
-  }
-
-  .arena-header-row {
-    padding-block: 0;
-  }
-
   .identity-shell.auth-layout {
     grid-template-columns: minmax(0, 1fr);
     max-width: 36rem;
@@ -193,6 +181,19 @@ fc-page-frame {
   .arena-hero .hero-mark,
   .arena-hero .hero-caption {
     display: none;
+  }
+
+  /* Los títulos principales móviles comparten la tipografía deportiva
+     aprobada; Web conserva su escala actual. */
+  .profile-page-layout > h1,
+  .page-heading h1,
+  .notifications-page .activity-heading h1.arena-display {
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: 700;
+    font-size: clamp(2rem, 8.5vw, 2.6rem);
+    line-height: 0.95;
+    letter-spacing: -0.035em;
   }
 }
 

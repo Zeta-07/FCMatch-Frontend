@@ -20,6 +20,7 @@ import {
   trophyOutline,
 } from 'ionicons/icons';
 import { BrandLogo } from '../design/brand-logo';
+import { BrandHeader } from '../design/brand-header';
 import { ThemeToggle } from '../design/theme-toggle';
 import { ArenaHero } from '../design/arena-hero';
 import { Session } from '../../core/session/session';
@@ -41,98 +42,125 @@ import { Notifications } from '../../core/notifications/notifications';
     IonIcon,
     IonBackButton,
     BrandLogo,
+    BrandHeader,
     ThemeToggle,
     ArenaHero,
     RouterLink,
     RouterLinkActive,
   ],
-  template: ` <ion-header class="identity-header" [class.detail]="!!back()"
-      ><ion-toolbar>
-        <div class="arena-header-row">
-          @if (back()) {
-            <ion-buttons class="arena-back">
-              @if (back() && historyBack()) {
-                <ion-back-button
-                  [defaultHref]="back()"
-                  text=""
-                  [icon]="backIcon"
-                  aria-label="Volver"
-                />
-              } @else if (back()) {
-                <ion-button [routerLink]="backTree()" aria-label="Volver" fill="clear"
-                  ><ion-icon slot="icon-only" [icon]="backIcon" aria-hidden="true"
-                /></ion-button>
-              }
-            </ion-buttons>
+  template: ` @if (platform === 'mobile') {
+      <fc-brand-header>
+        @if (back()) {
+          @if (historyBack()) {
+            <ion-back-button
+              header-start
+              [defaultHref]="back()"
+              text=""
+              [icon]="backIcon"
+              aria-label="Volver"
+            />
+          } @else if (back()) {
+            <ion-button header-start [routerLink]="backTree()" aria-label="Volver" fill="clear"
+              ><ion-icon slot="icon-only" [icon]="backIcon" aria-hidden="true"
+            /></ion-button>
           }
-          <a class="arena-brand" routerLink="/" aria-label="Inicio de FCMatch">
-            <fc-brand-logo /><span aria-hidden="true">FCMatch</span>
-          </a>
-          @if (platform === 'web' && session.authenticated()) {
-            <nav aria-label="Principal" class="top-nav">
-              <a
-                routerLink="/torneos"
-                [class.active]="tournamentsSection()"
-                [attr.aria-current]="tournamentsSection() ? 'page' : null"
-                ><ion-icon [icon]="tournamentsIcon" aria-hidden="true" /><span class="nav-label"
-                  >Torneos</span
-                ></a
-              >
-              <a routerLink="/buscar" routerLinkActive="active" ariaCurrentWhenActive="page"
-                ><ion-icon [icon]="searchIcon" aria-hidden="true" /><span class="nav-label"
-                  >Buscar usuarios</span
-                ></a
-              >
-              <a routerLink="/perfil" routerLinkActive="active" ariaCurrentWhenActive="page"
-                ><ion-icon [icon]="profileIcon" aria-hidden="true" /><span class="nav-label"
-                  >Mi perfil</span
-                ></a
-              >
-              <a routerLink="/ajustes" routerLinkActive="active" ariaCurrentWhenActive="page"
-                ><ion-icon [icon]="settingsIcon" aria-hidden="true" /><span class="nav-label"
-                  >Ajustes</span
-                ></a
-              >
-            </nav>
-          }
-          <ion-buttons class="arena-header-actions">
+        }
+        @if (publicView() && !session.authenticated()) {
+          <ng-container ngProjectAs="[header-end]">
+            <ion-button
+              header-end
+              routerLink="/iniciar-sesion"
+              fill="clear"
+              aria-label="Iniciar sesión"
+              ><ion-icon slot="icon-only" [icon]="loginIcon" aria-hidden="true"
+            /></ion-button>
+            <ion-button header-end routerLink="/registro" fill="clear" aria-label="Crear cuenta"
+              ><ion-icon slot="icon-only" [icon]="registerIcon" aria-hidden="true"
+            /></ion-button>
+          </ng-container>
+        }
+      </fc-brand-header>
+    } @else {
+      <ion-header class="identity-header" [class.detail]="!!back()"
+        ><ion-toolbar>
+          <div class="arena-header-row">
+            @if (back()) {
+              <ion-buttons class="arena-back">
+                @if (back() && historyBack()) {
+                  <ion-back-button
+                    [defaultHref]="back()"
+                    text=""
+                    [icon]="backIcon"
+                    aria-label="Volver"
+                  />
+                } @else if (back()) {
+                  <ion-button [routerLink]="backTree()" aria-label="Volver" fill="clear"
+                    ><ion-icon slot="icon-only" [icon]="backIcon" aria-hidden="true"
+                  /></ion-button>
+                }
+              </ion-buttons>
+            }
+            <a class="arena-brand" routerLink="/" aria-label="Inicio de FCMatch">
+              <fc-brand-logo /><span aria-hidden="true">FCMatch</span>
+            </a>
             @if (platform === 'web' && session.authenticated()) {
-              <ion-button
-                routerLink="/notificaciones"
-                class="notification-bell"
-                fill="clear"
-                [attr.aria-label]="notifications.countLabel()"
-                (focus)="notifications.refreshCount()"
-              >
-                <ion-icon [icon]="notificationsIcon" aria-hidden="true" />
-                @if (notifications.countReady()) {
-                  <span class="notification-count" aria-hidden="true">{{
-                    notifications.unreadCount()
-                  }}</span>
-                }
-              </ion-button>
+              <nav aria-label="Principal" class="top-nav">
+                <a
+                  routerLink="/torneos"
+                  [class.active]="tournamentsSection()"
+                  [attr.aria-current]="tournamentsSection() ? 'page' : null"
+                  ><ion-icon [icon]="tournamentsIcon" aria-hidden="true" /><span class="nav-label"
+                    >Torneos</span
+                  ></a
+                >
+                <a routerLink="/buscar" routerLinkActive="active" ariaCurrentWhenActive="page"
+                  ><ion-icon [icon]="searchIcon" aria-hidden="true" /><span class="nav-label"
+                    >Buscar usuarios</span
+                  ></a
+                >
+                <a routerLink="/perfil" routerLinkActive="active" ariaCurrentWhenActive="page"
+                  ><ion-icon [icon]="profileIcon" aria-hidden="true" /><span class="nav-label"
+                    >Mi perfil</span
+                  ></a
+                >
+                <a routerLink="/ajustes" routerLinkActive="active" ariaCurrentWhenActive="page"
+                  ><ion-icon [icon]="settingsIcon" aria-hidden="true" /><span class="nav-label"
+                    >Ajustes</span
+                  ></a
+                >
+              </nav>
             }
-            @if (publicView() && !session.authenticated()) {
-              <ion-button routerLink="/iniciar-sesion" fill="clear" aria-label="Iniciar sesión">
-                @if (platform === 'mobile') {
-                  <ion-icon slot="icon-only" [icon]="loginIcon" aria-hidden="true" />
-                } @else {
-                  Iniciar sesión
-                }
-              </ion-button>
-              <ion-button routerLink="/registro" fill="clear" aria-label="Crear cuenta">
-                @if (platform === 'mobile') {
-                  <ion-icon slot="icon-only" [icon]="registerIcon" aria-hidden="true" />
-                } @else {
-                  Crear cuenta
-                }
-              </ion-button>
-            }
-            <fc-theme-toggle />
-          </ion-buttons>
-        </div>
-      </ion-toolbar>
-    </ion-header>
+            <ion-buttons class="arena-header-actions">
+              @if (platform === 'web' && session.authenticated()) {
+                <ion-button
+                  routerLink="/notificaciones"
+                  class="notification-bell"
+                  fill="clear"
+                  [attr.aria-label]="notifications.countLabel()"
+                  (focus)="notifications.refreshCount()"
+                >
+                  <ion-icon [icon]="notificationsIcon" aria-hidden="true" />
+                  @if (notifications.countReady()) {
+                    <span class="notification-count" aria-hidden="true">{{
+                      notifications.unreadCount()
+                    }}</span>
+                  }
+                </ion-button>
+              }
+              @if (publicView() && !session.authenticated()) {
+                <ion-button routerLink="/iniciar-sesion" fill="clear" aria-label="Iniciar sesión"
+                  >Iniciar sesión</ion-button
+                >
+                <ion-button routerLink="/registro" fill="clear" aria-label="Crear cuenta"
+                  >Crear cuenta</ion-button
+                >
+              }
+              <fc-theme-toggle />
+            </ion-buttons>
+          </div>
+        </ion-toolbar>
+      </ion-header>
+    }
     <ion-content
       role="region"
       aria-label="Contenido"

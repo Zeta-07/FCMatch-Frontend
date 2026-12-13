@@ -61,6 +61,20 @@
   border-radius: 0;
 }
 
+.brand-header fc-brand-logo {
+  display: block;
+  width: 2.5rem;
+  flex-shrink: 0;
+}
+
+.brand-header .brand-mark {
+  width: 100%;
+  height: auto;
+  margin: 0;
+  object-fit: contain;
+  border-radius: 0;
+}
+
 .arena-hero {
   position: relative;
   isolation: isolate;

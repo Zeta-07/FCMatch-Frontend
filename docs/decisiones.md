@@ -401,6 +401,14 @@ El propietario autorizó publicar y cerrar técnicamente las fases 5, 6 y 7 en W
 - Se reutilizan los distribuidores existentes móvil→Web para torneos y Web→móvil para identidad. No se cambian temas, logos, API ni Backend. Las actualizaciones disponibles se documentan, no se mezclan con R1 ni con cambios nativos excluidos.
 - Informe y resultados: `docs/refinamiento-r1-2026-12-11.md`. Sin R2–R4 ni publicación; commit exclusivamente local. La publicación queda pendiente de autorización.
 
+## R2 móvil — cabeceras principales (13/12/2026)
+
+- `fc-brand-header` es la única cabecera principal móvil: logo por tema, nombre FCMatch, altura 4rem, borde inferior sin sombra, tema a la derecha y contenido proyectado para volver o acciones públicas. Torneos deja su cabecera propia y PageFrame la usa en móvil; Web conserva su shell.
+- Los títulos principales móviles comparten Barlow Condensed itálica con la escala de `.page-title`; Web mantiene su escala. Es presentación: no cambia jerarquía, rutas ni permisos.
+- En Avisos móvil, Actualizar ocupa su fila y las dos acciones de lectura se reparten en dos columnas; Web no cambia. La variante se activa con la plataforma del cliente, no por ancho, para no alterar Web.
+- Se eliminan estilos móviles sin uso (`identity-header`, `app-header--brand`) y se reutilizan componentes y tokens existentes. Informe: `docs/refinamiento-r2-movil-cabeceras-2026-12-13.md`.
+- Verificación focalizada: cabeceras comparadas por altura, logo, marca, sombra, tema y título en 320/390 y ambos temas; acciones medidas; regresiones de notificaciones, cabecera y Arena Elite en móvil; R2 Web y notificaciones Web sin cambios.
+
 ## R2 — cabecera Web y notificaciones (12/12/2026)
 
 - Cabecera Web: altura principal 4.75rem y detalle 4rem; logo proporcional. Por debajo de 40rem la navegación pasa a iconos con etiqueta accesible y `aria-current`, sin cambiar destinos; marca y acciones comparten fila. Se conservan 44px y los tokens del tema.

@@ -34,6 +34,7 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
 import { Feedback } from '../../shared/identity/feedback';
 import { PageFrame } from '../../shared/identity/page-frame';
 import { RemovalNotice } from '../../shared/proto/removal-notice';
+import { CLIENT_PLATFORM } from '../../shared/identity/client-platform';
 
 @Component({
   selector: 'app-notifications-page',
@@ -53,7 +54,7 @@ import { RemovalNotice } from '../../shared/proto/removal-notice';
   styleUrl: './notifications-page.scss',
   template: `@if (visible()) {
     <fc-page-frame>
-      <div class="notifications-page">
+      <div class="notifications-page" [class.is-mobile]="platform === 'mobile'">
         <header class="activity-heading">
           <div class="activity-intro">
             <h1 #pageHeading id="inbox-title" class="arena-display" tabindex="-1">
@@ -210,6 +211,7 @@ export class NotificationsPage extends AccessiblePage implements OnInit, OnDestr
   private readonly changeDetector = inject(ChangeDetectorRef);
   private dismissAlert: (() => Promise<boolean>) | undefined;
   private readonly session = inject(Session);
+  readonly platform = inject(CLIENT_PLATFORM);
   readonly notifications = inject(Notifications);
   private readonly alerts = inject(AlertController);
   private readonly store = inject(PrototypeStore);
