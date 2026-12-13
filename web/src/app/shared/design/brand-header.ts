@@ -36,7 +36,7 @@ import { ThemeToggle } from './theme-toggle';
       --background: var(--bg-primary);
       --color: var(--text-primary);
       --border-width: 0;
-      --min-height: 4rem;
+      --min-height: 4.75rem;
       --padding-start: 1rem;
       --padding-end: 0.5rem;
     }
@@ -45,6 +45,9 @@ import { ThemeToggle } from './theme-toggle';
       align-items: center;
       gap: 0.5rem;
       min-width: 0;
+      /* Ionic añade ~5px al contenedor del toolbar; los márgenes transparentes
+         del PNG absorben el ajuste sin recortar la cresta. */
+      margin-block: -0.15625rem;
     }
     .brand-name {
       font-size: 1.25rem;

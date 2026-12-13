@@ -169,9 +169,13 @@ test.describe('R2 móvil: cabeceras y avisos', () => {
           await page.screenshot({ path: `../.local/r2m-review/${theme}-${width}-${name}.png` });
         }
         const [base, perfil, avisos] = metrics;
+        // El PNG conserva ~37 % de ancho útil: 8.5rem de contenedor recuperan
+        // el tamaño visible que tenía Perfil antes de unificar la cabecera.
+        expect(base!.logo.width).toBeGreaterThanOrEqual(130);
+        expect(base!.logo.width).toBeLessThanOrEqual(138);
         for (const current of [perfil!, avisos!]) {
           expect(Math.abs(current.header.height - base!.header.height)).toBeLessThanOrEqual(0.5);
-          expect(current.header.height).toBeLessThanOrEqual(66);
+          expect(current.header.height).toBeLessThanOrEqual(80);
           expect(current.header.shadow).toBe(base!.header.shadow);
           expect(current.logo).toEqual(base!.logo);
           expect(current.brand.text).toBe('FCMatch');
@@ -185,6 +189,16 @@ test.describe('R2 móvil: cabeceras y avisos', () => {
           expect(current.title.style).toBe('italic');
           expect(Math.abs(current.title.size - base!.title.size)).toBeLessThanOrEqual(0.6);
         }
+        // Con «Volver» el ancho es más ajustado: la marca no debe desbordar.
+        await page.goto('/editar-perfil');
+        await expect(page.locator('app-account-form-page:visible')).toHaveCount(1);
+        const detailHeader = page.locator('fc-brand-header ion-header').first();
+        expect(
+          await detailHeader.evaluate((element) => element.scrollWidth <= element.clientWidth + 1),
+        ).toBe(true);
+        await page.screenshot({
+          path: `../.local/r2m-review/${theme}-${width}-editar.png`,
+        });
       });
     }
 });

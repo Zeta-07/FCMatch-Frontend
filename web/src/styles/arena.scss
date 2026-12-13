@@ -63,11 +63,13 @@
 
 .brand-header fc-brand-logo {
   display: block;
-  width: 2.5rem;
-  flex-shrink: 0;
+  width: 8.5rem;
+  min-width: 2rem;
+  flex-shrink: 1;
 }
 
 .brand-header .brand-mark {
+  display: block;
   width: 100%;
   height: auto;
   margin: 0;

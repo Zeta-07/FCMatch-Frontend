@@ -4,14 +4,14 @@ Corrección de las inconsistencias observadas en móvil entre Torneos, Perfil y 
 
 ## Cambios
 
-- **Cabecera única:** nuevo componente compartido `fc-brand-header` con `ion-header`/`ion-toolbar`, logo por tema, nombre FCMatch, altura de 4rem, padding 1rem/0.5rem, borde inferior y sin sombra. El botón de tema queda siempre en el extremo derecho con 44px. Admite contenido proyectado para volver y acciones públicas.
+- **Cabecera única:** nuevo componente compartido `fc-brand-header` con `ion-header`/`ion-toolbar`, logo por tema con 8.5rem de contenedor, nombre FCMatch, altura 4.75rem, padding 1rem/0.5rem, borde inferior y sin sombra. El logo conserva el tamaño visible que tenía Perfil antes de R2.1 (≈51×56 px): el PNG 2752×1536 solo muestra ~1024×1139 px de cresta y el resto son márgenes transparentes. El botón de tema queda siempre a la derecha con 44px; el logo puede reducirse en cabeceras ajustadas para no desbordar.
 - **Torneos** deja su cabecera propia y usa el mismo componente. **Perfil, Avisos y Ajustes** lo heredan desde `fc-page-frame` en móvil. Se retiran las reglas móviles de `identity-header` y `app-header--brand` que quedaron sin uso.
 - **Títulos principales:** en móvil comparten Barlow Condensed itálica, peso 700, `clamp(2rem, 8.5vw, 2.6rem)`, línea 0.95 y tracking compacto. Web mantiene su escala y composición.
 - **Avisos:** en móvil, Actualizar ocupa su propia fila y Marcar todas / Eliminar leídas comparten una cuadrícula de dos columnas, con objetivos de 44px. La variante se activa por plataforma, no por ancho, para preservar Web. Se reutilizan `ion-button`, `ion-segment`, `ion-item` y los tokens Arena Elite; sin estilos de color ni dependencias nuevas.
 
 ## Verificación
 
-- Nueva suite móvil `r2-mobile-headers.spec.ts`: 4/4 (dos temas × 320/390) comparando las tres pantallas. Altura de cabecera, caja del logo, tamaño y familia de la marca, sombra, posición y tamaño del botón de tema y escala del título coinciden; las acciones de Avisos se distribuyen en cuadrícula con la primera fila completa y dos columnas iguales.
+- Nueva suite móvil `r2-mobile-headers.spec.ts`: 4/4 (dos temas × 320/390) comparando las tres pantallas. Altura de cabecera, caja del logo (~136px de contenedor), tamaño y familia de la marca, sombra, posición y tamaño del botón de tema y escala del título coinciden; las acciones de Avisos se distribuyen en cuadrícula con la primera fila completa y dos columnas iguales. Se comprueba además que una cabecera con «Volver» no desborda.
 - Regresiones focalizadas en móvil: notificaciones funcionales 4/4, cabecera y navegación accesibles 2/2, ARENA-ELITE 8/8.
 - Web sin cambios de resultado: R2 Web 8/8, reflow de notificaciones 8/8, cabecera y navegación 2/2.
 - Lint, builds Web y móvil, sincronizaciones de diseño/identidad/notificaciones/torneos y auditorías correctos. Se mantienen los avisos de presupuesto preexistentes.
