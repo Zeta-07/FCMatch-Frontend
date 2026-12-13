@@ -49,22 +49,7 @@ import { Notifications } from '../../core/notifications/notifications';
     RouterLinkActive,
   ],
   template: ` @if (platform === 'mobile') {
-      <fc-brand-header>
-        @if (back()) {
-          @if (historyBack()) {
-            <ion-back-button
-              header-start
-              [defaultHref]="back()"
-              text=""
-              [icon]="backIcon"
-              aria-label="Volver"
-            />
-          } @else if (back()) {
-            <ion-button header-start [routerLink]="backTree()" aria-label="Volver" fill="clear"
-              ><ion-icon slot="icon-only" [icon]="backIcon" aria-hidden="true"
-            /></ion-button>
-          }
-        }
+      <fc-brand-header [back]="back()" [historyBack]="historyBack()">
         @if (publicView() && !session.authenticated()) {
           <ng-container ngProjectAs="[header-end]">
             <ion-button

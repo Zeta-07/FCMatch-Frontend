@@ -110,20 +110,21 @@ test.describe('R2 móvil: cabeceras y avisos', () => {
           await page.goto(path);
           await expect(page.locator(selector)).toHaveCount(1);
           await page.waitForTimeout(250);
-          const header = page.locator('fc-brand-header ion-header').first();
-          const brand = page.locator('fc-brand-header .brand-name').first();
-          const toggle = page
+          const root = page.locator(selector);
+          const header = root.locator('fc-brand-header ion-header').first();
+          const brand = root.locator('fc-brand-header .brand-name').first();
+          const toggle = root
             .locator('fc-brand-header fc-theme-toggle')
             .first()
             .getByRole('button');
-          const title = page.locator('.page-title, main h1').first();
+          const title = root.locator('.page-title, main h1').first();
           const headerBox = (await header.boundingBox())!;
-          const logoBox = (await page
+          const logoBox = (await root
             .locator('fc-brand-header fc-brand-logo')
             .first()
             .boundingBox())!;
           const nameBox = (await brand.boundingBox())!;
-          const brandBox = (await page
+          const brandBox = (await root
             .locator('fc-brand-header .brand-title')
             .first()
             .boundingBox())!;
@@ -201,13 +202,21 @@ test.describe('R2 móvil: cabeceras y avisos', () => {
           expect(current.title.style).toBe('italic');
           expect(Math.abs(current.title.size - base!.title.size)).toBeLessThanOrEqual(0.6);
         }
-        // Con «Volver» el ancho es más ajustado: la marca no debe desbordar.
+        // Con «Volver» el ancho es más ajustado: la marca no debe desbordar y
+        // el control debe navegar realmente de vuelta a Perfil.
         await page.goto('/editar-perfil');
         await expect(page.locator('app-account-form-page:visible')).toHaveCount(1);
-        const detailHeader = page.locator('fc-brand-header ion-header').first();
+        const detailHeader = page
+          .locator('app-account-form-page:visible fc-brand-header ion-header')
+          .first();
         expect(
           await detailHeader.evaluate((element) => element.scrollWidth <= element.clientWidth + 1),
         ).toBe(true);
+        const editBack = detailHeader.getByRole('link', { name: 'Volver', exact: true });
+        await expect(editBack).toBeVisible();
+        await editBack.click();
+        await expect(page).toHaveURL(/\/perfil$/);
+        await expect(page.locator('app-profile-page:visible')).toHaveCount(1);
         await page.screenshot({
           path: `../.local/r2m-review/${theme}-${width}-editar.png`,
         });

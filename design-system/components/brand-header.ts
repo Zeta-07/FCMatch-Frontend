@@ -1,22 +1,47 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { IonBackButton } from '@ionic/angular/ion-back-button';
+import { IonButton } from '@ionic/angular/ion-button';
 import { IonButtons } from '@ionic/angular/ion-buttons';
 import { IonHeader } from '@ionic/angular/ion-header';
+import { IonIcon } from '@ionic/angular/ion-icon';
 import { IonToolbar } from '@ionic/angular/ion-toolbar';
+import { arrowBackOutline } from 'ionicons/icons';
 import { BrandLogo } from './brand-logo';
 import { ThemeToggle } from './theme-toggle';
 
 /**
- * Cabecera principal de la app móvil. Reúne marca, acciones y tema con la
- * misma altura y alineación en Torneos, Perfil y Avisos. Admite contenido
- * proyectado para volver o para acciones públicas, sin duplicar estilos.
+ * Cabecera principal de la app móvil. Reúne marca, acciones, tema y el control
+ * de vuelta con la misma altura y alineación en Torneos, Perfil y Avisos.
  */
 @Component({
   selector: 'fc-brand-header',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonHeader, IonToolbar, IonButtons, BrandLogo, ThemeToggle],
+  imports: [
+    IonHeader,
+    IonToolbar,
+    IonButtons,
+    IonBackButton,
+    IonButton,
+    IonIcon,
+    RouterLink,
+    BrandLogo,
+    ThemeToggle,
+  ],
   template: `<ion-header class="brand-header">
     <ion-toolbar>
-      <ion-buttons slot="start"><ng-content select="[header-start]" /></ion-buttons>
+      <ion-buttons slot="start">
+        @if (back()) {
+          @if (historyBack()) {
+            <ion-back-button [defaultHref]="back()" text="" [icon]="backIcon" aria-label="Volver" />
+          } @else {
+            <ion-button [routerLink]="backTree()" fill="clear" aria-label="Volver"
+              ><ion-icon slot="icon-only" [icon]="backIcon" aria-hidden="true"
+            /></ion-button>
+          }
+        }
+        <ng-content select="[header-start]" />
+      </ion-buttons>
       <span class="brand-title">
         <fc-brand-logo />
         <span class="brand-name" aria-hidden="true">FCMatch</span>
@@ -58,4 +83,13 @@ import { ThemeToggle } from './theme-toggle';
     }
   `,
 })
-export class BrandHeader {}
+export class BrandHeader {
+  readonly back = input('');
+  readonly historyBack = input(false);
+  readonly backIcon = arrowBackOutline;
+  private readonly router = inject(Router);
+  readonly backTree = computed(() => {
+    const target = this.back();
+    return target ? this.router.parseUrl(target) : null;
+  });
+}

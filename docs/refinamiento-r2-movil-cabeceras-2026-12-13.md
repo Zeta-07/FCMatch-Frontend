@@ -17,6 +17,12 @@ Corrección de las inconsistencias observadas en móvil entre Torneos, Perfil y 
 - Lint, builds Web y móvil, sincronizaciones de diseño/identidad/notificaciones/torneos y auditorías correctos. Se mantienen los avisos de presupuesto preexistentes.
 - Capturas comparativas en `.local/r2m-review/` (320/390, claro/oscuro, tres pantallas). Revisadas: misma cabecera y mismo tratamiento tipográfico; Avisos con acciones ordenadas.
 
+## Corrección posterior — vuelta desde perfiles públicos (13/12/2026)
+
+- **Causa raíz.** El control «Volver» se pasaba a `fc-brand-header` como contenido proyectado dentro de bloques `@if`. Angular no materializaba ese nodo condicional en el slot, así que el perfil público se abría sin botón de retorno. No era un fallo de la navegación de Ionic ni de las rutas: los destinos de retorno (Búsqueda con su estado y Jugadores con `?ver=jugadores`) seguían calculándose.
+- **Corrección.** La cabecera compartida recibe `back` y `historyBack` y dibuja el control internamente: `ion-back-button` cuando debe volver por historial y `ion-button` con `routerLink` para destinos fijos. Las acciones públicas continúan proyectadas con `ngProjectAs`. Se reutilizan los mecanismos existentes de `PageFrame`, `SearchReturn` y `TournamentProfileReturn`; no cambia el diseño ni Web.
+- **Pruebas de regresión.** Ejecutan ida y vuelta reales: Búsqueda → perfil → volver conservando consulta, páginas y desplazamiento; Jugadores → perfil → volver al torneo en `?ver=jugadores`; Editar perfil → volver a Perfil; Partido → volver al torneo en `?ver=partidos`. Todas en ambos temas. La cabecera con «Volver» se comprueba además sin desbordamiento.
+
 ## Límites
 
 Cambios exclusivamente visuales en el cliente móvil; sin Backend, datos, permisos ni lógica. No sustituye validación nativa Android/iOS ni certificación WCAG global. La aserción histórica de la pestaña «Buscar» en la suite móvil de notificaciones sigue pendiente de R4 y no se ha modificado.

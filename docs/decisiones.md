@@ -403,11 +403,12 @@ El propietario autorizó publicar y cerrar técnicamente las fases 5, 6 y 7 en W
 
 ## R2 móvil — cabeceras principales (13/12/2026)
 
-- `fc-brand-header` es la única cabecera principal móvil: logo por tema con contenedor de 8.5rem y compensación CSS de los 864px transparentes laterales del PNG (la cresta ≈51×56 px queda pegada al inicio del bloque y a 8px del nombre), nombre FCMatch, altura 4.75rem, borde inferior sin sombra, tema a la derecha y contenido proyectado para volver o acciones públicas. Torneos deja su cabecera propia y PageFrame la usa en móvil; Web conserva su shell.
+- `fc-brand-header` es la única cabecera principal móvil: logo por tema con contenedor de 8.5rem y compensación CSS de los 864px transparentes laterales del PNG (la cresta ≈51×56 px queda pegada al inicio del bloque y a 8px del nombre), nombre FCMatch, altura 4.75rem, borde inferior sin sombra, tema a la derecha y vuelta mediante entradas `back`/`historyBack`. Torneos deja su cabecera propia y PageFrame la usa en móvil; Web conserva su shell.
 - Los títulos principales móviles comparten Barlow Condensed itálica con la escala de `.page-title`; Web mantiene su escala. Es presentación: no cambia jerarquía, rutas ni permisos.
 - En Avisos móvil, Actualizar ocupa su fila y las dos acciones de lectura se reparten en dos columnas; Web no cambia. La variante se activa con la plataforma del cliente, no por ancho, para no alterar Web.
 - Se eliminan estilos móviles sin uso (`identity-header`, `app-header--brand`) y se reutilizan componentes y tokens existentes. Informe: `docs/refinamiento-r2-movil-cabeceras-2026-12-13.md`.
 - Verificación focalizada: cabeceras comparadas por altura, logo, marca, sombra, tema y título en 320/390 y ambos temas; acciones medidas; regresiones de notificaciones, cabecera y Arena Elite en móvil; R2 Web y notificaciones Web sin cambios.
+- Regresión de vuelta corregida (13/12/2026): el botón «Volver» se proyectaba a través de bloques `@if` hacia la cabecera y Angular no lo renderizaba, de modo que el perfil público abierto desde Búsqueda o Jugadores quedaba sin retorno. `fc-brand-header` recibe ahora `back`/`historyBack` y dibuja el control internamente con `ion-back-button` (historial) o `ion-button`+`routerLink` (destino fijo); las acciones públicas siguen proyectadas con `ngProjectAs`. Las pruebas ejecutan ida y vuelta reales desde Búsqueda (conservando consulta, páginas y scroll), desde Jugadores (origen con `?ver=jugadores`), desde Editar perfil y desde Partido, en ambos temas.
 
 ## R2 — cabecera Web y notificaciones (12/12/2026)
 
