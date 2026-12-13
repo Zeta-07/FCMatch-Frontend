@@ -122,6 +122,18 @@ test.describe('R2 móvil: cabeceras y avisos', () => {
             .locator('fc-brand-header fc-brand-logo')
             .first()
             .boundingBox())!;
+          const nameBox = (await brand.boundingBox())!;
+          const brandBox = (await page
+            .locator('fc-brand-header .brand-title')
+            .first()
+            .boundingBox())!;
+          // La cresta visible empieza tras 864/2752 del lienzo; debe quedar
+          // pegada al inicio del bloque de marca y a ~8px del nombre.
+          const crestLeft = logoBox.x + (logoBox.width * 864) / 2752;
+          const crestRight = logoBox.x + (logoBox.width * (864 + 1024)) / 2752;
+          expect(Math.abs(crestLeft - brandBox.x)).toBeLessThanOrEqual(1.5);
+          expect(nameBox.x - crestRight).toBeGreaterThanOrEqual(6);
+          expect(nameBox.x - crestRight).toBeLessThanOrEqual(10);
           const toggleBox = (await toggle.boundingBox())!;
           await expect(toggle).toHaveAccessibleName(/Activar tema (claro|oscuro)/);
           metrics.push({

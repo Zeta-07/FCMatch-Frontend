@@ -64,8 +64,11 @@
 .brand-header fc-brand-logo {
   display: block;
   width: 8.5rem;
-  min-width: 2rem;
-  flex-shrink: 1;
+  /* El PNG mide 2752 de ancho y la cresta visible ~1024, centrada: 864px
+     transparentes por lado. Se descuentan del espacio ocupado para que la
+     cresta quede junto al nombre sin tocar el archivo ni su tamaño visible. */
+  margin-inline: -2.66875rem;
+  flex: none;
 }
 
 .brand-header .brand-mark {
