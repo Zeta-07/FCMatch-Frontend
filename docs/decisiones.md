@@ -401,6 +401,14 @@ El propietario autorizó publicar y cerrar técnicamente las fases 5, 6 y 7 en W
 - Se reutilizan los distribuidores existentes móvil→Web para torneos y Web→móvil para identidad. No se cambian temas, logos, API ni Backend. Las actualizaciones disponibles se documentan, no se mezclan con R1 ni con cambios nativos excluidos.
 - Informe y resultados: `docs/refinamiento-r1-2026-12-11.md`. Sin R2–R4 ni publicación; commit exclusivamente local. La publicación queda pendiente de autorización.
 
+## R2 — cabecera Web y notificaciones (12/12/2026)
+
+- Cabecera Web: altura principal 4.75rem y detalle 4rem; logo proporcional. Por debajo de 40rem la navegación pasa a iconos con etiqueta accesible y `aria-current`, sin cambiar destinos; marca y acciones comparten fila. Se conservan 44px y los tokens del tema.
+- Notificaciones: un único título visible y enfocable; acciones Actualizar/Marcar todas/Eliminar agrupadas en una barra compacta; filas más densas y sin botones apilados a ancho completo en pantallas estrechas. Se mantiene el contrato de notificaciones y el aviso de bajas de R1.1.
+- Escritorio: acciones principales contenidas (24rem en contenido, 26rem en pie) sin romper `expand="block"` de Ionic.
+- Se reutilizan componentes y variables oficiales de Ionic/Angular y los tokens compartidos; sin dependencias ni colores nuevos. Informe: `docs/refinamiento-r2-cabecera-notificaciones-2026-12-12.md`.
+- Verificación Web 8/8 de la nueva matriz, más regresiones focalizadas de notificaciones, cabecera y Arena Elite. En móvil, la suite de reflow conserva una aserción previa a una pestaña Buscar ya inexistente; no se atribuye a R2 ni se modifica en esta ronda.
+
 ## Complemento R1 — notificaciones de bajas (12/12/2026)
 
 - Autorización expresa: nuevas retiradas voluntarias no avisan al propio actor; se mantienen auditoría, avisos a otros afectados y notificaciones históricas. Precisión añadida al DERCAS de los tres repositorios y al original del workspace; no reconciliación documental general de R2–R4.

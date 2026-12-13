@@ -1220,6 +1220,16 @@ test('aviso de expulsión: muestra el torneo, el motivo real y abre el torneo', 
   await expect(page).toHaveURL(new RegExp(`/torneos/${uuid(900)}`));
 });
 
+test('R2: la acción principal del partido no ocupa todo el escritorio', async ({ page }) => {
+  await stub(page, { account: 2 });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openMatch(page, uuid(501));
+  const primary = page.locator('.action-footer .action').first();
+  await expect(primary).toBeVisible();
+  expect((await primary.boundingBox())!.width).toBeLessThanOrEqual(420);
+  await expect(page.locator('.action-footer__buttons')).toHaveCSS('max-width', '416px');
+});
+
 test('error de consulta: no se presenta como error de guardado', async ({ page }) => {
   await stub(page);
   await page.route('**/api/v1/tournaments/bad-id', (route) =>

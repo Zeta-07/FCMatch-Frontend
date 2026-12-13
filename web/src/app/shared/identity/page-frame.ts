@@ -46,7 +46,7 @@ import { Notifications } from '../../core/notifications/notifications';
     RouterLink,
     RouterLinkActive,
   ],
-  template: ` <ion-header class="identity-header"
+  template: ` <ion-header class="identity-header" [class.detail]="!!back()"
       ><ion-toolbar>
         <div class="arena-header-row">
           @if (back()) {

@@ -55,29 +55,28 @@ import { RemovalNotice } from '../../shared/proto/removal-notice';
     <fc-page-frame>
       <div class="notifications-page">
         <header class="activity-heading">
-          <div>
-            <h1 class="arena-display">Tu actividad, al día.</h1>
+          <div class="activity-intro">
+            <h1 #pageHeading id="inbox-title" class="arena-display" tabindex="-1">
+              Tu actividad, al día.
+            </h1>
             <p>Consulta y organiza tus notificaciones de FCMatch.</p>
           </div>
-          <ion-button fill="outline" (click)="notifications.refresh()" [disabled]="pending()">
-            <ion-icon slot="start" [icon]="refreshIcon" aria-hidden="true" />
-            Actualizar
-          </ion-button>
+          <p class="unread-count" role="status" aria-atomic="true">
+            @if (notifications.countReady()) {
+              {{ notifications.unreadCount() }} sin leer en total
+            } @else {
+              Contador no disponible. Actualiza para volver a consultarlo.
+            }
+          </p>
         </header>
 
-        <section class="activity-inbox arena-panel" aria-labelledby="inbox-heading">
-          <div class="inbox-heading">
-            <div>
-              <h2 #inboxHeading id="inbox-heading" tabindex="-1">Notificaciones</h2>
-              <p class="unread-count" role="status" aria-atomic="true">
-                @if (notifications.countReady()) {
-                  {{ notifications.unreadCount() }} sin leer en total
-                } @else {
-                  Contador no disponible. Actualiza para volver a consultarlo.
-                }
-              </p>
-            </div>
-            <div class="inbox-actions">
+        <section class="activity-inbox arena-panel" aria-labelledby="inbox-title">
+          <div class="inbox-toolbar">
+            <div class="inbox-actions" role="group" aria-label="Acciones de la bandeja">
+              <ion-button fill="outline" (click)="notifications.refresh()" [disabled]="pending()">
+                <ion-icon slot="start" [icon]="refreshIcon" aria-hidden="true" />
+                Actualizar
+              </ion-button>
               <ion-button
                 fill="outline"
                 (click)="notifications.markAllRead()"
@@ -215,7 +214,7 @@ export class NotificationsPage extends AccessiblePage implements OnInit, OnDestr
   private readonly alerts = inject(AlertController);
   private readonly store = inject(PrototypeStore);
   private readonly router = inject(Router);
-  private readonly inboxHeading = viewChild.required<ElementRef<HTMLElement>>('inboxHeading');
+  private readonly pageHeading = viewChild.required<ElementRef<HTMLElement>>('pageHeading');
   private readonly confirming = signal(false);
   readonly removalOpen = signal(false);
   readonly removalLoading = signal(false);
@@ -336,7 +335,7 @@ export class NotificationsPage extends AccessiblePage implements OnInit, OnDestr
     const revision = this.session.revision();
     await this.notifications.markRead(item);
     if (this.active && revision === this.session.revision()) {
-      this.inboxHeading().nativeElement.focus({ preventScroll: true });
+      this.pageHeading().nativeElement.focus({ preventScroll: true });
     }
   }
 
@@ -349,7 +348,7 @@ export class NotificationsPage extends AccessiblePage implements OnInit, OnDestr
       await this.openRemoval(item);
       return;
     }
-    this.inboxHeading().nativeElement.focus({ preventScroll: true });
+    this.pageHeading().nativeElement.focus({ preventScroll: true });
   }
 
   private async openRemoval(item: Notification): Promise<void> {
