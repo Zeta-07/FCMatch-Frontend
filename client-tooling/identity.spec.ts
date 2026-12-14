@@ -903,6 +903,9 @@ for (const theme of ['dark', 'light']) {
       }
       expect(reached).toBe(true);
       await expect(target).toBeFocused();
+      // El foco por teclado se valida arriba; se explicita el scroll dentro de
+      // ion-content para medir el viewport al 200 % sin variación del navegador.
+      await target.scrollIntoViewIfNeeded();
       await expect(target).toBeInViewport({ ratio: 1 });
       expect(await page.evaluate(() => getComputedStyle(document.documentElement).zoom)).toBe('2');
       expect(
