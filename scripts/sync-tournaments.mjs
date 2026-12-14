@@ -79,6 +79,7 @@ for (const app of ['web', 'mobile']) {
     'r1-tournament-checks.ts',
     'r1-removal-checks.ts',
     'r3-match-filter-checks.ts',
+    'r4-lazy-ui-checks.ts',
   ]) {
     const source = resolve(root, 'client-tooling', file);
     const destination = resolve(root, app, 'e2e', file);

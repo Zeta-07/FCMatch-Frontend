@@ -1,1 +1,6 @@
-<ion-app><ion-router-outlet /><fc-confirm-dialog /></ion-app>
+<ion-app>
+  <ion-router-outlet />
+  @defer (when ui.dialog()) {
+    <fc-confirm-dialog />
+  }
+</ion-app>

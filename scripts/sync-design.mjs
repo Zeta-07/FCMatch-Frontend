@@ -11,10 +11,7 @@ const targets =
   targetIndex >= 0
     ? [resolve(args[targetIndex + 1])]
     : [resolve(root, 'web'), resolve(root, 'mobile')];
-const requiredFontDependencies = [
-  '@fontsource-variable/manrope',
-  '@fontsource/barlow-condensed',
-];
+const requiredFontDependencies = ['@fontsource-variable/manrope', '@fontsource/barlow-condensed'];
 const requiredFontStyles = [
   'node_modules/@fontsource-variable/manrope/wght.css',
   'node_modules/@fontsource/barlow-condensed/latin-500.css',

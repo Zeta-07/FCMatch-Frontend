@@ -2,6 +2,7 @@ import { test, expect, type Locator, type Page, type Route } from '@playwright/t
 import { registerR1Checks } from './r1-tournament-checks';
 import { registerR1RemovalChecks } from './r1-removal-checks';
 import { registerR3MatchFilterChecks } from './r3-match-filter-checks';
+import { registerR4LazyUiChecks } from './r4-lazy-ui-checks';
 import type {
   Bracket,
   GroupStageView,
@@ -668,6 +669,7 @@ const segment = (target: Page | Locator, label: string) =>
 registerR1Checks({ stub, openTournament, segment, uuid });
 registerR1RemovalChecks({ stub, uuid });
 registerR3MatchFilterChecks({ stub, openTournament, segment, uuid, match });
+registerR4LazyUiChecks({ stub, uuid });
 
 async function openMatch(page: Page, id: string) {
   await page.goto(`/partidos/${id}`);
