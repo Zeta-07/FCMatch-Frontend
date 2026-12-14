@@ -396,9 +396,15 @@ test.describe('Fase 2: notificaciones, contrato interceptado explícitamente', (
         expect(bellBox!.width).toBeGreaterThanOrEqual(44);
         expect(bellBox!.height).toBeGreaterThanOrEqual(44);
         if (mobile) {
-          for (const tab of ['perfil', 'ajustes'])
-            await expect(page.locator(`ion-tab-button[tab="${tab}"]:visible`)).toBeVisible();
-          await expect(page.locator('ion-tab-button[tab="buscar"]:visible')).toHaveCount(0);
+          await expect(page.locator('ion-tab-bar ion-tab-button:visible')).toHaveCount(4);
+          for (const tab of ['torneos', 'notificaciones', 'perfil', 'ajustes']) {
+            const control = page.locator(`ion-tab-button[tab="${tab}"]:visible`);
+            await expect(control).toBeVisible();
+            await expect(control).toHaveAttribute('href', `/${tab}`);
+            const bounds = await control.boundingBox();
+            expect(bounds!.width).toBeGreaterThanOrEqual(44);
+            expect(bounds!.height).toBeGreaterThanOrEqual(44);
+          }
         }
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
           true,
@@ -448,6 +454,18 @@ test.describe('Fase 2: notificaciones, contrato interceptado explícitamente', (
           .poll(() => state.calls.filter((call) => call.path === '/api/v1/notifications').length)
           .toBe(before + 1);
         await expect(rows(page)).toHaveCount(2);
+        if (mobile) {
+          // Buscar sigue siendo una ruta funcional, no una quinta pestaña.
+          await page.goto('/buscar');
+          await expect(page.locator('app-search-page:visible')).toBeVisible();
+          await expect(
+            page.getByRole('searchbox', { name: 'Usuario o ID público', exact: true }),
+          ).toBeVisible();
+          await page.goBack();
+          await expect(page).toHaveURL(/\/notificaciones$/);
+          await expect(rows(page)).toHaveCount(2);
+          await expect(bell).toHaveAttribute('aria-label', 'Notificaciones, 37 no leídas');
+        }
         expect(errors).toEqual([]);
       });
     }

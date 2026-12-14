@@ -2411,7 +2411,7 @@ ion-tab-button.tab-selected {
 
 .modal-footer {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
   gap: 0.5rem;
   padding: 0.7rem 1.125rem calc(0.7rem + var(--ion-safe-area-bottom, 0px));
   border-top: 1px solid var(--border-subtle);
@@ -2420,6 +2420,28 @@ ion-tab-button.tab-selected {
 
 .modal-footer ion-button {
   margin: 0;
+}
+
+/* El pie también puede desplazarse si el texto ampliado ocupa la ventana. */
+.modal-footer,
+.expulsion-footer,
+.removal-notice-footer {
+  max-height: 50dvh;
+  overflow-y: auto;
+  scroll-padding-block: 0.5rem;
+}
+
+.modal-footer ion-button,
+.expulsion-footer ion-button,
+.removal-notice-footer ion-button {
+  height: auto;
+  white-space: normal;
+  min-width: 0;
+  scroll-margin-block: 0.5rem;
+  --padding-top: 0.65rem;
+  --padding-bottom: 0.65rem;
+  --padding-start: 0.5rem;
+  --padding-end: 0.5rem;
 }
 
 .me-tag {
@@ -2467,10 +2489,72 @@ ion-tab-button.tab-selected {
   --border-radius: 1.2rem;
 }
 
-.expulsion-modal,
-.removal-notice-modal {
+.match-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-block: 0.75rem;
+}
+
+.match-filter-count {
+  margin-inline-start: 0.5rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+
+// Six standard Ionic option rows plus list padding; Ionic owns overflow/focus.
+ion-popover.match-filter-options {
+  --max-height: min(19rem, calc(100dvh - 2rem));
+}
+
+.match-filters-modal {
+  --width: min(calc(100% - 2rem), 28rem);
+  --height: auto;
+  --max-height: calc(100% - 2rem);
+  --border-radius: var(--arena-radius-panel);
+  --background: var(--bg-elevated);
+  --box-shadow: var(--arena-shadow);
+}
+
+.match-filters-panel {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.match-filters-panel h2,
+.match-filters-panel p {
+  margin: 0;
+}
+
+.match-filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.match-filter-actions ion-button {
+  min-height: 44px;
+  margin: 0;
+}
+
+.expulsion-modal {
   --width: min(100%, 460px);
   --height: min(100%, 34rem);
+  --border-radius: 1.2rem;
+  --background: var(--bg-primary);
+  --box-shadow: var(--arena-shadow);
+}
+
+.removal-notice-modal {
+  --width: min(calc(100% - 2rem), 460px);
+  --height: auto;
+  --max-height: calc(100% - 2rem);
   --border-radius: 1.2rem;
   --background: var(--bg-primary);
   --box-shadow: var(--arena-shadow);
@@ -2539,6 +2623,7 @@ ion-tab-button.tab-selected {
 .confirm-modal {
   --width: min(calc(100% - 2rem), 26rem);
   --height: auto;
+  --max-height: calc(100% - 2rem);
   --border-radius: 1.35rem;
   --background: var(--bg-elevated);
   --box-shadow: var(--arena-shadow);
@@ -2551,6 +2636,10 @@ ion-tab-button.tab-selected {
   gap: 0.75rem;
   padding: 1.5rem 1.25rem 1.15rem;
   text-align: center;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
 }
 
 .confirm-panel__icon {
@@ -2653,7 +2742,7 @@ ion-tab-button.tab-selected {
 
 .confirm-panel__actions {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
   gap: 0.5rem;
   width: 100%;
   margin-top: 0.35rem;
@@ -2662,6 +2751,13 @@ ion-tab-button.tab-selected {
 .confirm-panel__actions ion-button {
   margin: 0;
   font-size: 0.82rem;
+  height: auto;
+  white-space: normal;
+  min-width: 0;
+  --padding-top: 0.65rem;
+  --padding-bottom: 0.65rem;
+  --padding-start: 0.5rem;
+  --padding-end: 0.5rem;
 }
 
 @media (max-width: 700px) {
@@ -2720,6 +2816,17 @@ ion-tab-button.tab-selected {
 .player-row__role {
   color: var(--arena-action);
   font-weight: 650;
+}
+
+.player-row--organizer .player-row__name,
+.player-row--organizer .player-flag {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.player-row--organizer .player-row__meta {
+  flex-wrap: wrap;
+  white-space: normal;
 }
 
 .player-row__action {
@@ -3468,7 +3575,8 @@ ion-tab-button.tab-selected {
 }
 
 .group-edit__player {
-  min-height: 40px;
+  min-height: 44px;
+  min-width: 44px;
   padding: 0.3rem 0.6rem;
   border: 1px solid var(--border-subtle);
   border-radius: 0.7rem;
@@ -3485,15 +3593,6 @@ ion-tab-button.tab-selected {
 }
 
 /* Ajustes de la segunda revisión del Bloque B1. */
-.app-header--brand .app-toolbar {
-  --min-height: 68px;
-}
-
-.app-header--brand .brand-logo {
-  height: 56px;
-  max-width: 12rem;
-}
-
 ion-button.page-create {
   flex: none;
   min-height: 44px;

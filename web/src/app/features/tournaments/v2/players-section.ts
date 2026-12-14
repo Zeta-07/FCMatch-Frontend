@@ -23,7 +23,7 @@ import {
 import { Player, PrototypeRole } from '../../../core/proto/models';
 import type { TournamentVM } from '../../../core/tournaments/tournaments-store';
 import { PrototypeStore } from '../../../core/tournaments/tournaments-store';
-import { playerFlag, playerFlagTone } from '../../../core/proto/selectors';
+import { playerById, playerFlag, playerFlagTone } from '../../../core/proto/selectors';
 import { UiService } from '../../../core/proto/ui';
 import { TournamentProfileReturn } from '../../../shared/identity/search-return';
 import { Avatar } from '../../../shared/proto/avatar';
@@ -37,7 +37,10 @@ import { Pager } from '../../../shared/proto/pager';
   template: `
     <ul class="player-list">
       @for (member of visible(); track member.id) {
-        <li class="player-row">
+        <li
+          class="player-row"
+          [class.player-row--organizer]="member.id === tournament().organizerId"
+        >
           <fc-avatar [player]="member" size="md" />
           <div class="player-row__body">
             <span class="player-row__name">
@@ -127,9 +130,14 @@ export class PlayersSection implements OnInit {
   readonly sorted = computed(() => {
     const t = this.tournament();
     const list = t.roster.length ? t.roster : t.participants;
+    // Solo presentación: no añadir al organizador sin inscripción al conjunto
+    // competitivo ni al cupo. Su identidad ya procede del Backend.
+    const organizer = playerById(t, t.organizerId);
+    const rows =
+      organizer && !list.some((p) => p.id === organizer.id) ? [organizer, ...list] : list;
     const weight = (p: Player) =>
       p.id === t.organizerId ? 0 : t.collaboratorIds.includes(p.id) ? 1 : 2;
-    return [...list].sort((a, b) => weight(a) - weight(b));
+    return [...rows].sort((a, b) => weight(a) - weight(b));
   });
 
   readonly visible = computed(() => {
@@ -165,10 +173,15 @@ export class PlayersSection implements OnInit {
   }
 
   flag(member: Player): string {
+    if (member.id === this.tournament().organizerId) {
+      if (member.participationStatus === 'none') return 'No participa como jugador';
+      if (this.isActive(member)) return 'Jugador activo';
+    }
     return playerFlag(this.tournament(), member.id);
   }
 
   flagTone(member: Player): string {
+    if (member.participationStatus === 'none') return 'locked';
     return playerFlagTone(this.tournament(), member.id);
   }
 
@@ -247,8 +260,6 @@ export class PlayersSection implements OnInit {
         'fcmatch:players-return',
         JSON.stringify({ id: this.tournament().id, page: this.page() }),
       );
-      const scroll = sessionStorage.getItem('fcmatch:tournament-scroll');
-      sessionStorage.setItem('fcmatch:restore-scroll', scroll ?? '0');
     } catch {
       /* almacenamiento no disponible */
     }

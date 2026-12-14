@@ -1,5 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
-import { ToastController } from '@ionic/angular/toast-controller';
+import { Injectable, Injector, inject, signal } from '@angular/core';
 
 export type ConfirmTone = 'primary' | 'success' | 'warning' | 'danger';
 
@@ -16,13 +15,14 @@ export interface ConfirmOptions {
 
 @Injectable({ providedIn: 'root' })
 export class UiService {
-  private readonly toastController = inject(ToastController);
+  private readonly injector = inject(Injector);
   private resolver: ((value: boolean) => void) | null = null;
 
   readonly dialog = signal<ConfirmOptions | null>(null);
 
   async notify(message: string, color: 'success' | 'danger' | 'medium' = 'medium'): Promise<void> {
-    const toast = await this.toastController.create({
+    const { ToastController } = await import('@ionic/angular/toast-controller');
+    const toast = await this.injector.get(ToastController).create({
       message,
       duration: 2200,
       position: 'bottom',

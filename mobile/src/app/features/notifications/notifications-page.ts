@@ -26,13 +26,15 @@ import {
   notificationLabel,
 } from '../../core/notifications/notifications';
 import { Session } from '../../core/session/session';
-import type { Notification, TournamentRemovalDetail } from '../../core/api/types.gen';
+import type { Notification, TournamentRemovalNotice } from '../../core/api/types.gen';
+import { HttpErrorResponse } from '@angular/common/http';
 import { PollingSession } from '../../core/sync/polling';
 import { PrototypeStore } from '../../core/tournaments/tournaments-store';
 import { AccessiblePage } from '../../shared/identity/accessible-page';
 import { Feedback } from '../../shared/identity/feedback';
 import { PageFrame } from '../../shared/identity/page-frame';
 import { RemovalNotice } from '../../shared/proto/removal-notice';
+import { CLIENT_PLATFORM } from '../../shared/identity/client-platform';
 
 @Component({
   selector: 'app-notifications-page',
@@ -52,31 +54,30 @@ import { RemovalNotice } from '../../shared/proto/removal-notice';
   styleUrl: './notifications-page.scss',
   template: `@if (visible()) {
     <fc-page-frame>
-      <div class="notifications-page">
+      <div class="notifications-page" [class.is-mobile]="platform === 'mobile'">
         <header class="activity-heading">
-          <div>
-            <h1 class="arena-display">Tu actividad, al día.</h1>
+          <div class="activity-intro">
+            <h1 #pageHeading id="inbox-title" class="arena-display" tabindex="-1">
+              Tu actividad, al día.
+            </h1>
             <p>Consulta y organiza tus notificaciones de FCMatch.</p>
           </div>
-          <ion-button fill="outline" (click)="notifications.refresh()" [disabled]="pending()">
-            <ion-icon slot="start" [icon]="refreshIcon" aria-hidden="true" />
-            Actualizar
-          </ion-button>
+          <p class="unread-count" role="status" aria-atomic="true">
+            @if (notifications.countReady()) {
+              {{ notifications.unreadCount() }} sin leer en total
+            } @else {
+              Contador no disponible. Actualiza para volver a consultarlo.
+            }
+          </p>
         </header>
 
-        <section class="activity-inbox arena-panel" aria-labelledby="inbox-heading">
-          <div class="inbox-heading">
-            <div>
-              <h2 #inboxHeading id="inbox-heading" tabindex="-1">Notificaciones</h2>
-              <p class="unread-count" role="status" aria-atomic="true">
-                @if (notifications.countReady()) {
-                  {{ notifications.unreadCount() }} sin leer en total
-                } @else {
-                  Contador no disponible. Actualiza para volver a consultarlo.
-                }
-              </p>
-            </div>
-            <div class="inbox-actions">
+        <section class="activity-inbox arena-panel" aria-labelledby="inbox-title">
+          <div class="inbox-toolbar">
+            <div class="inbox-actions" role="group" aria-label="Acciones de la bandeja">
+              <ion-button fill="outline" (click)="notifications.refresh()" [disabled]="pending()">
+                <ion-icon slot="start" [icon]="refreshIcon" aria-hidden="true" />
+                Actualizar
+              </ion-button>
               <ion-button
                 fill="outline"
                 (click)="notifications.markAllRead()"
@@ -192,6 +193,7 @@ import { RemovalNotice } from '../../shared/proto/removal-notice';
           [isOpen]="removalOpen()"
           [tournamentName]="removalTournamentName()"
           [detail]="removalDetail()"
+          [notificationType]="removalType()"
           [loading]="removalLoading()"
           [error]="removalError()"
           (dismissed)="closeRemoval()"
@@ -209,19 +211,22 @@ export class NotificationsPage extends AccessiblePage implements OnInit, OnDestr
   private readonly changeDetector = inject(ChangeDetectorRef);
   private dismissAlert: (() => Promise<boolean>) | undefined;
   private readonly session = inject(Session);
+  readonly platform = inject(CLIENT_PLATFORM);
   readonly notifications = inject(Notifications);
   private readonly alerts = inject(AlertController);
   private readonly store = inject(PrototypeStore);
   private readonly router = inject(Router);
-  private readonly inboxHeading = viewChild.required<ElementRef<HTMLElement>>('inboxHeading');
+  private readonly pageHeading = viewChild.required<ElementRef<HTMLElement>>('pageHeading');
   private readonly confirming = signal(false);
   readonly removalOpen = signal(false);
   readonly removalLoading = signal(false);
   readonly removalError = signal('');
-  readonly removalDetail = signal<TournamentRemovalDetail | null>(null);
+  readonly removalDetail = signal<TournamentRemovalNotice | null>(null);
+  readonly removalType = signal<Notification['type']>('participation_ended');
   readonly removalTournamentName = signal('');
   private readonly tournamentNames = signal<Record<string, string>>({});
   private removalTournamentId = '';
+  private removalRequest = 0;
   readonly refreshIcon = refreshOutline;
   readonly notificationIcon = notificationsOutline;
   readonly label = notificationLabel;
@@ -283,6 +288,7 @@ export class NotificationsPage extends AccessiblePage implements OnInit, OnDestr
 
   ionViewWillLeave() {
     this.active = false;
+    this.closeRemoval();
     this.visible.set(false);
     this.stopPolling();
     // Ionic detaches cached views from change detection. Remove private DOM
@@ -297,6 +303,8 @@ export class NotificationsPage extends AccessiblePage implements OnInit, OnDestr
   }
 
   ngOnDestroy() {
+    this.active = false;
+    this.closeRemoval();
     this.stopPolling();
   }
 
@@ -329,7 +337,7 @@ export class NotificationsPage extends AccessiblePage implements OnInit, OnDestr
     const revision = this.session.revision();
     await this.notifications.markRead(item);
     if (this.active && revision === this.session.revision()) {
-      this.inboxHeading().nativeElement.focus({ preventScroll: true });
+      this.pageHeading().nativeElement.focus({ preventScroll: true });
     }
   }
 
@@ -342,38 +350,67 @@ export class NotificationsPage extends AccessiblePage implements OnInit, OnDestr
       await this.openRemoval(item);
       return;
     }
-    this.inboxHeading().nativeElement.focus({ preventScroll: true });
+    this.pageHeading().nativeElement.focus({ preventScroll: true });
   }
 
   private async openRemoval(item: Notification): Promise<void> {
     if (item.target.kind !== 'tournament') return;
+    const request = ++this.removalRequest;
+    const revision = this.session.revision();
+    const current = () =>
+      this.active &&
+      this.removalOpen() &&
+      request === this.removalRequest &&
+      revision === this.session.revision();
     this.removalTournamentId = item.target.id;
+    this.removalType.set(item.type);
     this.removalOpen.set(true);
     this.removalLoading.set(true);
     this.removalError.set('');
     this.removalDetail.set(null);
     this.removalTournamentName.set(this.tournamentNames()[item.target.id] ?? '');
     try {
-      const detail = await this.store.removalDetail(item.target.id);
+      const detail = await this.store.removalNotice(item.target.id, item.id);
+      if (!current()) return;
       this.removalDetail.set(detail);
-      const name = await this.store.tournamentName(item.target.id);
-      if (name) this.removalTournamentName.set(name);
-    } catch {
-      if (item.type === 'participation_ended') {
+      const name = await this.store.tournamentName(item.target.id).catch(() => '');
+      if (current() && name) this.removalTournamentName.set(name);
+    } catch (error) {
+      if (!current()) return;
+      if (
+        item.type === 'participation_ended' &&
+        error instanceof HttpErrorResponse &&
+        error.status === 404
+      ) {
         this.closeRemoval();
         void this.router.navigate(['/torneos', item.target.id]);
         return;
       }
+      const status = error instanceof HttpErrorResponse ? error.status : -1;
       this.removalError.set(
-        'El motivo solo está disponible para el jugador afectado y la organización autorizada. Puedes abrir el torneo para consultar el estado.',
+        status === 0
+          ? 'No se pudo conectar. Comprueba tu conexión y vuelve a abrir el aviso.'
+          : status === 401
+            ? 'Tu sesión ha terminado. Inicia sesión de nuevo.'
+            : status === 403
+              ? 'No tienes permiso para consultar este aviso.'
+              : status === 404
+                ? 'Este aviso ya no está disponible o no puedes consultarlo.'
+                : status === 429
+                  ? 'Demasiadas solicitudes. Inténtalo más tarde.'
+                  : status >= 500
+                    ? 'El servidor no pudo consultar la baja. Inténtalo más tarde.'
+                    : 'No se pudo consultar la baja. Vuelve a abrir el aviso.',
       );
     } finally {
-      this.removalLoading.set(false);
+      if (current()) this.removalLoading.set(false);
     }
   }
 
   closeRemoval(): void {
+    this.removalRequest++;
     this.removalOpen.set(false);
+    this.removalLoading.set(false);
     this.removalDetail.set(null);
     this.removalError.set('');
     this.removalTournamentId = '';

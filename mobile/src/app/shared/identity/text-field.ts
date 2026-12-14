@@ -33,6 +33,18 @@ let nextField = 0;
     :host(.invalid) ion-input {
       --border-color: var(--status-danger);
     }
+    .password-toggle {
+      min-width: 44px;
+      min-height: 44px;
+      width: 44px;
+      height: 44px;
+      --padding-start: 0;
+      --padding-end: 0;
+    }
+    .password-toggle::part(native) {
+      min-width: 44px;
+      min-height: 44px;
+    }
     /* IonInput creates this light-DOM input outside Angular's emulated view.
        Scope the exception to this field and only Edge's reveal, not autofill. */
     :host ::ng-deep > ion-input input[type='password']::-ms-reveal {
@@ -70,6 +82,7 @@ let nextField = 0;
       @if (type() === 'password') {
         <ion-button
           slot="end"
+          class="password-toggle"
           fill="clear"
           type="button"
           (pointerdown)="preserveInputFocus($event)"

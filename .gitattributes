@@ -1,0 +1,17 @@
+# Keep Prettier-checked text stable on Windows and CI without changing binaries.
+*.ts text eol=lf
+*.mjs text eol=lf
+*.js text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.html text eol=lf
+*.scss text eol=lf
+.prettierrc text eol=lf
+
+# Generated contracts and dependency locks retain their reviewed bytes.
+**/package-lock.json !text !eol
+**/src/app/core/api/types.gen.ts !text !eol
+AGENTS.md !text !eol
+docs/DERCAS.md !text !eol

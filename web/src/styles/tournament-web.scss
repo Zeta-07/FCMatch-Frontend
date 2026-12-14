@@ -33,6 +33,16 @@
   padding-inline: 1.25rem;
 }
 
+/* Una acción principal no debe ocupar todo el escritorio. */
+.page-body--web ion-button[expand='block'] {
+  max-width: 24rem;
+}
+
+fc-page-frame.web-frame .action-footer__buttons {
+  max-width: 26rem;
+  margin-inline-start: auto;
+}
+
 .page-body--web .stat-strip {
   max-width: none;
 }
