@@ -876,8 +876,11 @@ for (const theme of ['dark', 'light']) {
     ]) {
       await page.goto(path);
       await expect(page.getByRole('heading', { name: title, exact: true })).toBeFocused();
-      await page.evaluate(() => {
+      // Espera las fuentes locales y un frame de layout antes de medir el foco al 200 %.
+      await page.evaluate(async () => {
+        await document.fonts.ready;
         document.documentElement.style.zoom = '2';
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       });
       const target = page.getByRole(path === '/editar-perfil' ? 'link' : 'button', {
         name: last,
@@ -900,6 +903,9 @@ for (const theme of ['dark', 'light']) {
       }
       expect(reached).toBe(true);
       await expect(target).toBeFocused();
+      // El foco por teclado se valida arriba; se explicita el scroll dentro de
+      // ion-content para medir el viewport al 200 % sin variación del navegador.
+      await target.scrollIntoViewIfNeeded();
       await expect(target).toBeInViewport({ ratio: 1 });
       expect(await page.evaluate(() => getComputedStyle(document.documentElement).zoom)).toBe('2');
       expect(

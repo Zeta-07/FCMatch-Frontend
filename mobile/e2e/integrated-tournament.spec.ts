@@ -1,4 +1,8 @@
 import { test, expect, type Locator, type Page, type Route } from '@playwright/test';
+import { registerR1Checks } from './r1-tournament-checks';
+import { registerR1RemovalChecks } from './r1-removal-checks';
+import { registerR3MatchFilterChecks } from './r3-match-filter-checks';
+import { registerR4LazyUiChecks } from './r4-lazy-ui-checks';
 import type {
   Bracket,
   GroupStageView,
@@ -398,7 +402,8 @@ async function stub(
       };
     })();
     state.calls.push({ method: request.method(), path, body });
-    const publicRead = path.includes('/spectate/') || path.includes('/join/');
+    const publicRead =
+      path.includes('/spectate/') || path.includes('/join/') || /\/users\/[^/]+$/.test(path);
     if (!publicRead) {
       expect(request.headers()['authorization']).toBeTruthy();
       if (request.method() !== 'GET')
@@ -660,6 +665,11 @@ async function openTournament(page: Page, id = uuid(900)) {
 
 const segment = (target: Page | Locator, label: string) =>
   target.locator('ion-segment-button').filter({ hasText: label });
+
+registerR1Checks({ stub, openTournament, segment, uuid });
+registerR1RemovalChecks({ stub, uuid });
+registerR3MatchFilterChecks({ stub, openTournament, segment, uuid, match });
+registerR4LazyUiChecks({ stub, uuid });
 
 async function openMatch(page: Page, id: string) {
   await page.goto(`/partidos/${id}`);
@@ -1129,7 +1139,7 @@ test('MATCH_BLOCKED: muestra el mensaje del Backend sin tratarlo como versión',
 
 test('aviso de baja histórico: etiqueta genérica y abre la vista del torneo', async ({ page }) => {
   await stub(page);
-  await page.route('**/api/v1/tournaments/*/removal', (route) =>
+  await page.route('**/api/v1/tournaments/*/removal-notices/*', (route) =>
     route.fulfill({
       status: 404,
       contentType: 'application/json',
@@ -1167,14 +1177,13 @@ test('aviso de baja histórico: etiqueta genérica y abre la vista del torneo', 
   await expect(page.locator('app-tournament-page:visible')).toHaveCount(1);
 });
 
-test('aviso de expulsión: muestra el torneo, el motivo real y abre como espectador', async ({
-  page,
-}) => {
+test('aviso de expulsión: muestra el torneo, el motivo real y abre el torneo', async ({ page }) => {
   await stub(page);
-  await page.route('**/api/v1/tournaments/*/removal', (route) =>
+  await page.route('**/api/v1/tournaments/*/removal-notices/*', (route) =>
     answer(route, {
       memberId: uuid(102),
       reason: 'expelled',
+      audience: 'self',
       explanation: 'Incumplimiento grave y reiterado de las normas del torneo.',
       createdAt: stamp,
     }),
@@ -1209,10 +1218,62 @@ test('aviso de expulsión: muestra el torneo, el motivo real y abre como especta
   await expect(
     modal.getByText('Incumplimiento grave y reiterado de las normas del torneo.'),
   ).toBeVisible();
-  await expect(modal.getByText(/Solo tú y la organización autorizada/)).toBeVisible();
-  await modal.getByRole('button', { name: 'Ver torneo como espectador' }).click();
+  await expect(
+    modal.getByText(/Solo el jugador afectado y la organización autorizada/),
+  ).toBeVisible();
+  await modal.getByRole('button', { name: 'Ver torneo', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/torneos/${uuid(900)}`));
 });
+
+for (const theme of ['dark', 'light'] as const)
+  test(`R2 regresión ${theme}: volver del perfil abierto desde Jugadores conserva el torneo`, async ({
+    page,
+  }) => {
+    await page.addInitScript((value) => localStorage.setItem('fcmatch-theme', value), theme);
+    await stub(page);
+    await openTournament(page);
+    await segment(page, 'Jugadores').click();
+    await page.getByRole('button', { name: 'Acciones para Jugador 2', exact: true }).click();
+    await page.getByRole('button', { name: 'Ver perfil', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/usuarios/${uuid(2)}$`));
+    const back = page
+      .locator('app-profile-page ion-header')
+      .getByRole('button', { name: 'Volver', exact: true });
+    await expect(back).toBeVisible();
+    await back.click();
+    await expect(page).toHaveURL(new RegExp(`/torneos/${uuid(900)}\\?ver=jugadores$`));
+    await expect(page.locator('fc-players-section:visible')).toHaveCount(1);
+  });
+
+for (const theme of ['dark', 'light'] as const)
+  test(`R2 regresión ${theme}: volver del torneo y del partido conserva el destino`, async ({
+    page,
+  }) => {
+    await page.addInitScript((value) => localStorage.setItem('fcmatch-theme', value), theme);
+    await stub(page);
+    await openTournament(page);
+    const tournamentBack = page
+      .locator('app-tournament-page ion-header')
+      .getByRole('button', { name: 'Volver a torneos', exact: true });
+    await expect(tournamentBack).toBeVisible();
+    await tournamentBack.click();
+    await expect(page).toHaveURL(/\/torneos$/);
+    await page.getByRole('button', { name: 'Abrir Liga sintética', exact: true }).first().click();
+    await page.waitForURL(new RegExp('/torneos/[0-9a-f-]+$'));
+    const origin = new URL(page.url()).pathname;
+    await expect(page.locator('app-tournament-page:visible')).toHaveCount(1);
+    await segment(page, 'Partidos').click();
+    const row = page.locator('fc-matches-section .match-row').first();
+    await expect(row).toBeVisible();
+    await row.click();
+    await expect(page).toHaveURL(new RegExp('/partidos/'));
+    const matchBack = page
+      .locator('app-match-detail-page ion-header')
+      .getByRole('button', { name: 'Volver al torneo', exact: true });
+    await expect(matchBack).toBeVisible();
+    await matchBack.click();
+    await expect(page).toHaveURL(new RegExp(`${origin.replaceAll('/', '\\/')}\\?ver=partidos$`));
+  });
 
 test('listado: crear junto al título, logo ampliado y sin botón en la cabecera', async ({
   page,
@@ -1221,9 +1282,13 @@ test('listado: crear junto al título, logo ampliado y sin botón en la cabecera
   await page.goto('/torneos');
   await expect(page.getByRole('button', { name: '+ Crear torneo' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Unirse por código' })).toBeVisible();
-  await expect(page.locator('.app-header ion-button[aria-label="Crear torneo"]')).toHaveCount(0);
-  const height = await page
-    .locator('.app-header .brand-logo')
+  await expect(page.locator('.app-header')).toHaveCount(0);
+  const header = page.locator('fc-brand-header');
+  await expect(header).toBeVisible();
+  await expect(header.getByText('FCMatch', { exact: true })).toBeVisible();
+  await expect(header.locator('ion-button[aria-label="Crear torneo"]')).toHaveCount(0);
+  const height = await header
+    .locator('.brand-mark:visible')
     .last()
     .evaluate((element) => Number.parseFloat(getComputedStyle(element).height));
   expect(height).toBeGreaterThan(42);

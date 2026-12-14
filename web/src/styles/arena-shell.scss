@@ -12,7 +12,7 @@ fc-page-frame {
 
   .identity-header ion-toolbar {
     --background: var(--bg-primary);
-    --min-height: 5.5rem;
+    --min-height: 4.75rem;
     --padding-start: var(--ion-safe-area-left, 0px);
     --padding-end: var(--ion-safe-area-right, 0px);
   }
@@ -20,7 +20,7 @@ fc-page-frame {
   .arena-header-row {
     width: min(100%, 86rem);
     margin-inline: auto;
-    padding: 0.5rem clamp(1rem, 3vw, 2.5rem);
+    padding: 0.25rem clamp(1rem, 3vw, 2.5rem);
     display: flex;
     align-items: center;
     flex-wrap: wrap;
@@ -33,14 +33,27 @@ fc-page-frame {
   }
 
   .identity-header .arena-brand fc-brand-logo {
-    width: 9.375rem;
+    width: 7.5rem;
     max-width: none;
     margin-inline: -1.5rem;
+  }
+
+  .identity-header.detail ion-toolbar {
+    --min-height: 4rem;
+  }
+
+  .identity-header.detail .arena-brand fc-brand-logo {
+    width: 6.25rem;
   }
 
   .arena-header-actions {
     margin-inline-start: auto;
     flex-wrap: wrap;
+  }
+
+  .arena-header-actions ion-button::part(native) {
+    min-height: 44px;
+    min-width: 44px;
   }
 
   .arena-back {
@@ -136,18 +149,6 @@ fc-page-frame {
 }
 
 .mobile-frame {
-  .identity-header {
-    border-bottom: 0;
-  }
-
-  .identity-header ion-toolbar {
-    --min-height: 4.625rem;
-  }
-
-  .arena-header-row {
-    padding-block: 0;
-  }
-
   .identity-shell.auth-layout {
     grid-template-columns: minmax(0, 1fr);
     max-width: 36rem;
@@ -180,6 +181,19 @@ fc-page-frame {
   .arena-hero .hero-mark,
   .arena-hero .hero-caption {
     display: none;
+  }
+
+  /* Los títulos principales móviles comparten la tipografía deportiva
+     aprobada; Web conserva su escala actual. */
+  .profile-page-layout > h1,
+  .page-heading h1,
+  .notifications-page .activity-heading h1.arena-display {
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: 700;
+    font-size: clamp(2rem, 8.5vw, 2.6rem);
+    line-height: 0.95;
+    letter-spacing: -0.035em;
   }
 }
 
@@ -238,5 +252,62 @@ fc-page-frame {
 
   fc-page-frame .arena-brand {
     font-size: 1.375rem;
+  }
+}
+
+/* Cabecera compacta en anchos estrechos: marca y acciones en una fila y
+   navegación en una sola tira de iconos con nombre accesible. */
+@container (width <= 40rem) {
+  .web-frame .identity-header ion-toolbar {
+    --min-height: 3.5rem;
+    --padding-start: max(0.5rem, env(safe-area-inset-left));
+    --padding-end: max(0.5rem, env(safe-area-inset-right));
+  }
+
+  .web-frame .identity-header .arena-header-row {
+    gap: 0.15rem;
+    padding-inline: 0.75rem;
+  }
+
+  .web-frame .identity-header .arena-brand span {
+    display: none;
+  }
+
+  .web-frame .identity-header .arena-brand fc-brand-logo,
+  .web-frame .identity-header.detail .arena-brand fc-brand-logo {
+    width: 5rem;
+    margin-inline: -0.5rem;
+  }
+
+  .web-frame .top-nav {
+    order: 1;
+    flex-basis: 100%;
+    justify-content: space-around;
+    gap: 0;
+    padding: 0.1rem 0;
+  }
+
+  .web-frame .top-nav a {
+    flex: 1 1 0;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0.25rem;
+    justify-content: center;
+  }
+
+  .web-frame .top-nav ion-icon {
+    display: block;
+    font-size: 1.25rem;
+  }
+
+  fc-page-frame .top-nav .nav-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }

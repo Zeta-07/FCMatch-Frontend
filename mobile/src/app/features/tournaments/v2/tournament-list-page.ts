@@ -10,12 +10,10 @@ import type { OnDestroy } from '@angular/core';
 import { Router } from '@angular/router';
 import { IonButton } from '@ionic/angular/ion-button';
 import { IonContent } from '@ionic/angular/ion-content';
-import { IonHeader } from '@ionic/angular/ion-header';
 import { IonIcon } from '@ionic/angular/ion-icon';
 import { IonLabel } from '@ionic/angular/ion-label';
 import { IonSegment } from '@ionic/angular/ion-segment';
 import { IonSegmentButton } from '@ionic/angular/ion-segment-button';
-import { IonToolbar } from '@ionic/angular/ion-toolbar';
 import { chevronForwardOutline, flagOutline } from 'ionicons/icons';
 import { FORMAT_LABELS, Tournament } from '../../../core/proto/models';
 import { PrototypeStore, type TournamentVM } from '../../../core/tournaments/tournaments-store';
@@ -31,8 +29,7 @@ import { Emblem } from '../../../shared/proto/emblem';
 import { Pager } from '../../../shared/proto/pager';
 import { StatusPill } from '../../../shared/proto/status-pill';
 import { PollingSession } from '../../../core/sync/polling';
-import { BrandMark } from '../../../shared/proto/brand-mark';
-import { ThemeToggle } from '../../../shared/design/theme-toggle';
+import { BrandHeader } from '../../../shared/design/brand-header';
 import { JoinCodeDialog } from './join-code-dialog';
 
 type Filter = 'all' | 'live' | 'open' | 'draft' | 'history';
@@ -41,28 +38,20 @@ type Filter = 'all' | 'live' | 'open' | 'draft' | 'history';
   selector: 'app-tournament-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    IonHeader,
-    IonToolbar,
     IonContent,
     IonButton,
     IonIcon,
     IonSegment,
     IonSegmentButton,
     IonLabel,
-    BrandMark,
-    ThemeToggle,
+    BrandHeader,
     Emblem,
     StatusPill,
     Pager,
     JoinCodeDialog,
   ],
   host: { class: 'app-page' },
-  template: `<ion-header class="app-header app-header--brand">
-      <ion-toolbar class="app-toolbar">
-        <fc-brand slot="start" />
-        <fc-theme-toggle slot="end" />
-      </ion-toolbar>
-    </ion-header>
+  template: `<fc-brand-header />
 
     <ion-content>
       <div class="page-body">

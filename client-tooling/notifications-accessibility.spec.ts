@@ -1,8 +1,11 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 
 // Synthetic local transport only. No imported spec, production fixture or real session.
 // Keep this standalone source identical in web/e2e and mobile/e2e.
 test.use({ trace: 'off', video: 'off' });
+const mobile =
+  (JSON.parse(readFileSync('package.json', 'utf8')) as { name: string }).name === 'fcmatch-mobile';
 
 const stamp = '2026-11-28T12:00:00.000Z';
 const id = (n: number) => `f47ac10b-58cc-4372-a567-${String(n).padStart(12, '0')}`;
@@ -233,7 +236,9 @@ for (const theme of ['dark', 'light'] as const) {
       `${theme}: contraste del outline nativo con su entorno`,
     ).toBeGreaterThanOrEqual(3);
 
-    for (const mode of ['md', 'ios'] as const) {
+    // La app móvil fija md (prototipo aprobado); Web conserva ambos modos.
+    const modes = mobile ? (['md'] as const) : (['md', 'ios'] as const);
+    for (const mode of modes) {
       await page.goto(`/notificaciones?ionic:mode=${mode}`);
       await expect(rows(page)).toHaveCount(2);
       const selected = screen(page).locator('ion-segment-button[value="all"]');
@@ -271,7 +276,7 @@ test('dark: foco vuelve a la bandeja tras marcar y abrir sin destino implementad
   await expect(rows(page)).toHaveCount(2);
   await screen(page).locator('ion-segment-button[value="unread"]').click();
   await expect(screen(page).getByRole('button', { name: 'Actualizar', exact: true })).toBeEnabled();
-  const heading = screen(page).getByRole('heading', { name: 'Notificaciones', exact: true });
+  const heading = screen(page).getByRole('heading', { name: 'Tu actividad, al día.', exact: true });
   const firstMark = rows(page).first().locator('ion-button').nth(1).locator('button');
   await expect(firstMark).toBeEnabled();
   await firstMark.focus();
