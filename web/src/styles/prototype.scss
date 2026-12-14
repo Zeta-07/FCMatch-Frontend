@@ -2503,6 +2503,11 @@ ion-tab-button.tab-selected {
   font-weight: 800;
 }
 
+// Six standard Ionic option rows plus list padding; Ionic owns overflow/focus.
+ion-popover.match-filter-options {
+  --max-height: min(19rem, calc(100dvh - 2rem));
+}
+
 .match-filters-modal {
   --width: min(calc(100% - 2rem), 28rem);
   --height: auto;

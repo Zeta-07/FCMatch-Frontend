@@ -109,6 +109,7 @@ const priority: Record<MatchStatus, number> = {
             labelPlacement="stacked"
             fill="outline"
             interface="popover"
+            [interfaceOptions]="filterSelectOptions"
             [value]="draftPlayer()"
             (ionChange)="draftPlayer.set($event.detail.value)"
           >
@@ -122,6 +123,7 @@ const priority: Record<MatchStatus, number> = {
             labelPlacement="stacked"
             fill="outline"
             interface="popover"
+            [interfaceOptions]="filterSelectOptions"
             [value]="draftRound()"
             (ionChange)="draftRound.set($event.detail.value)"
           >
@@ -224,6 +226,7 @@ const priority: Record<MatchStatus, number> = {
   `,
 })
 export class MatchesSection {
+  readonly filterSelectOptions = { cssClass: 'match-filter-options' };
   readonly tournament = input.required<TournamentVM>();
   private readonly tournamentId = computed(() => this.tournament().id);
   readonly focus = input<Filter>('all');

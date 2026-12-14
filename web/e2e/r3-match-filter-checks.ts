@@ -75,8 +75,9 @@ async function openFilters(page: Page) {
   for (const action of ['Limpiar', 'Cancelar', 'Aplicar']) {
     const button = modal(page).getByRole('button', { name: action, exact: true });
     await expect(button).toBeInViewport();
-    const box = await button.boundingBox();
-    expect(box!.height).toBeGreaterThanOrEqual(44);
+    await expect
+      .poll(async () => (await button.boundingBox())?.height ?? 0)
+      .toBeGreaterThanOrEqual(44);
   }
 }
 
@@ -117,7 +118,7 @@ export function registerR3MatchFilterChecks({
   const app = process.cwd().split(/[\\/]/).at(-1);
   const captureRoot = `../.local/r3-review/${app}`;
 
-  async function prepare(page: Page, theme: 'dark' | 'light') {
+  async function prepare(page: Page, theme: 'dark' | 'light', longLists = false) {
     const state = await stub(page, { theme, status: 'in_progress' });
     // Seven pending matches for player 2: two UI pages, several rounds,
     // both home and away appearances, plus unrelated/status distractors.
@@ -130,6 +131,13 @@ export function registerR3MatchFilterChecks({
         }),
       ),
     );
+    if (longLists) {
+      state.matches.push(
+        ...Array.from({ length: 12 }, (_, index) =>
+          match(1600 + index, 'pending', 2, index + 9, { round: index + 7 }),
+        ),
+      );
+    }
     const pages = new Set<number>();
     // Force multiple API pages independently of the four-row presentation pager.
     await page.route('**/api/v1/tournaments/*/matches*', async (route) => {
@@ -168,7 +176,11 @@ export function registerR3MatchFilterChecks({
     });
     await openTournament(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect.poll(() => [...pages].sort()).toEqual([1, 2, 3, 4]);
+    await expect
+      .poll(() => [...pages].sort((a, b) => a - b))
+      .toEqual(
+        Array.from({ length: Math.ceil(state.matches.length / 3) }, (_, index) => index + 1),
+      );
     await segment(screen(page), 'Partidos').click();
     await expect(section(page).locator('.match-row')).toHaveCount(4);
     return { profileReads: () => profileReads };
@@ -176,6 +188,68 @@ export function registerR3MatchFilterChecks({
 
   for (const theme of ['dark', 'light'] as const) {
     for (const width of [320, 390, 768, 1440]) {
+      if (width <= 390)
+        test(`R3 listas extensas ${theme} ${width}: scroll nativo y selección conservada`, async ({
+          page,
+        }) => {
+          await page.setViewportSize({ width, height: width === 320 ? 568 : 700 });
+          await prepare(page, theme, true);
+          await openFilters(page);
+          for (const [label, option, value] of [
+            ['Jugador', 'Jugador 20', uuid(20)],
+            ['Jornada o ronda', 'Fase regular · Jornada 18', 'regular:18'],
+          ]) {
+            const select = modal(page).locator(`ion-select[label="${label}"]`);
+            await select.click();
+            const popover = page.locator('ion-popover.match-filter-options:visible');
+            const list = popover.locator('[part="content"]');
+            const scroll = popover.locator('ion-select-popover');
+            await expect(list).toBeInViewport({ ratio: 1 });
+            await expect(popover.getByRole('radio')).toHaveCount(label === 'Jugador' ? 21 : 20);
+            await expect
+              .poll(() => list.evaluate((el) => el.clientHeight))
+              .toBeLessThanOrEqual(304);
+            expect(await scroll.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+            const firstRows = await popover.getByRole('radio').evaluateAll((rows) => {
+              const bounds = rows[0]
+                .closest('ion-popover')!
+                .shadowRoot!.querySelector('[part="content"]')!
+                .getBoundingClientRect();
+              return rows.filter((row) => {
+                const rect = row.getBoundingClientRect();
+                return rect.top >= bounds.top && rect.bottom <= bounds.bottom;
+              }).length;
+            });
+            expect(firstRows).toBeGreaterThanOrEqual(5);
+            expect(firstRows).toBeLessThanOrEqual(6);
+            await page.screenshot({
+              path: `${captureRoot}/${theme}/${width}/options-${label === 'Jugador' ? 'players' : 'rounds'}.png`,
+              animations: 'disabled',
+            });
+            const target = popover.getByRole('radio', { name: option, exact: true });
+            await expect(target).not.toBeInViewport();
+            await target.scrollIntoViewIfNeeded();
+            await expect.poll(() => scroll.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+            await target.click();
+            await expect(popover).toHaveCount(0);
+            await expect(select).toHaveJSProperty('value', value);
+            // Escape cancels the native overlay without replacing the chosen value.
+            await select.click();
+            await expect(popover.getByRole('radio', { name: option, exact: true })).toBeChecked();
+            await page.keyboard.press('Escape');
+            await expect(popover).toHaveCount(0);
+            await expect(select).toHaveJSProperty('value', value);
+          }
+          await closeFilters(page, 'Aplicar');
+          await criteria(page, 2);
+          await expect(section(page).locator('.match-row')).toHaveCount(1);
+          await expect(section(page).locator('.match-row')).toContainText('Jugador 20');
+          await expect(section(page).locator('.match-row')).toContainText('Jornada 18');
+          await openFilters(page);
+          await selected(page, uuid(20), 'regular:18');
+          await closeFilters(page, 'Cancelar');
+        });
+
       test(`R3 ${theme} ${width}: filtros aplicados, borrador cancelable y limpieza explícita`, async ({
         page,
       }) => {
