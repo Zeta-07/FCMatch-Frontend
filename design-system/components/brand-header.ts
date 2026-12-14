@@ -42,10 +42,10 @@ import { ThemeToggle } from './theme-toggle';
         }
         <ng-content select="[header-start]" />
       </ion-buttons>
-      <span class="brand-title">
+      <a class="brand-title" routerLink="/" aria-label="Inicio de FCMatch">
         <fc-brand-logo />
         <span class="brand-name" aria-hidden="true">FCMatch</span>
-      </span>
+      </a>
       <ion-buttons slot="end">
         <ng-content select="[header-end]" />
         <fc-theme-toggle />
@@ -70,6 +70,8 @@ import { ThemeToggle } from './theme-toggle';
       align-items: center;
       gap: 0.5rem;
       min-width: 0;
+      color: inherit;
+      text-decoration: none;
       /* Ionic añade ~5px al contenedor del toolbar; los márgenes transparentes
          del PNG absorben el ajuste sin recortar la cresta. */
       margin-block: -0.15625rem;
