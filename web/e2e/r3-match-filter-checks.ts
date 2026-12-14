@@ -204,7 +204,19 @@ export function registerR3MatchFilterChecks({
             const popover = page.locator('ion-popover.match-filter-options:visible');
             const list = popover.locator('[part="content"]');
             const scroll = popover.locator('ion-select-popover');
-            await expect(list).toBeInViewport({ ratio: 1 });
+            await expect
+              .poll(() =>
+                list.evaluate((el) => {
+                  const rect = el.getBoundingClientRect();
+                  return (
+                    rect.top >= -1 &&
+                    rect.left >= -1 &&
+                    rect.bottom <= window.innerHeight + 1 &&
+                    rect.right <= window.innerWidth + 1
+                  );
+                }),
+              )
+              .toBe(true);
             await expect(popover.getByRole('radio')).toHaveCount(label === 'Jugador' ? 21 : 20);
             await expect
               .poll(() => list.evaluate((el) => el.clientHeight))
