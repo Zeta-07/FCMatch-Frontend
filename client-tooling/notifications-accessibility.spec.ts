@@ -271,7 +271,7 @@ test('dark: foco vuelve a la bandeja tras marcar y abrir sin destino implementad
   await expect(rows(page)).toHaveCount(2);
   await screen(page).locator('ion-segment-button[value="unread"]').click();
   await expect(screen(page).getByRole('button', { name: 'Actualizar', exact: true })).toBeEnabled();
-  const heading = screen(page).getByRole('heading', { name: 'Notificaciones', exact: true });
+  const heading = screen(page).getByRole('heading', { name: 'Tu actividad, al día.', exact: true });
   const firstMark = rows(page).first().locator('ion-button').nth(1).locator('button');
   await expect(firstMark).toBeEnabled();
   await firstMark.focus();
