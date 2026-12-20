@@ -3733,3 +3733,13 @@ ion-button.page-create {
 .summary-note {
   margin-top: 0.6rem;
 }
+
+.avatar--suppressed {
+  background: color-mix(in srgb, var(--text-secondary) 14%, var(--bg-elevated));
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+}
+
+.avatar--suppressed ion-icon {
+  font-size: 1.05em;
+}

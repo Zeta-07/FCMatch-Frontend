@@ -21,6 +21,8 @@ export interface Player {
   status?: MemberStatus;
   /** Participación persistida; no se infiere de los partidos ni del rol. */
   participationStatus?: ParticipationStatus;
+  /** Supresión de avatar proyectada por el Backend ante bloqueo bilateral. */
+  avatarSuppressed?: boolean;
 }
 
 export interface PlayerIdentity {
@@ -28,6 +30,7 @@ export interface PlayerIdentity {
   status: MemberStatus;
   participationStatus: ParticipationStatus;
   tone: number;
+  avatarSuppressed?: boolean;
 }
 
 export interface Match {

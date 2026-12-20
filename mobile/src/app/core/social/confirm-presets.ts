@@ -64,3 +64,27 @@ export function unblockUserConfirm(username: string): ConfirmOptions {
     tone: 'warning',
   };
 }
+
+export function rejectInvitationConfirm(tournamentName: string): ConfirmOptions {
+  return {
+    title: '¿Rechazar invitación?',
+    message: `Se cerrará la invitación a «${tournamentName}».`,
+    details: ['No se enviará aviso a la organización.'],
+    confirmText: 'Rechazar',
+    cancelText: 'Volver',
+    icon: closeCircleOutline,
+    tone: 'danger',
+  };
+}
+
+export function revokeInvitationConfirm(username: string): ConfirmOptions {
+  return {
+    title: '¿Revocar invitación?',
+    message: `La invitación pendiente de @${username} dejará de ser válida.`,
+    details: ['No se enviará aviso al usuario.'],
+    confirmText: 'Revocar invitación',
+    cancelText: 'Volver',
+    icon: closeCircleOutline,
+    tone: 'danger',
+  };
+}

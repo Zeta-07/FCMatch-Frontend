@@ -51,7 +51,18 @@ export function socialErrorMessage(error: unknown, fallback?: string): string {
     return 'No es posible completar esta acción con este usuario.';
   }
   if (code === 'COOLDOWN_ACTIVE') {
-    return message || 'Debes esperar antes de enviar otra solicitud a este usuario.';
+    return message || 'Debes esperar antes de volver a enviar una invitación o solicitud.';
+  }
+  if (code === 'TOURNAMENT_FULL') {
+    return (
+      message || 'El torneo está lleno. La invitación sigue pendiente por si se libera un cupo.'
+    );
+  }
+  if (code === 'INVITATION_TOURNAMENT_CLOSED') {
+    return message || 'Las inscripciones del torneo ya no están abiertas.';
+  }
+  if (code === 'INVITATION_UNAVAILABLE') {
+    return message || 'Esta invitación ya no está disponible.';
   }
   if (status === 429) {
     return message || 'Alcanzaste el límite temporal. Inténtalo más tarde.';

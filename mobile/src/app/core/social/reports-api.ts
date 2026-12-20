@@ -72,6 +72,52 @@ export function buildUserReportContext(user: {
   };
 }
 
+export function buildTournamentReportContext(tournament: {
+  id: string;
+  name: string;
+  description?: string | null;
+}): ReportContext {
+  const options: ReportTargetOption[] = [
+    {
+      targetType: 'tournament_name',
+      targetId: tournament.id,
+      label: 'Nombre del torneo',
+      summary: tournament.name,
+    },
+  ];
+  if (tournament.description?.trim()) {
+    options.push({
+      targetType: 'tournament_description',
+      targetId: tournament.id,
+      label: 'Descripción del torneo',
+      summary: `Descripción de «${tournament.name}»`,
+    });
+  }
+  return {
+    heading: 'Denunciar torneo',
+    subject: tournament.name,
+    options,
+  };
+}
+
+export function buildEvidenceReportContext(evidence: {
+  id: string;
+  matchLabel: string;
+}): ReportContext {
+  return {
+    heading: 'Denunciar evidencia',
+    subject: evidence.matchLabel,
+    options: [
+      {
+        targetType: 'match_evidence',
+        targetId: evidence.id,
+        label: 'Evidencia del partido',
+        summary: `Imagen adjunta en ${evidence.matchLabel}`,
+      },
+    ],
+  };
+}
+
 @Injectable({ providedIn: 'root' })
 export class ReportsApi {
   private readonly http = inject(HttpClient);
