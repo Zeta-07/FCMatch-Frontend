@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { IonButton } from '@ionic/angular/ion-button';
+import { IonIcon } from '@ionic/angular/ion-icon';
+import { settingsOutline } from 'ionicons/icons';
 import { PageFrame } from '../../shared/identity/page-frame';
 import { AccessiblePage } from '../../shared/identity/accessible-page';
 import { ProfileDetails } from '../../shared/identity/profile-details';
@@ -11,7 +13,7 @@ import type { NumericPublicProfile } from '../../core/api/types.gen';
 import { SearchReturn, TournamentProfileReturn } from '../../shared/identity/search-return';
 
 @Component({
-  imports: [PageFrame, ProfileDetails, Feedback, IonButton, RouterLink],
+  imports: [PageFrame, ProfileDetails, Feedback, IonButton, IonIcon, RouterLink],
   selector: 'app-profile-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<fc-page-frame
@@ -24,6 +26,9 @@ import { SearchReturn, TournamentProfileReturn } from '../../shared/identity/sea
         <div class="actions">
           <ion-button class="profile-edit-action" fill="outline" routerLink="/editar-perfil"
             >Editar perfil</ion-button
+          >
+          <ion-button class="profile-settings-action" fill="outline" routerLink="/ajustes"
+            ><ion-icon slot="start" [icon]="settingsIcon" aria-hidden="true" />Ajustes</ion-button
           >
         </div>
       }
@@ -55,6 +60,7 @@ import { SearchReturn, TournamentProfileReturn } from '../../shared/identity/sea
   </fc-page-frame>`,
 })
 export class ProfilePage extends AccessiblePage {
+  readonly settingsIcon = settingsOutline;
   private readonly api = inject(IdentityApi);
   private readonly route = inject(ActivatedRoute);
   readonly session = inject(Session);
@@ -67,7 +73,9 @@ export class ProfilePage extends AccessiblePage {
   }
   returnTo() {
     if (!this.publicView) return '';
-    return this.searchBack() ? '/buscar' : this.tournamentReturn.origin(this.profileTarget);
+    return this.searchBack()
+      ? '/amigos?vista=buscar'
+      : this.tournamentReturn.origin(this.profileTarget);
   }
   readonly publicProfile = signal<NumericPublicProfile | undefined>(undefined);
   readonly busy = signal(false);

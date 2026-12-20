@@ -1,4 +1,5 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
 import { sessionGuard } from './core/session/session-guard';
 
 export const routes: Routes = [
@@ -153,11 +154,22 @@ export const routes: Routes = [
           import('./features/tournaments/v2/tournament-page').then((m) => m.TournamentPage),
       },
       {
-        path: 'notificaciones',
-        title: 'Notificaciones · FCMatch',
+        path: 'amigos',
+        title: 'Amigos · FCMatch',
+        canActivate: [sessionGuard],
+        loadComponent: () => import('./features/identity/amigos-page').then((m) => m.AmigosPage),
+      },
+      {
+        path: 'avisos',
+        title: 'Avisos · FCMatch',
         canActivate: [sessionGuard],
         loadComponent: () =>
           import('./features/notifications/notifications-page').then((m) => m.NotificationsPage),
+      },
+      {
+        path: 'notificaciones',
+        pathMatch: 'full',
+        redirectTo: 'avisos',
       },
       {
         path: 'perfil',
@@ -167,9 +179,9 @@ export const routes: Routes = [
       },
       {
         path: 'buscar',
-        title: 'Buscar usuarios · FCMatch',
-        canActivate: [sessionGuard],
-        loadComponent: () => import('./features/identity/search-page').then((m) => m.SearchPage),
+        pathMatch: 'full',
+        redirectTo: () =>
+          inject(Router).createUrlTree(['/amigos'], { queryParams: { vista: 'buscar' } }),
       },
       {
         path: 'ajustes',

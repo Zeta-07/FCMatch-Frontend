@@ -1,30 +1,41 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router } from '@angular/router';
+import { filter, map, startWith } from 'rxjs';
 import { IonTabs } from '@ionic/angular/ion-tabs';
 import { IonTabBar } from '@ionic/angular/ion-tab-bar';
 import { IonTabButton } from '@ionic/angular/ion-tab-button';
 import { IonLabel } from '@ionic/angular/ion-label';
 import { IonIcon } from '@ionic/angular/ion-icon';
 import { IonBadge } from '@ionic/angular/ion-badge';
-import {
-  notificationsOutline,
-  personOutline,
-  settingsOutline,
-  trophyOutline,
-} from 'ionicons/icons';
+import { notificationsOutline, peopleOutline, personOutline, trophyOutline } from 'ionicons/icons';
 import { Notifications } from '../core/notifications/notifications';
 
 @Component({
   imports: [IonTabs, IonTabBar, IonTabButton, IonLabel, IonIcon, IonBadge],
   template: `<ion-tabs
     ><ion-tab-bar slot="bottom">
-      <ion-tab-button tab="torneos" href="/torneos"
+      <ion-tab-button
+        tab="torneos"
+        href="/torneos"
+        [class.tab-selected]="activeSection() === 'torneos'"
+        [attr.aria-current]="activeSection() === 'torneos' ? 'page' : null"
         ><ion-icon [icon]="tournaments" aria-hidden="true" /><ion-label
           >Torneos</ion-label
         ></ion-tab-button
       >
       <ion-tab-button
-        tab="notificaciones"
-        href="/notificaciones"
+        tab="amigos"
+        href="/amigos"
+        [class.tab-selected]="activeSection() === 'amigos'"
+        [attr.aria-current]="activeSection() === 'amigos' ? 'page' : null"
+        ><ion-icon [icon]="friends" aria-hidden="true" /><ion-label>Amigos</ion-label>
+      </ion-tab-button>
+      <ion-tab-button
+        tab="avisos"
+        href="/avisos"
+        [class.tab-selected]="activeSection() === 'avisos'"
+        [attr.aria-current]="activeSection() === 'avisos' ? 'page' : null"
         [attr.aria-label]="notifications.countLabel()"
         (focus)="notifications.refreshCount()"
         ><ion-icon [icon]="bell" aria-hidden="true" /><ion-label>Avisos</ion-label>
@@ -34,14 +45,13 @@ import { Notifications } from '../core/notifications/notifications';
           }}</ion-badge>
         }
       </ion-tab-button>
-      <ion-tab-button tab="perfil" href="/perfil"
+      <ion-tab-button
+        tab="perfil"
+        href="/perfil"
+        [class.tab-selected]="activeSection() === 'perfil'"
+        [attr.aria-current]="activeSection() === 'perfil' ? 'page' : null"
         ><ion-icon [icon]="person" aria-hidden="true" /><ion-label>Perfil</ion-label>
       </ion-tab-button>
-      <ion-tab-button tab="ajustes" href="/ajustes"
-        ><ion-icon [icon]="settings" aria-hidden="true" /><ion-label
-          >Ajustes</ion-label
-        ></ion-tab-button
-      >
     </ion-tab-bar></ion-tabs
   >`,
   styles: `
@@ -77,8 +87,36 @@ import { Notifications } from '../core/notifications/notifications';
 })
 export class IdentityTabs {
   readonly tournaments = trophyOutline;
+  readonly friends = peopleOutline;
   readonly notifications = inject(Notifications);
   readonly bell = notificationsOutline;
   readonly person = personOutline;
-  readonly settings = settingsOutline;
+  private readonly router = inject(Router);
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map((event) => event.urlAfterRedirects),
+      startWith(this.router.url),
+    ),
+    { initialValue: this.router.url },
+  );
+
+  readonly activeSection = computed<'torneos' | 'amigos' | 'avisos' | 'perfil'>(() => {
+    const path = this.currentUrl().split(/[?#]/)[0] ?? '';
+    if (
+      path === '/torneos' ||
+      path.startsWith('/torneos/') ||
+      path === '/partidos' ||
+      path.startsWith('/partidos/')
+    ) {
+      return 'torneos';
+    }
+    if (path === '/avisos' || path.startsWith('/avisos/') || path === '/notificaciones') {
+      return 'avisos';
+    }
+    if (path === '/amigos' || path.startsWith('/amigos/') || path === '/buscar') {
+      return 'amigos';
+    }
+    return 'perfil';
+  });
 }

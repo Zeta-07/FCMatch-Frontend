@@ -1,6 +1,6 @@
 import { Component, computed, inject, input, output, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import { IonHeader } from '@ionic/angular/ion-header';
 import { IonToolbar } from '@ionic/angular/ion-toolbar';
@@ -12,8 +12,7 @@ import { IonBackButton } from '@ionic/angular/ion-back-button';
 import {
   arrowBackOutline,
   personOutline,
-  searchOutline,
-  settingsOutline,
+  peopleOutline,
   logInOutline,
   personAddOutline,
   notificationsOutline,
@@ -46,7 +45,6 @@ import { Notifications } from '../../core/notifications/notifications';
     ThemeToggle,
     ArenaHero,
     RouterLink,
-    RouterLinkActive,
   ],
   template: ` @if (platform === 'mobile') {
       <fc-brand-header [back]="back()" [historyBack]="historyBack()">
@@ -92,46 +90,44 @@ import { Notifications } from '../../core/notifications/notifications';
               <nav aria-label="Principal" class="top-nav">
                 <a
                   routerLink="/torneos"
-                  [class.active]="tournamentsSection()"
-                  [attr.aria-current]="tournamentsSection() ? 'page' : null"
+                  [class.active]="activeSection() === 'torneos'"
+                  [attr.aria-current]="activeSection() === 'torneos' ? 'page' : null"
                   ><ion-icon [icon]="tournamentsIcon" aria-hidden="true" /><span class="nav-label"
                     >Torneos</span
                   ></a
                 >
-                <a routerLink="/buscar" routerLinkActive="active" ariaCurrentWhenActive="page"
-                  ><ion-icon [icon]="searchIcon" aria-hidden="true" /><span class="nav-label"
-                    >Buscar usuarios</span
+                <a
+                  routerLink="/amigos"
+                  [class.active]="activeSection() === 'amigos'"
+                  [attr.aria-current]="activeSection() === 'amigos' ? 'page' : null"
+                  ><ion-icon [icon]="friendsIcon" aria-hidden="true" /><span class="nav-label"
+                    >Amigos</span
                   ></a
                 >
-                <a routerLink="/perfil" routerLinkActive="active" ariaCurrentWhenActive="page"
+                <a
+                  routerLink="/avisos"
+                  [class.active]="activeSection() === 'avisos'"
+                  [attr.aria-current]="activeSection() === 'avisos' ? 'page' : null"
+                  [attr.aria-label]="notifications.countLabel()"
+                  (focus)="notifications.refreshCount()"
+                  ><ion-icon [icon]="notificationsIcon" aria-hidden="true" /><span class="nav-label"
+                    >Avisos</span
+                  >
+                  @if (unreadBadge(); as badge) {
+                    <span class="nav-badge" aria-hidden="true">{{ badge }}</span>
+                  }
+                </a>
+                <a
+                  routerLink="/perfil"
+                  [class.active]="activeSection() === 'perfil'"
+                  [attr.aria-current]="activeSection() === 'perfil' ? 'page' : null"
                   ><ion-icon [icon]="profileIcon" aria-hidden="true" /><span class="nav-label"
-                    >Mi perfil</span
-                  ></a
-                >
-                <a routerLink="/ajustes" routerLinkActive="active" ariaCurrentWhenActive="page"
-                  ><ion-icon [icon]="settingsIcon" aria-hidden="true" /><span class="nav-label"
-                    >Ajustes</span
+                    >Perfil</span
                   ></a
                 >
               </nav>
             }
             <ion-buttons class="arena-header-actions">
-              @if (platform === 'web' && session.authenticated()) {
-                <ion-button
-                  routerLink="/notificaciones"
-                  class="notification-bell"
-                  fill="clear"
-                  [attr.aria-label]="notifications.countLabel()"
-                  (focus)="notifications.refreshCount()"
-                >
-                  <ion-icon [icon]="notificationsIcon" aria-hidden="true" />
-                  @if (notifications.countReady()) {
-                    <span class="notification-count" aria-hidden="true">{{
-                      notifications.unreadCount()
-                    }}</span>
-                  }
-                </ion-button>
-              }
               @if (publicView() && !session.authenticated()) {
                 <ion-button routerLink="/iniciar-sesion" fill="clear" aria-label="Iniciar sesión"
                   >Iniciar sesión</ion-button
@@ -174,23 +170,17 @@ import { Notifications } from '../../core/notifications/notifications';
     ion-content {
       flex: 1;
     }
-    .notification-bell,
-    .notification-bell::part(native) {
-      min-width: 2.75rem;
-      min-height: 2.75rem;
-    }
   `,
 })
 export class PageFrame {
   readonly tournamentsIcon = trophyOutline;
+  readonly friendsIcon = peopleOutline;
   readonly notificationsIcon = notificationsOutline;
   readonly notifications = inject(Notifications);
   readonly loginIcon = logInOutline;
   readonly registerIcon = personAddOutline;
   readonly backIcon = arrowBackOutline;
-  readonly searchIcon = searchOutline;
   readonly profileIcon = personOutline;
-  readonly settingsIcon = settingsOutline;
   readonly session = inject(Session);
   readonly platform = inject(CLIENT_PLATFORM);
   private readonly router = inject(Router);
@@ -202,16 +192,41 @@ export class PageFrame {
     ),
     { initialValue: this.router.url },
   );
-  /** El detalle de un partido sigue perteneciendo a la sección Torneos. */
-  readonly tournamentsSection = computed(() => {
-    const path = this.currentUrl().split(/[?#]/)[0] ?? '';
-    return (
+
+  readonly unreadBadge = computed(() => {
+    if (!this.notifications.countReady()) return '';
+    const count = this.notifications.unreadCount();
+    if (count <= 0) return '';
+    return count > 99 ? '99+' : String(count);
+  });
+
+  readonly activeSection = computed<'torneos' | 'amigos' | 'avisos' | 'perfil'>(() => {
+    const url = this.currentUrl();
+    const path = url.split(/[?#]/)[0] ?? '';
+    if (
       path === '/torneos' ||
       path.startsWith('/torneos/') ||
       path === '/partidos' ||
       path.startsWith('/partidos/')
-    );
+    ) {
+      return 'torneos';
+    }
+    if (path === '/avisos' || path.startsWith('/avisos/') || path === '/notificaciones') {
+      return 'avisos';
+    }
+    if (path === '/amigos' || path.startsWith('/amigos/') || path === '/buscar') {
+      return 'amigos';
+    }
+    if (path.startsWith('/usuarios/')) {
+      const parsed = this.router.parseUrl(url);
+      const origin = parsed.queryParams['origen'];
+      if (origin === 'torneos') return 'torneos';
+      if (origin === 'avisos') return 'avisos';
+      return 'amigos';
+    }
+    return 'perfil';
   });
+
   readonly back = input('');
   readonly historyBack = input(false);
   readonly backTree = computed(() => {

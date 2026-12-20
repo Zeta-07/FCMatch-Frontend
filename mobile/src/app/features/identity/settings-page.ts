@@ -17,7 +17,7 @@ import { identityError } from '../../core/api/identity-api';
   imports: [PageFrame, Feedback, IonButton, RouterLink, IonList, IonItem, IonLabel, IonIcon],
   selector: 'app-settings-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<fc-page-frame
+  template: `<fc-page-frame back="/perfil"
     ><header class="page-heading">
       <div>
         <h1>Ajustes</h1>

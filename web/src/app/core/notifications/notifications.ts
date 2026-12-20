@@ -78,8 +78,8 @@ export class Notifications {
   readonly canDeleteRead = computed(() => this.current() && this.readAvailable());
   readonly countLabel = computed(() =>
     this.countReady()
-      ? `Notificaciones, ${this.unreadCount()} no leídas`
-      : 'Notificaciones, contador no disponible',
+      ? `Avisos, ${this.unreadCount()} no leídos`
+      : 'Avisos, contador no disponible',
   );
   readonly loading = signal(false);
   readonly loadingMore = signal(false);
@@ -302,7 +302,7 @@ export class Notifications {
     if (!this.valid(revision)) return;
     if (isRemovalNotification(item.type)) return 'removal';
     // El destino es un identificador tipado, nunca una URL: el recurso protege
-    // sus permisos al abrirse. Amigos e invitaciones siguen en fases pendientes.
+    // sus permisos al abrirse.
     const target = item.target;
     if (target.kind === 'match') {
       await this.router.navigate(['/partidos', target.id]);
@@ -314,9 +314,21 @@ export class Notifications {
       });
       return;
     }
-    this.message.set(
-      'Esta sección todavía no está disponible. Podrás abrirla cuando se incorpore su módulo.',
-    );
+    if (target.kind === 'friend_request') {
+      await this.router.navigate(['/amigos'], {
+        queryParams:
+          item.type === 'friend_request_accepted'
+            ? { vista: 'mis-amigos', detalle: target.id }
+            : { vista: 'solicitudes', tipo: 'recibidas', detalle: target.id },
+      });
+      return;
+    }
+    if (target.kind === 'tournament_invitation') {
+      await this.router.navigate(['/torneos'], {
+        queryParams: { vista: 'invitaciones', detalle: target.id },
+      });
+      return;
+    }
     return undefined;
   }
 }
