@@ -19,7 +19,9 @@ export function notificationLabel(type: Notification['type']): string {
     participation_withdrawn: 'Retirada de un participante',
     participation_disqualified: 'Descalificación en un torneo',
     friend_request: 'Tienes una solicitud de amistad',
+    friend_request_accepted: 'Aceptaron tu solicitud de amistad',
     tournament_invitation: 'Tienes una invitación a un torneo',
+    tournament_invitation_accepted: 'Aceptaron tu invitación a un torneo',
   };
   return labels[type] ?? 'Nueva notificación';
 }
