@@ -172,6 +172,13 @@ export const routes: Routes = [
     loadComponent: () => import('./features/identity/settings-page').then((m) => m.SettingsPage),
   },
   {
+    path: 'ajustes/bloqueados',
+    title: 'Usuarios bloqueados · FCMatch',
+    canActivate: [sessionGuard],
+    loadComponent: () =>
+      import('./features/identity/bloqueados-page').then((m) => m.BloqueadosPage),
+  },
+  {
     path: 'estado',
     title: 'Conexión · FCMatch',
     loadComponent: () => import('./features/infrastructure/status-page').then((m) => m.StatusPage),

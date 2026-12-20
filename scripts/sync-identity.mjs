@@ -12,7 +12,7 @@ const files = [
   'core/session/session-guard.ts',
   'core/session/tournament-return.ts',
 ];
-for (const folder of ['shared/identity', 'features/identity']) {
+for (const folder of ['core/social', 'shared/identity', 'shared/social', 'features/identity']) {
   for (const name of await readdir(resolve(root, 'web/src/app', folder)))
     files.push(`${folder}/${name}`);
 }
