@@ -13,7 +13,9 @@ import { IonButton } from '@ionic/angular/ion-button';
 import { IonIcon } from '@ionic/angular/ion-icon';
 import { ActionSheetController } from '@ionic/angular/action-sheet-controller';
 import {
+  banOutline,
   ellipsisHorizontal,
+  flagOutline,
   logOutOutline,
   peopleOutline,
   personOutline,
@@ -25,15 +27,20 @@ import type { TournamentVM } from '../../../core/tournaments/tournaments-store';
 import { PrototypeStore } from '../../../core/tournaments/tournaments-store';
 import { playerById, playerFlag, playerFlagTone } from '../../../core/proto/selectors';
 import { UiService } from '../../../core/proto/ui';
+import { BlocksApi } from '../../../core/social/blocks-api';
+import { blockUserConfirm } from '../../../core/social/confirm-presets';
+import { buildUserReportContext, ReportContext } from '../../../core/social/reports-api';
+import { socialErrorMessage } from '../../../core/social/social-error';
 import { TournamentProfileReturn } from '../../../shared/identity/search-return';
 import { Avatar } from '../../../shared/proto/avatar';
 import { ExpulsionDialog } from '../../../shared/proto/expulsion-dialog';
 import { Pager } from '../../../shared/proto/pager';
+import { ReportModal } from '../../../shared/social/report-modal';
 
 @Component({
   selector: 'fc-players-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonButton, IonIcon, Avatar, ExpulsionDialog, Pager],
+  imports: [IonButton, IonIcon, Avatar, ExpulsionDialog, Pager, ReportModal],
   template: `
     <ul class="player-list">
       @for (member of visible(); track member.id) {
@@ -91,6 +98,10 @@ import { Pager } from '../../../shared/proto/pager';
       (dismissed)="closeExpel()"
       (confirmed)="submitExpel($event)"
     />
+
+    @defer (when reportContext()) {
+      <fc-report-modal [context]="reportContext()" (closed)="reportContext.set(null)" />
+    }
   `,
 })
 export class PlayersSection implements OnInit {
@@ -99,10 +110,12 @@ export class PlayersSection implements OnInit {
   readonly sessionPlayerId = input<string | null>(null);
   private readonly store = inject(PrototypeStore);
   private readonly ui = inject(UiService);
+  private readonly blocksApi = inject(BlocksApi);
   private readonly router = inject(Router);
   private readonly returnTo = inject(TournamentProfileReturn);
   private readonly actionSheet = inject(ActionSheetController);
   readonly page = signal(1);
+  readonly reportContext = signal<ReportContext | null>(null);
   ngOnInit(): void {
     try {
       const raw = sessionStorage.getItem('fcmatch:players-return');
@@ -123,6 +136,8 @@ export class PlayersSection implements OnInit {
   readonly shield = shieldOutline;
   readonly trash = trashOutline;
   readonly leave = logOutOutline;
+  readonly flagIcon = flagOutline;
+  readonly banIcon = banOutline;
   readonly expelOpen = signal(false);
   readonly expelTarget = signal<Player | null>(null);
   readonly expelBusy = signal(false);
@@ -239,6 +254,11 @@ export class PlayersSection implements OnInit {
       buttons.push({ text: 'Retirarme del torneo', role: 'withdraw', icon: this.leave });
     }
 
+    if (member.id !== this.sessionPlayerId()) {
+      buttons.push({ text: 'Denunciar', role: 'report', icon: this.flagIcon });
+      buttons.push({ text: 'Bloquear usuario', role: 'block', icon: this.banIcon });
+    }
+
     const sheet = await this.actionSheet.create({
       header: member.username,
       buttons: [...buttons, { text: 'Cancelar', role: 'cancel' }],
@@ -250,6 +270,31 @@ export class PlayersSection implements OnInit {
     else if (role === 'remove-collaborator') await this.removeCollaborator(member);
     else if (role === 'expel') this.openExpel(member);
     else if (role === 'withdraw') await this.withdraw();
+    else if (role === 'report') this.reportMember(member);
+    else if (role === 'block') await this.blockMember(member);
+  }
+
+  reportMember(member: Player): void {
+    this.reportContext.set(
+      buildUserReportContext({
+        publicId: member.publicId,
+        publicNumber: member.publicId,
+        username: member.username,
+        hasAvatar: !member.avatarSuppressed,
+      }),
+    );
+  }
+
+  async blockMember(member: Player): Promise<void> {
+    const confirmed = await this.ui.confirm(blockUserConfirm(member.username));
+    if (!confirmed) return;
+    try {
+      await this.blocksApi.block(member.publicId);
+      void this.ui.notify(`Bloqueaste a @${member.username}.`);
+      await this.store.refreshSilent(this.tournament().id);
+    } catch (error) {
+      void this.ui.notify(socialErrorMessage(error), 'danger');
+    }
   }
 
   viewProfile(member: Player): void {

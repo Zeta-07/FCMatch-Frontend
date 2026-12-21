@@ -25,6 +25,7 @@ import type {
 } from './types.gen';
 
 export const PROTECTED = new HttpContextToken(() => false);
+export const OPTIONAL_AUTH = new HttpContextToken(() => false);
 export const identityInterceptor: HttpInterceptorFn = (req, next) => {
   const base = inject(API_BASE_URL);
   if (!(req.url === base || req.url.startsWith(`${base}/`))) return next(req);
@@ -32,9 +33,20 @@ export const identityInterceptor: HttpInterceptorFn = (req, next) => {
   const revision = session.revision();
   return from(
     (async () => {
-      const token = req.context.get(PROTECTED) ? await session.token() : '';
+      let token = '';
+      if (req.context.get(PROTECTED)) {
+        token = await session.token();
+      } else if (req.context.get(OPTIONAL_AUTH)) {
+        try {
+          token = await session.token();
+        } catch {
+          token = '';
+        }
+      }
       const csrf = ['GET', 'HEAD', 'OPTIONS'].includes(req.method) ? '' : await session.proof();
-      if (revision !== session.revision()) throw new Error('SESSION_CHANGED');
+      const effectiveRevision =
+        !token && req.context.get(OPTIONAL_AUTH) ? session.revision() : revision;
+      if (effectiveRevision !== session.revision()) throw new Error('SESSION_CHANGED');
       return {
         request: req.clone({
           withCredentials: true,
@@ -43,7 +55,7 @@ export const identityInterceptor: HttpInterceptorFn = (req, next) => {
             ...(csrf ? { 'X-CSRF-Token': csrf } : {}),
           },
         }),
-        revision,
+        revision: effectiveRevision,
       };
     })(),
   ).pipe(
@@ -89,9 +101,9 @@ export const MAIL_ACCEPTED =
 export class IdentityApi {
   private readonly http = inject(HttpClient);
   private readonly base = inject(API_BASE_URL);
-  private options(protectedRequest = false) {
+  private options(protectedRequest = false, optionalAuth = false) {
     return {
-      context: new HttpContext().set(PROTECTED, protectedRequest),
+      context: new HttpContext().set(PROTECTED, protectedRequest).set(OPTIONAL_AUTH, optionalAuth),
       timeout: 15000,
       cache: 'no-store' as const,
       headers: { Accept: 'application/vnd.fcmatch.identity.v2+json' },
@@ -145,17 +157,18 @@ export class IdentityApi {
     return firstValueFrom(
       this.http.get<NumericPublicProfile>(
         `${this.base}/users/${encodeURIComponent(id)}`,
-        this.options(),
+        this.options(false, true),
       ),
     );
   }
-  search(query: string, cursor?: string) {
+  search(query: string, cursor?: string, limit?: number) {
     return firstValueFrom(
       this.http.get<NumericUsersPage>(`${this.base}/users`, {
         ...this.options(true),
         params: {
           query,
           ...(cursor ? { cursor } : {}),
+          ...(limit ? { limit: String(limit) } : {}),
         },
       }),
     );

@@ -373,6 +373,7 @@ export class PrototypeStore {
         tone: toneFor(member.publicId),
         status: member.status,
         participationStatus: participationOf(member),
+        avatarSuppressed: Boolean(member.avatarSuppressed),
       }));
     const uniqueRoster = [...new Map(rosterPlayers.map((player) => [player.id, player])).values()];
     const uniquePlayers = uniqueRoster.filter(
@@ -385,6 +386,7 @@ export class PrototypeStore {
         status: member.status,
         participationStatus: participationOf(member),
         tone: toneFor(member.publicId),
+        avatarSuppressed: Boolean(member.avatarSuppressed),
       };
     }
     for (const match of matches) {

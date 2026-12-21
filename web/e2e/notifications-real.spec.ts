@@ -183,8 +183,8 @@ test.describe('Fase 2 REAL: UI API PostgreSQL', () => {
     await page
       .locator(
         mobile
-          ? 'ion-tab-button[tab="notificaciones"]:visible'
-          : 'app-profile-page:visible ion-header a[href="/notificaciones"]',
+          ? 'ion-tab-button[tab="avisos"]:visible'
+          : 'app-profile-page:visible ion-header a[href="/avisos"]',
       )
       .click();
     await expect(
@@ -195,10 +195,11 @@ test.describe('Fase 2 REAL: UI API PostgreSQL', () => {
     await page
       .locator(
         mobile
-          ? 'ion-tab-button[tab="ajustes"]:visible'
-          : 'app-notifications-page:visible a[href="/ajustes"]',
+          ? 'ion-tab-button[tab="perfil"]:visible'
+          : 'app-notifications-page:visible ion-header a[href="/perfil"]',
       )
       .click();
+    await page.locator('app-profile-page:visible').getByRole('link', { name: 'Ajustes' }).click();
     await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
     await expect(page).toHaveURL(/\/iniciar-sesion$/);
   }

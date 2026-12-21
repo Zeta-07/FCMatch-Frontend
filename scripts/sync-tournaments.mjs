@@ -10,8 +10,6 @@ const check = process.argv.includes('--check');
 const files = [
   'core/api/types.gen.ts',
   'core/matches/matches-api.ts',
-  'core/notifications/notifications-api.ts',
-  'core/notifications/notifications.ts',
   'core/proto/models.ts',
   'core/proto/selectors.ts',
   'core/proto/ui.ts',

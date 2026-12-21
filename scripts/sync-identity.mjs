@@ -12,7 +12,7 @@ const files = [
   'core/session/session-guard.ts',
   'core/session/tournament-return.ts',
 ];
-for (const folder of ['shared/identity', 'features/identity']) {
+for (const folder of ['core/social', 'shared/identity', 'shared/social', 'features/identity']) {
   for (const name of await readdir(resolve(root, 'web/src/app', folder)))
     files.push(`${folder}/${name}`);
 }
@@ -36,7 +36,7 @@ for (const style of ['identity', 'arena-shell']) {
   } else await cp(sourceStyle, destinationStyle);
 }
 for (const app of ['web', 'mobile'])
-  for (const name of ['identity.spec.ts', 'identity-real.spec.ts']) {
+  for (const name of ['identity.spec.ts', 'identity-real.spec.ts', 'fase3-real.spec.ts']) {
     const sourceTest = resolve(root, 'client-tooling', name);
     const destinationTest = resolve(root, app, 'e2e', name);
     if (check) {

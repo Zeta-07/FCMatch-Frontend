@@ -377,7 +377,7 @@ test.describe('Fase 2: notificaciones, contrato interceptado explícitamente', (
         const errors: string[] = [];
         page.on('pageerror', (value) => errors.push(value.name));
         await page.setViewportSize({ width, height: 900 });
-        await page.goto('/notificaciones');
+        await page.goto('/avisos');
         const heading = screen(page).getByRole('heading', {
           level: 1,
           name: 'Tu actividad, al día.',
@@ -388,16 +388,16 @@ test.describe('Fase 2: notificaciones, contrato interceptado explícitamente', (
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
         const bell = page.locator(
           mobile
-            ? 'ion-tab-button[tab="notificaciones"]:visible'
-            : 'app-notifications-page:visible ion-header a[href="/notificaciones"]',
+            ? 'ion-tab-button[tab="avisos"]:visible'
+            : 'app-notifications-page:visible ion-header a[href="/avisos"]',
         );
-        await expect(bell).toHaveAttribute('aria-label', 'Notificaciones, 37 no leídas');
+        await expect(bell).toHaveAttribute('aria-label', 'Avisos, 37 no leídos');
         const bellBox = await bell.boundingBox();
         expect(bellBox!.width).toBeGreaterThanOrEqual(44);
         expect(bellBox!.height).toBeGreaterThanOrEqual(44);
         if (mobile) {
           await expect(page.locator('ion-tab-bar ion-tab-button:visible')).toHaveCount(4);
-          for (const tab of ['torneos', 'notificaciones', 'perfil', 'ajustes']) {
+          for (const tab of ['torneos', 'amigos', 'avisos', 'perfil']) {
             const control = page.locator(`ion-tab-button[tab="${tab}"]:visible`);
             await expect(control).toBeVisible();
             await expect(control).toHaveAttribute('href', `/${tab}`);
@@ -455,54 +455,56 @@ test.describe('Fase 2: notificaciones, contrato interceptado explícitamente', (
           .toBe(before + 1);
         await expect(rows(page)).toHaveCount(2);
         if (mobile) {
-          // Buscar sigue siendo una ruta funcional, no una quinta pestaña.
+          // Buscar redirige a Amigos -> Buscar sin añadir una quinta pestaña.
           await page.goto('/buscar');
-          await expect(page.locator('app-search-page:visible')).toBeVisible();
+          await expect(page).toHaveURL(/\/amigos\?vista=buscar/);
+          await expect(page.locator('app-amigos-page:visible')).toBeVisible();
           await expect(
             page.getByRole('searchbox', { name: 'Usuario o ID público', exact: true }),
           ).toBeVisible();
           await page.goBack();
-          await expect(page).toHaveURL(/\/notificaciones$/);
+          await expect(page).toHaveURL(/\/avisos$/);
           await expect(rows(page)).toHaveCount(2);
-          await expect(bell).toHaveAttribute('aria-label', 'Notificaciones, 37 no leídas');
+          await expect(bell).toHaveAttribute('aria-label', 'Avisos, 37 no leídos');
         }
         expect(errors).toEqual([]);
       });
     }
   }
 
-  test('destinos no implementados informan sin rutas ficticias ni solicitudes a otros dominios', async ({
+  test('destinos sociales e invitaciones navegan a sus rutas protegidas de Fase 3 sin exponer datos privados', async ({
     page,
   }) => {
     const state = await stub(
       page,
       kinds.map((_, i) => item(i + 1, true)),
     );
-    await page.goto('/notificaciones');
+    await page.goto('/avisos');
     await expect(rows(page)).toHaveCount(2);
     for (const count of [4, 6, 8]) {
       await action(page, 'Cargar más').click();
       await expect(rows(page)).toHaveCount(count);
     }
     await expect(rows(page)).toHaveCount(8);
-    // Amigos e invitaciones siguen en fases pendientes; solo esos destinos
-    // informan sin navegar. Partido y torneo abren su recurso protegido.
-    for (const index of [6, 7]) {
-      await rows(page)
-        .nth(index)
-        .getByRole('button', { name: /Abrir|Ver destino/i })
-        .click();
-      await expect(page).toHaveURL(/\/notificaciones$/);
-      await expect(
-        screen(page)
-          .getByRole('status')
-          .filter({ hasText: /disponible|próxim|pendiente/i }),
-      ).toBeVisible();
-    }
-    expect(state.calls.every((call) => call.path.startsWith('/api/v1/notifications'))).toBe(true);
     await expect(screen(page)).not.toContainText(
       /synthetic@example.com|synthetic\.access\.token|evidencia|motivo privado/i,
     );
+    await rows(page)
+      .nth(6)
+      .getByRole('button', { name: /Abrir|Ver destino/i })
+      .click();
+    await expect(page).toHaveURL(/\/amigos\?vista=solicitudes&tipo=recibidas&detalle=/);
+    await page.goto('/avisos');
+    for (const count of [4, 6, 8]) {
+      await action(page, 'Cargar más').click();
+      await expect(rows(page)).toHaveCount(count);
+    }
+    await rows(page)
+      .nth(7)
+      .getByRole('button', { name: /Abrir|Ver destino/i })
+      .click();
+    await expect(page).toHaveURL(/\/torneos\?vista=invitaciones&detalle=/);
+    expect(state.calls.every((call) => call.path.startsWith('/api/v1/'))).toBe(true);
   });
 
   test('401 terminal purga bandeja y no insiste en renovar la sesión', async ({ page }) => {
@@ -648,7 +650,7 @@ test.describe('Fase 2: notificaciones, contrato interceptado explícitamente', (
         });
         expect(sessionIntact).toEqual({ authenticated: true, proofIntact: true });
         expect(state.csrfReads).toBe(csrfBefore);
-        await expect(page).toHaveURL(/\/notificaciones$/);
+        await expect(page).toHaveURL(/\/avisos$/);
         await expect(screen(page).getByRole('alert')).toHaveCount(0);
         await rows(page)
           .first()
@@ -721,10 +723,11 @@ test.describe('Fase 2: notificaciones, contrato interceptado explícitamente', (
       await page
         .locator(
           mobile
-            ? 'ion-tab-button[tab="ajustes"]:visible'
-            : 'app-notifications-page:visible a[href="/ajustes"]',
+            ? 'ion-tab-button[tab="perfil"]:visible'
+            : 'app-notifications-page:visible ion-header a[href="/perfil"]',
         )
         .click();
+      await page.locator('app-profile-page:visible').getByRole('link', { name: 'Ajustes' }).click();
       await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
       await expect(page).toHaveURL(/\/iniciar-sesion$/);
       state.items = [];
@@ -739,8 +742,8 @@ test.describe('Fase 2: notificaciones, contrato interceptado explícitamente', (
       await page
         .locator(
           mobile
-            ? 'ion-tab-button[tab="notificaciones"]:visible'
-            : 'app-profile-page:visible ion-header a[href="/notificaciones"]',
+            ? 'ion-tab-button[tab="avisos"]:visible'
+            : 'app-profile-page:visible ion-header a[href="/avisos"]',
         )
         .click();
       await expect(rows(page)).toHaveCount(0);

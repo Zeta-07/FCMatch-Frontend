@@ -16,10 +16,12 @@ import { IonIcon } from '@ionic/angular/ion-icon';
 import { IonLabel } from '@ionic/angular/ion-label';
 import { IonSegment } from '@ionic/angular/ion-segment';
 import { IonSegmentButton } from '@ionic/angular/ion-segment-button';
-import { createOutline, playOutline } from 'ionicons/icons';
+import { createOutline, flagOutline, playOutline } from 'ionicons/icons';
 import { FORMAT_LABELS, Match, ROLE_LABELS, Tournament } from '../../../core/proto/models';
 import { PrototypeStore, type TournamentVM } from '../../../core/tournaments/tournaments-store';
 import { UiService } from '../../../core/proto/ui';
+import { buildTournamentReportContext, ReportContext } from '../../../core/social/reports-api';
+import { ReportModal } from '../../../shared/social/report-modal';
 import {
   hasKnockoutPhase,
   matchProgress,
@@ -63,6 +65,7 @@ type MatchFocus = 'all' | 'disputed';
     MatchesSection,
     PlayersSection,
     AdminSection,
+    ReportModal,
   ],
   template: `@if (tournament(); as t) {
       <fc-page-frame
@@ -90,11 +93,24 @@ type MatchFocus = 'all' | 'disputed';
                 </div>
               </div>
             </div>
-            @if (canEdit(t) && t.status !== 'draft') {
+            @if ((canEdit(t) && t.status !== 'draft') || canReportTournament()) {
               <div class="identity-actions">
-                <ion-button fill="outline" class="outline-action" size="small" (click)="edit()">
-                  <ion-icon slot="start" [icon]="editIcon" aria-hidden="true" />Editar
-                </ion-button>
+                @if (canEdit(t) && t.status !== 'draft') {
+                  <ion-button fill="outline" class="outline-action" size="small" (click)="edit()">
+                    <ion-icon slot="start" [icon]="editIcon" aria-hidden="true" />Editar
+                  </ion-button>
+                }
+                @if (canReportTournament()) {
+                  <ion-button
+                    fill="clear"
+                    class="quiet-action"
+                    size="small"
+                    aria-label="Denunciar torneo"
+                    (click)="openTournamentReport(t)"
+                  >
+                    <ion-icon slot="start" [icon]="flagIcon" aria-hidden="true" />Denunciar
+                  </ion-button>
+                }
               </div>
             }
           </section>
@@ -186,6 +202,9 @@ type MatchFocus = 'all' | 'disputed';
           }
         </div>
       </fc-page-frame>
+      @defer (when reportContext()) {
+        <fc-report-modal [context]="reportContext()" (closed)="reportContext.set(null)" />
+      }
     } @else {
       <fc-page-frame back="/torneos">
         <div class="page-body page-body--web">
@@ -227,6 +246,19 @@ export class TournamentPage implements OnDestroy {
   readonly ready = computed(() => Boolean(this.tournament()) || this.store.loading());
   readonly roleLabel = computed(() => ROLE_LABELS[this.store.role()]);
   readonly editIcon = createOutline;
+  readonly flagIcon = flagOutline;
+  readonly reportContext = signal<ReportContext | null>(null);
+  readonly canReportTournament = computed(() => this.store.role() !== 'organizer');
+
+  openTournamentReport(t: TournamentVM): void {
+    this.reportContext.set(
+      buildTournamentReportContext({
+        id: t.id,
+        name: t.name,
+        description: t.description,
+      }),
+    );
+  }
 
   private readonly params = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,

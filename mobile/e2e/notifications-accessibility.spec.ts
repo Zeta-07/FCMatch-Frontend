@@ -205,7 +205,7 @@ async function contrast(
 for (const theme of ['dark', 'light'] as const) {
   test(`${theme}: contraste efectivo AA de fila no leída y foco nativo`, async ({ page }) => {
     await stub(page, theme);
-    await page.goto('/notificaciones');
+    await page.goto('/avisos');
     await expect(rows(page)).toHaveCount(2);
     await expect(
       screen(page).getByRole('button', { name: 'Actualizar', exact: true }),
@@ -239,7 +239,7 @@ for (const theme of ['dark', 'light'] as const) {
     // La app móvil fija md (prototipo aprobado); Web conserva ambos modos.
     const modes = mobile ? (['md'] as const) : (['md', 'ios'] as const);
     for (const mode of modes) {
-      await page.goto(`/notificaciones?ionic:mode=${mode}`);
+      await page.goto(`/avisos?ionic:mode=${mode}`);
       await expect(rows(page)).toHaveCount(2);
       const selected = screen(page).locator('ion-segment-button[value="all"]');
       await expect(selected).toHaveClass(new RegExp(`\\b${mode}\\b`));
@@ -266,11 +266,11 @@ for (const theme of ['dark', 'light'] as const) {
   });
 }
 
-test('dark: foco vuelve a la bandeja tras marcar y abrir sin destino implementado', async ({
+test('dark: foco vuelve a la bandeja tras marcar y abrir navega al destino de Fase 3', async ({
   page,
 }) => {
   await stub(page, 'dark');
-  await page.goto('/notificaciones');
+  await page.goto('/avisos');
   // Finish Ionic page-entry focus before directing keyboard input to an action.
   await expect(screen(page).getByRole('heading', { level: 1 })).toBeFocused();
   await expect(rows(page)).toHaveCount(2);
@@ -289,18 +289,14 @@ test('dark: foco vuelve a la bandeja tras marcar y abrir sin destino implementad
   await open.focus();
   await expect(open).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(
-    screen(page).getByRole('status').filter({ hasText: 'Esta sección todavía no está disponible' }),
-  ).toBeVisible();
-  await expect(heading).toBeFocused();
-  await expect(page).toHaveURL(/\/notificaciones$/);
+  await expect(page).toHaveURL(/\/amigos\?vista=solicitudes&tipo=recibidas&detalle=/);
 });
 
 test('dark: no anuncia vacío mientras POST relee la bandeja con demora explícita', async ({
   page,
 }) => {
   const state = await stub(page, 'dark');
-  await page.goto('/notificaciones');
+  await page.goto('/avisos');
   await expect(rows(page)).toHaveCount(2);
   await screen(page).locator('ion-segment-button[value="unread"]').click();
   const markAll = screen(page).getByRole('button', {

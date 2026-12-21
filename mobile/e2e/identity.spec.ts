@@ -512,7 +512,7 @@ const flows = [
   ['cambiar-contrasena', '/cambiar-contrasena', 'Cambiar contraseña'],
   ['mi-perfil', '/perfil', 'Mi perfil'],
   ['editar-perfil', '/editar-perfil', 'Editar perfil'],
-  ['busqueda', '/buscar', 'Buscar usuarios'],
+  ['busqueda', '/buscar', 'Amigos'],
   ['perfil-publico', `/usuarios/${id}`, 'Perfil'],
   ['ajustes', '/ajustes', 'Ajustes'],
   ['cambiar-correo', '/cambiar-correo', 'Cambiar correo'],
@@ -604,15 +604,16 @@ test('S7-D: cerrar sesión limpia perfil, borrador y retorno de búsqueda antes 
   await page.getByRole('button', { name: 'Buscar', exact: true }).click();
   await page.getByRole('link', { name: 'Ver perfil de JugadorDemo' }).click();
   await page.getByRole('button', { name: 'Volver', exact: true }).click();
-  await expect(page.locator('app-search-page ion-item')).toHaveCount(1);
+  await expect(page.locator('app-amigos-page ul.search-results li.social-row')).toHaveCount(1);
   // Client-side navigation retains Ionic's page cache; a full reload would mask stale state.
   await page
     .locator(
       mobile
-        ? 'ion-tab-button[tab="ajustes"]:visible'
-        : 'app-search-page:visible a[href="/ajustes"]',
+        ? 'ion-tab-button[tab="perfil"]:visible'
+        : 'app-amigos-page:visible ion-header a[href="/perfil"]',
     )
     .click();
+  await page.locator('app-profile-page:visible').getByRole('link', { name: 'Ajustes' }).click();
   await expect(page.getByRole('heading', { name: 'Ajustes', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
   await expect(page).toHaveURL(/\/iniciar-sesion$/);
@@ -872,7 +873,7 @@ for (const theme of ['dark', 'light']) {
     for (const [path, title, last] of [
       ['/registro', 'Crear cuenta', 'Crear cuenta'],
       ['/editar-perfil', 'Editar perfil', 'Cancelar'],
-      ['/buscar', 'Buscar usuarios', 'Buscar'],
+      ['/buscar', 'Amigos', 'Buscar'],
     ]) {
       await page.goto(path);
       await expect(page.getByRole('heading', { name: title, exact: true })).toBeFocused();
@@ -1464,8 +1465,16 @@ test('apariencia: controles sincronizados y páginas cacheadas conservan el tema
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
 
-test('perfil público: escape de texto y ausencia de Bearer', async ({ page }) => {
+test('perfil público: escape de texto, ausencia de Bearer anónimo y Bearer opcional autenticado', async ({
+  page,
+}) => {
   let bearer = '';
+  await page.route('**/api/v1/auth/refresh', (route) =>
+    route.fulfill({
+      status: 401,
+      json: { error: { code: 'UNAUTHENTICATED', message: 'Sin sesión.', details: [] } },
+    }),
+  );
   await page.route(`**/api/v1/users/${id}`, (route) => {
     bearer = route.request().headers()['authorization'] ?? '';
     return route.fulfill({
@@ -1498,13 +1507,13 @@ test('ID numérico: único ID visible, copia, enlace numérico y negociación ex
   await expect(page.getByRole('status')).toHaveText('ID copiado.');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(publicNumber);
   await page.goto('/buscar');
-  await expect(page.locator('ion-segment')).toHaveCount(0);
+  await expect(page.locator('ion-segment.amigos-segment')).toHaveCount(1);
   await field(page, 'Usuario o ID público', publicNumber);
   const exact = page.waitForRequest((req) => req.url().includes(`query=${publicNumber}`));
   await page.getByRole('button', { name: 'Buscar', exact: true }).click();
   expect(new URL((await exact).url()).searchParams.has('search')).toBe(false);
   await page.getByRole('link', { name: 'Ver perfil de JugadorDemo' }).click();
-  await expect(page).toHaveURL(new RegExp(`/usuarios/${publicNumber}$`));
+  await expect(page).toHaveURL(new RegExp(`/usuarios/${publicNumber}(?:\\?.*)?$`));
   await expect(page.locator('app-profile-page .public-id')).toHaveText(publicNumber);
   await expect(page.locator('app-profile-page main')).not.toContainText(id);
 });
@@ -1527,9 +1536,9 @@ test('búsqueda unificada manual: Enter, Tú y paginación de la consulta enviad
   await field(page, 'Usuario o ID público', 'Ju');
   await page.getByLabel('Usuario o ID público', { exact: true }).press('Tab');
   expect(requests).toHaveLength(0);
-  await expect(page.locator('ion-segment')).toHaveCount(0);
+  await expect(page.locator('ion-segment.amigos-segment')).toHaveCount(1);
   await page.getByLabel('Usuario o ID público', { exact: true }).press('Enter');
-  await expect(page.locator('app-search-page h2')).toHaveText('JugadorDemo · Tú');
+  await expect(page.locator('app-amigos-page .social-name')).toContainText('JugadorDemo · Tú');
   expect(requests).toHaveLength(1);
   expect(requests[0].searchParams.get('query')).toBe('Ju');
   await field(page, 'Usuario o ID público', 'Otro');
@@ -1538,13 +1547,14 @@ test('búsqueda unificada manual: Enter, Tú y paginación de la consulta enviad
   await expect(page.getByRole('button', { name: 'Cargar más', exact: true })).toHaveCount(0);
   expect(requests[1].searchParams.get('query')).toBe('Ju');
   expect(requests[1].searchParams.get('cursor')).toBe('synthetic-cursor');
-  await expect(page.locator('app-search-page h2')).toHaveCount(1);
+  await expect(page.locator('app-amigos-page .social-name')).toHaveCount(1);
   await page.getByRole('button', { name: 'Buscar', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Cargar más', exact: true })).toBeVisible();
   expect(requests[2].searchParams.get('query')).toBe('Otro');
   expect(requests[2].searchParams.has('cursor')).toBe(false);
   await page.goto('/perfil');
-  await expect(page.locator('app-profile-page .actions')).toHaveText('Editar perfil');
+  await expect(page.locator('app-profile-page .actions')).toContainText('Editar perfil');
+  await expect(page.locator('app-profile-page .actions')).toContainText('Ajustes');
   await expect(page.locator('app-profile-page .profile-empty h2')).toHaveText([
     'Estadísticas',
     'Historial',
@@ -1588,11 +1598,11 @@ for (const theme of ['dark', 'light']) {
       await field(page, 'Usuario o ID público', 'Ju');
       await page.getByLabel('Usuario o ID público', { exact: true }).press('Enter');
       await page.getByRole('button', { name: 'Cargar más', exact: true }).click();
-      await expect(page.locator('app-search-page ion-item')).toHaveCount(24);
+      await expect(page.locator('app-amigos-page ul.search-results li.social-row')).toHaveCount(24);
       await field(page, 'Usuario o ID público', 'Borrador');
       const link = page.getByRole('link', { name: 'Ver perfil de Jugador12', exact: true });
       await link.scrollIntoViewIfNeeded();
-      const content = page.locator('app-search-page ion-content');
+      const content = page.locator('app-amigos-page ion-content');
       const top = await content.evaluate(
         async (el) =>
           (
@@ -1609,7 +1619,7 @@ for (const theme of ['dark', 'light']) {
         .toBe(true);
       await link.click();
       await expect(page.locator('app-profile-page .public-id')).toHaveText(rows[12].publicNumber);
-      await expect(page.locator('app-search-page')).toBeHidden();
+      await expect(page.locator('app-amigos-page')).toBeHidden();
       const back = page
         .locator('app-profile-page ion-header')
         .getByRole('button', { name: 'Volver', exact: true });
@@ -1621,8 +1631,8 @@ for (const theme of ['dark', 'light']) {
       expect(backBox!.x + backBox!.width).toBeLessThanOrEqual(width);
       await page.screenshot({ path: `test-results/search-profile-back-${theme}-${width}.png` });
       await back.click();
-      await expect(page).toHaveURL(/\/buscar$/);
-      await expect(page.locator('app-search-page ion-item')).toHaveCount(24);
+      await expect(page).toHaveURL(/\/amigos\?vista=buscar/);
+      await expect(page.locator('app-amigos-page ul.search-results li.social-row')).toHaveCount(24);
       await expect(page.getByLabel('Usuario o ID público', { exact: true })).toHaveValue(
         'Borrador',
       );
@@ -1655,7 +1665,7 @@ for (const theme of ['dark', 'light']) {
       expect(queries[2].searchParams.get('query')).toBe('Ju');
       await page.getByRole('link', { name: 'Ver perfil de Jugador12', exact: true }).click();
       await page.goBack();
-      await expect(page.locator('app-search-page ion-item')).toHaveCount(24);
+      await expect(page.locator('app-amigos-page ul.search-results li.social-row')).toHaveCount(24);
       expect(queries).toHaveLength(3);
       await page.goto('/perfil');
       await expect(
@@ -1702,8 +1712,8 @@ for (const theme of ['dark', 'light'])
     await page.goto('/buscar');
     await field(page, 'Usuario o ID público', 'Ju');
     await page.getByRole('button', { name: 'Buscar', exact: true }).click();
-    await expect(page.locator('app-search-page h2')).toContainText('Tú');
-    const controls = page.locator('app-search-page button:visible, app-search-page input:visible');
+    await expect(page.locator('app-amigos-page .social-name')).toContainText('Tú');
+    const controls = page.locator('app-amigos-page button:visible, app-amigos-page input:visible');
     const count = await controls.count();
     expect(count).toBeGreaterThanOrEqual(3);
     for (const control of await controls.all()) {
@@ -1775,7 +1785,7 @@ for (const theme of ['dark', 'light'])
       if (!mobile)
         await expect(
           page.getByRole('navigation', { name: 'Principal' }).locator('[aria-current="page"]'),
-        ).toHaveText('Ajustes');
+        ).toHaveText('Perfil');
       await toggle.focus();
       await page.keyboard.press('Enter');
       await expect(page.locator('html')).toHaveAttribute(
