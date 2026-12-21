@@ -1,5 +1,6 @@
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   HostListener,
   computed,
@@ -58,7 +59,7 @@ import {
     [historyBack]="!!returnTo()"
     ><section class="profile-page-layout">
       <h1>{{ publicView ? 'Perfil' : 'Mi perfil' }}</h1>
-      @if (!publicView && session.profile()) {
+      @if (!publicView && activeView() && session.profile()) {
         <div class="actions">
           <ion-button class="profile-edit-action" fill="outline" routerLink="/editar-perfil"
             >Editar perfil</ion-button
@@ -82,7 +83,10 @@ import {
           <p class="muted">No puedes consultar la información de este usuario.</p>
           <ion-button fill="outline" (click)="goBack()">Volver</ion-button>
         </section>
-      } @else if (publicView ? publicProfile() : session.profile()?.profile; as p) {
+      } @else if (
+        activeView() && (publicView ? publicProfile() : session.profile()?.profile);
+        as p
+      ) {
         <section class="identity-card profile-card">
           <fc-profile-details
             [profile]="p"
@@ -219,7 +223,9 @@ export class ProfilePage extends AccessiblePage {
   private readonly ui = inject(UiService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly cdr = inject(ChangeDetectorRef);
   readonly session = inject(Session);
+  readonly activeView = signal(true);
   readonly publicView = this.route.snapshot.data['publicView'] === true;
   private readonly searchReturn = inject(SearchReturn);
   private readonly tournamentReturn = inject(TournamentProfileReturn);
@@ -435,11 +441,13 @@ export class ProfilePage extends AccessiblePage {
   }
 
   ionViewWillEnter(): void {
+    this.activeView.set(true);
     void this.load();
   }
 
   ionViewWillLeave(): void {
     ++this.loadVersion;
+    this.activeView.set(false);
     this.openMenu.set(false);
     this.reportContext.set(null);
     if (this.publicView) {
@@ -447,5 +455,6 @@ export class ProfilePage extends AccessiblePage {
       this.unavailable.set(false);
       this.error.set('');
     }
+    this.cdr.detectChanges();
   }
 }

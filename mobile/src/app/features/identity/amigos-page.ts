@@ -1,5 +1,6 @@
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   HostListener,
   computed,
@@ -511,6 +512,7 @@ export class AmigosPage extends AccessiblePage {
   private readonly friendsApi = inject(FriendsApi);
   private readonly blocksApi = inject(BlocksApi);
   private readonly ui = inject(UiService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   private openingProfile = false;
   private restoreScroll: number | undefined;
@@ -1059,5 +1061,6 @@ export class AmigosPage extends AccessiblePage {
     this.error.set('');
     this.friendsError.set('');
     this.requestsError.set('');
+    this.cdr.detectChanges();
   }
 }
