@@ -211,6 +211,12 @@ ion-segment-button.ios {
   --color-checked: var(--color-on-primary);
 }
 
+ion-segment-button::part(native):focus-visible {
+  outline: 2px solid var(--focus-color);
+  outline-offset: -2px;
+  border-radius: calc(var(--arena-radius-control) - 4px);
+}
+
 /* Ionic overlays share the Arena Elite surface tokens. Ionic does not expose
    shadow parts for alerts, so only its documented variables are mapped here:
    background, text, pressed states and separators inherit from the theme. */

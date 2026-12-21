@@ -40,7 +40,7 @@ import { SearchReturn } from '../../shared/identity/search-return';
         <fc-text-field
           label="Usuario o ID público"
           type="search"
-          helper="Desde 2 caracteres."
+          helper="Inicio del usuario (mín. 2 caracteres) o ID de 8 dígitos."
           [formField]="fields.search"
         />
         <ion-button type="submit" [disabled]="busy()">Buscar</ion-button>

@@ -68,7 +68,7 @@ const PAGE_SIZE = 4;
           </ion-button>
         </header>
 
-        <div class="social-modal-body">
+        <div class="friend-picker-top">
           <ion-searchbar
             placeholder="Buscar por usuario o ID"
             [value]="query()"
@@ -94,7 +94,9 @@ const PAGE_SIZE = 4;
               <p>{{ error() }}</p>
             </div>
           }
+        </div>
 
+        <div class="friend-picker-scroll">
           @if (loading() && !items().length) {
             <ul class="social-list" aria-label="Cargando amigos elegibles" aria-busy="true">
               @for (slot of skeletonSlots; track slot) {
@@ -178,7 +180,11 @@ const PAGE_SIZE = 4;
                 </li>
               }
             </ul>
+          }
+        </div>
 
+        @if (total() > pageSize) {
+          <footer class="friend-picker-footer">
             <fc-pager
               [page]="page()"
               [total]="total()"
@@ -186,8 +192,8 @@ const PAGE_SIZE = 4;
               label="amigos"
               (pageChange)="goToPage($event)"
             />
-          }
-        </div>
+          </footer>
+        }
       </div>
     </ng-template>
   </ion-modal>`,

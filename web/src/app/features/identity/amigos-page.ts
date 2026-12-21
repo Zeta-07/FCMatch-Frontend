@@ -120,10 +120,10 @@ function parsePage(value: string | null): number {
         <ion-label>Mis amigos</ion-label>
       </ion-segment-button>
       <ion-segment-button value="solicitudes">
-        <ion-label>
-          Solicitudes
+        <ion-label class="seg-label">
+          <span class="seg-text">Solicitudes</span>
           @if (receivedTotal() > 0) {
-            ({{ receivedTotal() }})
+            <span class="seg-count">({{ receivedTotal() }})</span>
           }
         </ion-label>
       </ion-segment-button>
@@ -371,7 +371,7 @@ function parsePage(value: string | null): number {
           <fc-text-field
             label="Usuario o ID público"
             type="search"
-            helper="Desde 2 caracteres."
+            helper="Inicio del usuario (mín. 2 caracteres) o ID de 8 dígitos."
             [formField]="fields.search"
           />
           <ion-button type="submit" [disabled]="busy()">Buscar</ion-button>

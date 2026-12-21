@@ -174,6 +174,12 @@ export function invitationPresentation(item: TournamentInvitationItem): Invitati
                 <dt>Invitó</dt>
                 <dd>&#64;{{ inv.inviter.username }}</dd>
               </div>
+              @if (isOrganizerView(inv)) {
+                <div>
+                  <dt>Invitado</dt>
+                  <dd>&#64;{{ inv.invitee.username }}</dd>
+                </div>
+              }
               @if (wasTransferred(inv)) {
                 <div>
                   <dt>Organiza</dt>
@@ -209,9 +215,13 @@ export function invitationPresentation(item: TournamentInvitationItem): Invitati
                 <h3>Invitación aceptada</h3>
                 <p class="muted">
                   {{
-                    acceptedOutcome() === 'already_member'
-                      ? 'Ya participabas en este torneo; tu plaza no cambió.'
-                      : 'Tu plaza en el torneo está confirmada.'
+                    isOrganizerView(inv)
+                      ? '@' +
+                        inv.invitee.username +
+                        ' aceptó la invitación y ya participa en el torneo.'
+                      : acceptedOutcome() === 'already_member'
+                        ? 'Ya participabas en este torneo; tu plaza no cambió.'
+                        : 'Tu plaza en el torneo está confirmada.'
                   }}
                 </p>
                 <div class="social-modal-actions">
@@ -399,6 +409,11 @@ export class InvitationModal {
 
   wasTransferred(inv: TournamentInvitationItem): boolean {
     return inv.inviter.publicId !== inv.currentOrganizer.publicId;
+  }
+
+  isOrganizerView(inv: TournamentInvitationItem): boolean {
+    const me = this.session.profile()?.profile.publicNumber;
+    return Boolean(me && inv.invitee.publicNumber !== me);
   }
 
   private reset(): void {

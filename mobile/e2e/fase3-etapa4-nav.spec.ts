@@ -135,10 +135,10 @@ test('Móvil Etapa 4: 4 pestañas Torneos · Amigos · Avisos · Perfil, Ajustes
   await page.goto('/buscar');
   await expect(page).toHaveURL(/\/amigos\?vista=buscar/);
   await expect(tabs.nth(1)).toHaveAttribute('aria-current', 'page');
-  const paddingTop = await page
+  const paddingStart = await page
     .locator('ion-input[type="search"]')
-    .evaluate((el) => getComputedStyle(el).getPropertyValue('--padding-top').trim());
-  expect(paddingTop).toBe('0.85rem');
+    .evaluate((el) => getComputedStyle(el).getPropertyValue('--padding-start').trim());
+  expect(paddingStart).toMatch(/^(1rem|16px)$/);
 
   // Perfil incluye Ajustes y abrir Ajustes mantiene activa la pestaña Perfil con vuelta R2.
   await tabs.nth(3).click();

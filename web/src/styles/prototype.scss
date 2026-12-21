@@ -420,13 +420,11 @@ ion-select {
   min-height: 52px;
 }
 
-/* Ajustes visuales aprobados de Fase 3: padding interior del buscador y
-   separación legible entre etiqueta y valor. */
+/* Ajustes visuales aprobados de Fase 3: buscador consistente con outline del login
+   y separación legible entre etiqueta y valor sin desplazar la muesca outline. */
 ion-input[type='search'] {
-  --padding-top: 0.85rem;
-  --padding-bottom: 0.85rem;
-  --padding-start: 0.95rem;
-  --padding-end: 0.95rem;
+  --padding-start: 1rem;
+  --padding-end: 1rem;
 }
 
 ion-searchbar {
@@ -438,7 +436,7 @@ ion-searchbar {
   --icon-color: var(--text-secondary);
   --clear-button-color: var(--text-secondary);
   --border-radius: var(--arena-radius-control);
-  --box-shadow: none;
+  --box-shadow: inset 0 0 0 1px var(--border-subtle);
 }
 
 ion-searchbar .searchbar-input-container {
@@ -446,6 +444,7 @@ ion-searchbar .searchbar-input-container {
   border-radius: var(--arena-radius-control);
   background: var(--arena-input-surface);
   min-height: 48px;
+  overflow: hidden;
 }
 
 ion-searchbar input.searchbar-input {
@@ -453,11 +452,12 @@ ion-searchbar input.searchbar-input {
   padding-bottom: 0.7rem;
   padding-inline-start: 2.75rem;
   padding-inline-end: 2.5rem;
+  border-radius: var(--arena-radius-control);
 }
 
-ion-input::part(label),
-ion-textarea::part(label),
-ion-select::part(label) {
+ion-input:not(.input-fill-outline)::part(label),
+ion-textarea:not(.textarea-fill-outline)::part(label),
+ion-select:not(.select-fill-outline)::part(label) {
   color: var(--text-secondary);
   font-size: 0.8rem;
   font-weight: 650;
@@ -465,9 +465,9 @@ ion-select::part(label) {
   margin-bottom: 0.35rem;
 }
 
-ion-input .label-text-wrapper,
-ion-textarea .label-text-wrapper,
-ion-select .label-text-wrapper {
+ion-input:not(.input-fill-outline) .label-text-wrapper,
+ion-textarea:not(.textarea-fill-outline) .label-text-wrapper,
+ion-select:not(.select-fill-outline) .label-text-wrapper {
   margin-bottom: 0.4rem;
 }
 

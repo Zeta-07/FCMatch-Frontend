@@ -115,6 +115,46 @@ async function stub(page: Page, theme: 'dark' | 'light' = 'dark', unreadCount = 
       const match = notifications.find((n) => n.id === id) ?? notifications[0];
       return answer(route, { ...match, readAt: stamp });
     }
+    if (url.pathname === `/api/v1/invitations/${uuid(302)}`)
+      return answer(route, {
+        id: uuid(302),
+        tournamentId: uuid(900),
+        tournamentName: 'Copa Aceptada',
+        tournamentFormat: 'knockout',
+        tournamentStatus: 'open',
+        maxParticipants: 8,
+        occupiedSlots: 4,
+        status: 'accepted',
+        inviter: {
+          publicId: uuid(1),
+          publicNumber: '12345678',
+          username: 'JugadorDemo',
+          leagueName: 'Liga Norte',
+          avatar: null,
+          avatarSuppressed: false,
+        },
+        currentOrganizer: {
+          publicId: uuid(1),
+          publicNumber: '12345678',
+          username: 'JugadorDemo',
+          leagueName: 'Liga Norte',
+          avatar: null,
+          avatarSuppressed: false,
+        },
+        invitee: {
+          publicId: uuid(2),
+          publicNumber: '87654321',
+          username: 'RivalPrueba',
+          leagueName: 'Liga Sur',
+          avatar: null,
+          avatarSuppressed: false,
+        },
+        canAccept: false,
+        alreadyMember: true,
+        createdAt: stamp,
+        respondedAt: stamp,
+        updatedAt: stamp,
+      });
     if (url.pathname === '/api/v1/tournaments')
       return answer(route, { page: 1, limit: 20, total: 0, items: [] });
     return answer(
@@ -149,10 +189,10 @@ test('Web Etapa 4: 4 destinos exactos sin campana separada, badge en Avisos, Bus
 
   const searchInput = page.locator('ion-input[type="search"]');
   await expect(searchInput).toBeVisible();
-  const paddingTop = await searchInput.evaluate((el) =>
-    getComputedStyle(el).getPropertyValue('--padding-top').trim(),
+  const paddingStart = await searchInput.evaluate((el) =>
+    getComputedStyle(el).getPropertyValue('--padding-start').trim(),
   );
-  expect(paddingTop).toBe('0.85rem');
+  expect(paddingStart).toMatch(/^(1rem|16px)$/);
 
   await page.getByRole('searchbox').fill('Rival');
   await page.getByRole('button', { name: 'Buscar' }).click();
@@ -202,6 +242,10 @@ test('Web Etapa 4: Avisos redirige /notificaciones -> /avisos, muestra etiquetas
   await page.goto('/avisos');
   await page.getByRole('button', { name: 'Abrir: Tienes una invitación a un torneo' }).click();
   await expect(page).toHaveURL(new RegExp(`/torneos\\?vista=invitaciones&detalle=${uuid(301)}`));
+
+  await page.goto('/avisos');
+  await page.getByRole('button', { name: 'Abrir: Aceptaron tu invitación a un torneo' }).click();
+  await expect(page).toHaveURL(new RegExp(`/torneos/${uuid(900)}\\?ver=jugadores`));
 });
 
 test('Web Etapa 4: ancho 320px sin desbordamiento y badge visible en ambos temas', async ({

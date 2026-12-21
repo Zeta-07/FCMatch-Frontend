@@ -69,6 +69,10 @@ import { Notifications } from '../core/notifications/notifications';
       --color: var(--text-secondary);
       --color-selected: var(--arena-action);
     }
+    ion-tab-button[aria-current='page'] {
+      color: var(--arena-action);
+      --color: var(--arena-action);
+    }
     ion-label {
       max-width: 100%;
       overflow: hidden;

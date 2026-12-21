@@ -2,6 +2,7 @@ import { Injectable, computed, effect, inject, signal, untracked } from '@angula
 import { Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Session } from '../session/session';
+import { InvitationsApi } from '../social/invitations-api';
 import { NotificationsApi, type NotificationFilter } from './notifications-api';
 import type { Notification } from '../api/types.gen';
 import { PollingSession } from '../sync/polling';
@@ -51,6 +52,7 @@ function notificationError(error: unknown) {
 @Injectable({ providedIn: 'root' })
 export class Notifications {
   private readonly api = inject(NotificationsApi);
+  private readonly invitationsApi = inject(InvitationsApi);
   private readonly session = inject(Session);
   private readonly router = inject(Router);
   private readonly epoch = signal(-1);
@@ -324,6 +326,20 @@ export class Notifications {
       return;
     }
     if (target.kind === 'tournament_invitation') {
+      if (item.type === 'tournament_invitation_accepted') {
+        try {
+          const invitation = await this.invitationsApi.getMyInvitation(target.id);
+          if (!this.valid(revision)) return;
+          if (invitation.tournamentId) {
+            await this.router.navigate(['/torneos', invitation.tournamentId], {
+              queryParams: { ver: 'jugadores' },
+            });
+            return;
+          }
+        } catch {
+          if (!this.valid(revision)) return;
+        }
+      }
       await this.router.navigate(['/torneos'], {
         queryParams: { vista: 'invitaciones', detalle: target.id },
       });
