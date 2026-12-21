@@ -32,6 +32,7 @@ import {
   closeOutline,
   expandOutline,
   eyeOutline,
+  flagOutline,
   imageOutline,
   lockClosedOutline,
   pencilOutline,
@@ -59,6 +60,8 @@ import { UiService } from '../../../core/proto/ui';
 import { PollingSession } from '../../../core/sync/polling';
 import { Avatar } from '../../../shared/proto/avatar';
 import { StatusPill } from '../../../shared/proto/status-pill';
+import { buildEvidenceReportContext, ReportContext } from '../../../core/social/reports-api';
+import { ReportModal } from '../../../shared/social/report-modal';
 
 type ScoreMode = 'report' | 'edit' | 'direct' | 'resolve';
 type ActionKind = ScoreMode | 'confirm' | 'dispute' | 'delegate';
@@ -87,6 +90,7 @@ interface MatchAction {
     IonTextarea,
     Avatar,
     StatusPill,
+    ReportModal,
   ],
   host: { class: 'app-page' },
   template: `@if (tournament(); as t) {
@@ -532,7 +536,7 @@ interface MatchAction {
 
         <ion-modal
           [isOpen]="evidenceOpen()"
-          (didDismiss)="evidenceOpen.set(false)"
+          (didDismiss)="onEvidenceDismissed()"
           class="evidence-modal"
         >
           <ng-template>
@@ -558,6 +562,19 @@ interface MatchAction {
                     <div class="evidence-preview evidence-preview--large">
                       <img [src]="item.url" [alt]="'Evidencia ' + (index + 1)" />
                     </div>
+                    @if (canReportEvidence()) {
+                      <div class="evidence-report-row">
+                        <ion-button
+                          fill="outline"
+                          size="small"
+                          class="danger-action"
+                          (click)="reportEvidence(item.id)"
+                        >
+                          <ion-icon slot="start" [icon]="flagIcon" aria-hidden="true" />
+                          Denunciar evidencia
+                        </ion-button>
+                      </div>
+                    }
                   }
                   <p class="meta evidence-note">
                     <ion-icon [icon]="image" aria-hidden="true" />
@@ -573,6 +590,10 @@ interface MatchAction {
             </ion-content>
           </ng-template>
         </ion-modal>
+
+        @defer (when reportContext()) {
+          <fc-report-modal [context]="reportContext()" (closed)="reportContext.set(null)" />
+        }
       } @else {
         <ion-header class="app-header">
           <ion-toolbar class="app-toolbar">
@@ -692,6 +713,8 @@ export class MatchDetailPage implements OnDestroy {
   readonly evidenceError = signal(false);
   readonly scoreError = signal('');
   readonly evidenceOpen = signal(false);
+  readonly reportContext = signal<ReportContext | null>(null);
+  private pendingReport: ReportContext | null = null;
   readonly disputeOpen = signal(false);
   readonly disputeText = signal('');
   readonly disputeTouched = signal(false);
@@ -720,6 +743,7 @@ export class MatchDetailPage implements OnDestroy {
   readonly clock = timeOutline;
   readonly expand = expandOutline;
   readonly eye = eyeOutline;
+  readonly flagIcon = flagOutline;
   readonly image = imageOutline;
   readonly shield = shieldCheckmarkOutline;
   readonly trash = trashOutline;
@@ -731,6 +755,31 @@ export class MatchDetailPage implements OnDestroy {
   readonly chevronDown = chevronDownOutline;
   readonly lock = lockClosedOutline;
 
+  canReportEvidence(): boolean {
+    const reporter = this.report()?.reporterPublicId;
+    const me = this.sessionId();
+    return !reporter || !me || reporter !== me;
+  }
+
+  reportEvidence(itemId: string): void {
+    const home = this.homePlayer()?.username ?? 'Local';
+    const away = this.awayPlayer()?.username ?? 'Visitante';
+    this.pendingReport = buildEvidenceReportContext({
+      id: itemId,
+      matchLabel: `${home} vs ${away}`,
+    });
+    this.evidenceOpen.set(false);
+  }
+
+  onEvidenceDismissed(): void {
+    this.evidenceOpen.set(false);
+    if (this.pendingReport) {
+      const next = this.pendingReport;
+      this.pendingReport = null;
+      this.reportContext.set(next);
+    }
+  }
+
   async ionViewWillEnter(): Promise<void> {
     this.viewActive = true;
     await this.initialize();
@@ -739,6 +788,8 @@ export class MatchDetailPage implements OnDestroy {
 
   ionViewWillLeave(): void {
     this.viewActive = false;
+    this.pendingReport = null;
+    this.reportContext.set(null);
     this.stopPolling();
   }
 

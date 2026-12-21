@@ -45,6 +45,7 @@ export function playerById(t: Tournament, id: string | null): Player | null {
         tone: identity.tone,
         status: identity.status,
         participationStatus: identity.participationStatus,
+        avatarSuppressed: identity.avatarSuppressed,
       }
     : null;
 }

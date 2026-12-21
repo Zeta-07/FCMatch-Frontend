@@ -67,6 +67,7 @@ let nextField = 0;
       labelPlacement="stacked"
       [label]="label()"
       [type]="type() === 'password' && visible() ? 'text' : type()"
+      [attr.type]="type() === 'password' && visible() ? 'text' : type()"
       [clearOnEdit]="type() === 'password' ? false : undefined"
       [autocomplete]="autocomplete()"
       [value]="value()"

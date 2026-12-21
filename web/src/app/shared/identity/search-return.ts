@@ -2,8 +2,14 @@ import { Injectable, effect, inject, signal } from '@angular/core';
 import { Session } from '../../core/session/session';
 import type { NumericPublicProfile } from '../../core/api/types.gen';
 
+export type AmigosReturnTab = 'mis-amigos' | 'solicitudes' | 'buscar';
+export type AmigosReturnDirection = 'recibidas' | 'enviadas';
+
 export interface SearchSnapshot {
   target: string;
+  vista?: AmigosReturnTab;
+  tipo?: AmigosReturnDirection;
+  page?: number;
   query: string;
   input: string;
   items: NumericPublicProfile[];
@@ -15,6 +21,18 @@ export interface SearchSnapshot {
 interface TournamentSnapshot {
   target: string;
   origin: string;
+}
+
+export function buildAmigosReturnUrl(snapshot: SearchSnapshot): string {
+  const vista = snapshot.vista ?? 'buscar';
+  const params = new URLSearchParams();
+  if (vista !== 'mis-amigos') params.set('vista', vista);
+  if (vista === 'solicitudes' && snapshot.tipo === 'enviadas') params.set('tipo', 'enviadas');
+  if (vista !== 'buscar' && snapshot.page && snapshot.page > 1) {
+    params.set('pagina', String(snapshot.page));
+  }
+  const qs = params.toString();
+  return qs ? `/amigos?${qs}` : '/amigos';
 }
 
 // One navigation snapshot, in memory only. Never restore another session's state.

@@ -105,7 +105,7 @@ test.describe('R2 móvil: cabeceras y avisos', () => {
         for (const [name, path, selector] of [
           ['torneos', '/torneos', 'app-tournament-list-page:visible'],
           ['perfil', '/perfil', 'app-profile-page:visible'],
-          ['avisos', '/notificaciones', 'app-notifications-page:visible'],
+          ['avisos', '/avisos', 'app-notifications-page:visible'],
         ] as const) {
           await page.goto(path);
           await expect(page.locator(selector)).toHaveCount(1);

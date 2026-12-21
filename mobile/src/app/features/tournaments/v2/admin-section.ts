@@ -2,13 +2,18 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { IonButton } from '@ionic/angular/ion-button';
 import { IonIcon } from '@ionic/angular/ion-icon';
+import { IonLabel } from '@ionic/angular/ion-label';
+import { IonSegment } from '@ionic/angular/ion-segment';
+import { IonSegmentButton } from '@ionic/angular/ion-segment-button';
 import { IonSelect } from '@ionic/angular/ion-select';
 import { IonSelectOption } from '@ionic/angular/ion-select-option';
 import {
@@ -17,6 +22,7 @@ import {
   linkOutline,
   lockClosedOutline,
   peopleOutline,
+  personAddOutline,
   playOutline,
   shareSocialOutline,
   swapHorizontalOutline,
@@ -34,11 +40,31 @@ import {
   playersLabel,
 } from '../../../core/proto/selectors';
 import { UiService } from '../../../core/proto/ui';
+import { InvitationsApi } from '../../../core/social/invitations-api';
+import { revokeInvitationConfirm } from '../../../core/social/confirm-presets';
+import { formatLocalDate, socialErrorMessage } from '../../../core/social/social-error';
+import { Session } from '../../../core/session/session';
+import { Pager } from '../../../shared/proto/pager';
+import { SocialAvatar } from '../../../shared/social/social-avatar';
+import { FriendPickerModal } from '../../../shared/social/friend-picker-modal';
+import { invitationPresentation } from '../../../shared/social/invitation-modal';
+import type { TournamentInvitationItem } from '../../../core/api/types.gen';
 
 @Component({
   selector: 'fc-admin-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonButton, IonIcon, IonSelect, IonSelectOption],
+  imports: [
+    IonButton,
+    IonIcon,
+    IonLabel,
+    IonSegment,
+    IonSegmentButton,
+    IonSelect,
+    IonSelectOption,
+    Pager,
+    SocialAvatar,
+    FriendPickerModal,
+  ],
   template: `
     @if (role() !== 'organizer' && role() !== 'collaborator') {
       <div class="gate-panel">
@@ -52,7 +78,7 @@ import { UiService } from '../../../core/proto/ui';
       @if (role() === 'organizer') {
         <section class="admin-card">
           <header class="admin-card__head">
-            <h2 class="admin-card__title">Invitación</h2>
+            <h2 class="admin-card__title">Enlace y código</h2>
             <span class="meta meta--tight"
               >{{ tournament().participants.length }} / {{ tournament().maxParticipants }}</span
             >
@@ -121,6 +147,119 @@ import { UiService } from '../../../core/proto/ui';
             </div>
           }
         </section>
+
+        <section class="admin-card admin-invitations-card">
+          <header class="admin-card__head">
+            <div>
+              <h2 class="admin-card__title">Invitaciones personales</h2>
+              <span class="meta meta--tight">{{ pendingInvitationsLabel() }}</span>
+            </div>
+            <ion-button
+              class="action"
+              size="small"
+              [disabled]="!invitationActive() || isFull()"
+              (click)="openPicker()"
+            >
+              <ion-icon slot="start" [icon]="addFriendIcon" aria-hidden="true" />
+              Invitar amigos
+            </ion-button>
+          </header>
+
+          @if (!invitationActive()) {
+            <p class="meta meta--tight invite-note">
+              Solo pueden enviarse invitaciones personales mientras el torneo esté abierto.
+            </p>
+          } @else if (isFull()) {
+            <p class="meta meta--tight invite-note" role="status">
+              El torneo está lleno. No se pueden enviar nuevas invitaciones; las pendientes siguen
+              activas.
+            </p>
+          }
+
+          <ion-segment
+            class="inner-segment"
+            [value]="invFilter()"
+            (ionChange)="selectInvFilter($event.detail.value)"
+            aria-label="Filtrar invitaciones enviadas"
+          >
+            <ion-segment-button value="pending">
+              <ion-label>Pendientes ({{ invPendingTotal() }})</ion-label>
+            </ion-segment-button>
+            <ion-segment-button value="history">
+              <ion-label>Historial</ion-label>
+            </ion-segment-button>
+          </ion-segment>
+
+          @if (invError()) {
+            <div class="social-inline-banner tone-danger" role="alert">
+              <p>{{ invError() }}</p>
+            </div>
+            <ion-button fill="outline" size="small" (click)="reloadInvitations()">
+              Reintentar
+            </ion-button>
+          } @else if (!invLoading() && !sentInvitations().length) {
+            <p class="meta meta--tight" role="status">
+              {{
+                invFilter() === 'pending'
+                  ? 'No hay invitaciones pendientes.'
+                  : 'Sin invitaciones en el historial.'
+              }}
+            </p>
+          } @else if (sentInvitations().length) {
+            <ul class="social-list admin-invitations-list" aria-label="Invitaciones enviadas">
+              @for (inv of sentInvitations(); track inv.id) {
+                <li class="social-row">
+                  <div class="social-identity-static">
+                    <fc-social-avatar
+                      [username]="inv.invitee.username"
+                      [avatarUrl]="inv.invitee.avatar?.url"
+                      [suppressed]="inv.invitee.avatarSuppressed"
+                    />
+                    <div class="social-copy">
+                      <span class="social-name">&#64;{{ inv.invitee.username }}</span>
+                      <span class="search-public-id">ID {{ inv.invitee.publicNumber }}</span>
+                      <span class="social-meta">Enviada el {{ formatDate(inv.createdAt) }}</span>
+                    </div>
+                  </div>
+                  <div class="social-row-actions">
+                    @if (inv.status === 'pending' && invitationActive()) {
+                      <ion-button
+                        fill="outline"
+                        size="small"
+                        class="danger-action"
+                        [disabled]="revokingId() === inv.id"
+                        (click)="revokeInvitation(inv)"
+                      >
+                        Revocar invitación
+                      </ion-button>
+                    } @else {
+                      <span [class]="'row-state row-state--' + invitationTone(inv)">
+                        {{ invitationLabel(inv) }}
+                      </span>
+                    }
+                  </div>
+                </li>
+              }
+            </ul>
+
+            <fc-pager
+              [page]="invPage()"
+              [total]="invTotal()"
+              [pageSize]="4"
+              label="invitaciones enviadas"
+              (pageChange)="invPage.set($event)"
+            />
+          }
+        </section>
+
+        @defer (when pickerOpen()) {
+          <fc-friend-picker-modal
+            [tournamentId]="pickerOpen() ? tournament().id : null"
+            [tournamentName]="tournament().name"
+            (invited)="onFriendInvited()"
+            (closed)="pickerOpen.set(false)"
+          />
+        }
       }
 
       <section class="admin-card">
@@ -298,6 +437,8 @@ export class AdminSection {
   private readonly store = inject(PrototypeStore);
   private readonly webBase = inject(WEB_CLIENT_URL);
   private readonly ui = inject(UiService);
+  private readonly invitationsApi = inject(InvitationsApi);
+  private readonly session = inject(Session);
   readonly selectedCollaborator = signal('');
   readonly selectedOrganizer = signal('');
   readonly lock = lockClosedOutline;
@@ -309,7 +450,129 @@ export class AdminSection {
   readonly warning = warningOutline;
   readonly trash = trashOutline;
   readonly people = peopleOutline;
+  readonly addFriendIcon = personAddOutline;
   readonly swap = swapHorizontalOutline;
+
+  readonly pickerOpen = signal(false);
+  readonly invFilter = signal<'pending' | 'history'>('pending');
+  readonly invPage = signal(1);
+  readonly invTotal = signal(0);
+  readonly invPendingTotal = signal(0);
+  readonly sentInvitations = signal<TournamentInvitationItem[]>([]);
+  readonly invLoading = signal(false);
+  readonly invError = signal('');
+  readonly revokingId = signal('');
+  private invVersion = 0;
+
+  readonly isFull = computed(
+    () => this.tournament().participants.length >= this.tournament().maxParticipants,
+  );
+  readonly pendingInvitationsLabel = computed(() => {
+    const count = this.invPendingTotal();
+    return count === 1 ? '1 pendiente' : `${count} pendientes`;
+  });
+
+  constructor() {
+    effect(() => {
+      if (this.role() !== 'organizer') return;
+      const tournamentId = this.tournament().id;
+      const filter = this.invFilter();
+      const page = this.invPage();
+      this.session.revision();
+      untracked(() => {
+        void this.loadSentInvitations(tournamentId, filter, page);
+      });
+    });
+  }
+
+  formatDate(iso: string): string {
+    return formatLocalDate(iso);
+  }
+
+  invitationLabel(inv: TournamentInvitationItem): string {
+    return invitationPresentation(inv).label;
+  }
+
+  invitationTone(inv: TournamentInvitationItem): string {
+    return invitationPresentation(inv).tone;
+  }
+
+  openPicker(): void {
+    if (!this.invitationActive() || this.isFull()) return;
+    this.pickerOpen.set(true);
+  }
+
+  selectInvFilter(value: string | number | undefined): void {
+    const next = value === 'history' ? 'history' : 'pending';
+    if (next === this.invFilter()) return;
+    this.invFilter.set(next);
+    this.invPage.set(1);
+  }
+
+  onFriendInvited(): void {
+    void this.reloadInvitations();
+  }
+
+  reloadInvitations(): void {
+    void this.loadSentInvitations(this.tournament().id, this.invFilter(), this.invPage());
+  }
+
+  private async loadSentInvitations(
+    tournamentId: string,
+    filter: 'pending' | 'history',
+    page: number,
+  ): Promise<void> {
+    const version = ++this.invVersion;
+    const revision = this.session.revision();
+    this.invLoading.set(true);
+    this.invError.set('');
+    try {
+      const [primary, pendingCount] = await Promise.all([
+        this.invitationsApi.listTournamentInvitations(tournamentId, filter, page, 4),
+        filter === 'history'
+          ? this.invitationsApi
+              .listTournamentInvitations(tournamentId, 'pending', 1, 1)
+              .catch(() => null)
+          : Promise.resolve(null),
+      ]);
+      if (version !== this.invVersion || revision !== this.session.revision()) return;
+      if (filter === 'pending') {
+        this.invPendingTotal.set(primary.total);
+      } else if (pendingCount) {
+        this.invPendingTotal.set(pendingCount.total);
+      }
+      if (!primary.items.length && page > 1 && primary.total > 0) {
+        this.invPage.set(Math.max(1, Math.ceil(primary.total / 4)));
+        return;
+      }
+      this.sentInvitations.set(primary.items);
+      this.invTotal.set(primary.total);
+    } catch (err) {
+      if (version !== this.invVersion || revision !== this.session.revision()) return;
+      this.invError.set(socialErrorMessage(err));
+    } finally {
+      if (version === this.invVersion) this.invLoading.set(false);
+    }
+  }
+
+  async revokeInvitation(inv: TournamentInvitationItem): Promise<void> {
+    if (this.revokingId()) return;
+    const confirmed = await this.ui.confirm(revokeInvitationConfirm(inv.invitee.username));
+    if (!confirmed) return;
+    this.revokingId.set(inv.id);
+    const revision = this.session.revision();
+    try {
+      await this.invitationsApi.revokeTournamentInvitation(this.tournament().id, inv.id);
+      if (revision !== this.session.revision()) return;
+      void this.ui.notify('Invitación revocada.');
+      await this.loadSentInvitations(this.tournament().id, this.invFilter(), this.invPage());
+    } catch (err) {
+      if (revision !== this.session.revision()) return;
+      void this.ui.notify(socialErrorMessage(err), 'danger');
+    } finally {
+      this.revokingId.set('');
+    }
+  }
 
   readonly disputes = computed(() => openDisputes(this.tournament()));
   readonly playerCount = computed(() => playersLabel(this.tournament().participants.length));

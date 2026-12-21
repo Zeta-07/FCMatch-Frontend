@@ -420,6 +420,111 @@ ion-select {
   min-height: 52px;
 }
 
+/* Ajustes visuales aprobados de Fase 3: buscador consistente con outline del login
+   y separación legible entre etiqueta y valor sin desplazar la muesca outline. */
+ion-input[type='search'] {
+  --padding-start: 1rem;
+  --padding-end: 1rem;
+}
+
+ion-searchbar {
+  padding: 0;
+  min-height: 48px;
+  --background: var(--arena-input-surface);
+  --color: var(--text-primary);
+  --placeholder-color: var(--text-secondary);
+  --icon-color: var(--text-secondary);
+  --clear-button-color: var(--text-secondary);
+  --border-radius: var(--arena-radius-control);
+  --box-shadow: inset 0 0 0 1px var(--border-subtle);
+}
+
+ion-searchbar .searchbar-input-container {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--arena-radius-control);
+  background: var(--arena-input-surface);
+  min-height: 48px;
+  overflow: hidden;
+}
+
+ion-searchbar input.searchbar-input {
+  padding-top: 0.7rem;
+  padding-bottom: 0.7rem;
+  padding-inline-start: 2.75rem;
+  padding-inline-end: 2.5rem;
+  border-radius: var(--arena-radius-control);
+}
+
+ion-input:not(.input-fill-outline)::part(label),
+ion-textarea:not(.textarea-fill-outline)::part(label),
+ion-select:not(.select-fill-outline)::part(label) {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 650;
+  line-height: 1.35;
+  margin-bottom: 0.35rem;
+}
+
+ion-input:not(.input-fill-outline) .label-text-wrapper,
+ion-textarea:not(.textarea-fill-outline) .label-text-wrapper,
+ion-select:not(.select-fill-outline) .label-text-wrapper {
+  margin-bottom: 0.4rem;
+}
+
+.facts-grid {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.facts-grid > div {
+  padding: 0.75rem 0.85rem;
+  border-radius: var(--arena-radius-control);
+  background: var(--bg-subtle);
+}
+
+.facts-grid dt,
+.profile-id-row dt {
+  margin: 0 0 0.3rem;
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.facts-grid dd,
+.profile-id-row dd {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.context-label {
+  display: block;
+  margin-bottom: 0.35rem;
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.social-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+}
+
+.social-copy strong {
+  line-height: 1.35;
+}
+
+.social-copy > span,
+.social-copy > p {
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
 ion-textarea {
   padding-block: 0.65rem;
 }
@@ -3627,4 +3732,14 @@ ion-button.page-create {
 
 .summary-note {
   margin-top: 0.6rem;
+}
+
+.avatar--suppressed {
+  background: color-mix(in srgb, var(--text-secondary) 14%, var(--bg-elevated));
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+}
+
+.avatar--suppressed ion-icon {
+  font-size: 1.05em;
 }

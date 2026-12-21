@@ -97,7 +97,7 @@ test.describe('R2: cabecera y notificaciones', () => {
       }) => {
         await page.setViewportSize({ width, height: 900 });
         await stub(page, theme);
-        await page.goto('/notificaciones');
+        await page.goto('/avisos');
         const screen = page.locator('app-notifications-page:visible');
         const title = screen.getByRole('heading', { level: 1, name: 'Tu actividad, al día.' });
         await expect(title).toBeVisible();
@@ -121,7 +121,7 @@ test.describe('R2: cabecera y notificaciones', () => {
           expect(box.height).toBeGreaterThanOrEqual(44);
           expect(box.width).toBeGreaterThanOrEqual(44);
         }
-        const label = nav.locator('a').filter({ hasText: 'Ajustes' }).locator('.nav-label');
+        const label = nav.locator('a').filter({ hasText: 'Perfil' }).locator('.nav-label');
         if (width <= 390) await expect(label).toHaveCSS('position', 'absolute');
         else await expect(label).not.toHaveCSS('position', 'absolute');
         const group = screen.getByRole('group', { name: 'Acciones de la bandeja' });
