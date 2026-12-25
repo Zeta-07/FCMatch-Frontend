@@ -70,10 +70,33 @@ export function matchError(error: unknown): string {
       case 429:
         return 'Demasiadas solicitudes seguidas. Espera unos minutos e inténtalo de nuevo.';
       case 503:
-        return 'El almacenamiento de evidencias no está disponible. Inténtalo más tarde.';
+        return unavailableMatchError(error);
     }
   }
   return identityError(error);
+}
+
+/**
+ * Distingue la indisponibilidad explícita del almacenamiento de evidencias de
+ * otros fallos 503 del servicio o de la puerta de enlace sin exponer texto no
+ * confiable.
+ */
+function unavailableMatchError(error: HttpErrorResponse): string {
+  const code = errorCode(error);
+  if (code === 'STORAGE_UNAVAILABLE') {
+    return 'El almacenamiento de evidencias no está disponible. Inténtalo más tarde.';
+  }
+  if (code === 'UPLOAD_BUSY') {
+    return 'Hay demasiadas cargas de evidencias en curso. Inténtalo más tarde.';
+  }
+  return 'El servicio no está disponible en este momento. Inténtalo más tarde.';
+}
+
+function errorCode(error: HttpErrorResponse): string {
+  const body: unknown = error.error;
+  if (!body || typeof body !== 'object' || !('error' in body)) return '';
+  const failure = (body as { error?: { code?: unknown } }).error;
+  return typeof failure?.code === 'string' ? failure.code.trim() : '';
 }
 
 /**
