@@ -1137,6 +1137,93 @@ test('MATCH_BLOCKED: muestra el mensaje del Backend sin tratarlo como versión',
   ).toBeVisible();
 });
 
+test('503: distingue STORAGE_UNAVAILABLE, UPLOAD_BUSY y SERVICE_UNAVAILABLE sin mensajes falsos', async ({
+  page,
+}) => {
+  await stub(page, { account: 1 });
+  let directAttempt = 0;
+  await page.route('**/api/v1/matches/*/result', (route) => {
+    directAttempt++;
+    if (directAttempt === 1) {
+      return route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          error: {
+            code: 'SERVICE_UNAVAILABLE',
+            message: 'El servicio no está disponible. Inténtalo más tarde.',
+            details: [],
+          },
+        }),
+      });
+    }
+    return route.fulfill({
+      status: 500,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        error: {
+          code: 'INTERNAL_ERROR',
+          message: 'Ocurrió un error interno.',
+          details: [],
+        },
+      }),
+    });
+  });
+  await openMatch(page, uuid(501));
+  await page.getByRole('button', { name: 'Registrar resultado' }).click();
+  await page.getByLabel('Goles de Jugador 2').fill('2');
+  await page.getByLabel('Goles de Jugador 7').fill('1');
+  await page.getByRole('button', { name: 'Confirmar resultado' }).click();
+  await expect(
+    page.getByText('El servicio no está disponible en este momento. Inténtalo más tarde.'),
+  ).toBeVisible();
+  await expect(page.getByText(/almacenamiento de evidencias/i)).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Confirmar resultado' }).click();
+  await expect(
+    page.getByText('El servicio no está disponible. Inténtalo más tarde.'),
+  ).toBeVisible();
+  await expect(page.getByText(/almacenamiento de evidencias/i)).toHaveCount(0);
+
+  await stub(page, { account: 2 });
+  let reportAttempt = 0;
+  await page.route('**/api/v1/matches/*/report', (route) => {
+    reportAttempt++;
+    return route.fulfill({
+      status: 503,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        error: {
+          code: reportAttempt === 1 ? 'STORAGE_UNAVAILABLE' : 'UPLOAD_BUSY',
+          message: 'No disponible.',
+          details: [],
+        },
+      }),
+    });
+  });
+  await openMatch(page, uuid(501));
+  await page.getByRole('button', { name: 'Reportar resultado' }).click();
+  await page.getByLabel('Goles de Jugador 2').fill('2');
+  await page.getByLabel('Goles de Jugador 7').fill('1');
+  await page.locator('ion-modal input[type=file]').setInputFiles({
+    name: 'evidencia.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    ),
+  });
+  await page.getByRole('button', { name: 'Enviar reporte' }).click();
+  await expect(
+    page.getByText('El almacenamiento de evidencias no está disponible. Inténtalo más tarde.'),
+  ).toBeVisible();
+
+  await page.getByRole('button', { name: 'Enviar reporte' }).click();
+  await expect(
+    page.getByText('Hay demasiadas cargas de evidencias en curso. Inténtalo más tarde.'),
+  ).toBeVisible();
+});
+
 test('aviso de baja histórico: etiqueta genérica y abre la vista del torneo', async ({ page }) => {
   await stub(page);
   await page.route('**/api/v1/tournaments/*/removal-notices/*', (route) =>
