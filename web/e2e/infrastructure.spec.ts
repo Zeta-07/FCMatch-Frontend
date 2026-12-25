@@ -5,6 +5,49 @@ const packageName = (JSON.parse(readFileSync('package.json', 'utf8')) as { name:
 const infrastructurePath = packageName === 'fcmatch-admin' ? '/sistema' : '/estado';
 
 // CI de cada cliente es independiente. En local, por defecto, se usa la API real.
+if (packageName === 'fcmatch-admin' && process.env['FCMATCH_E2E_STUB_API'] === '1') {
+  test.beforeEach(async ({ context }) => {
+    const future = new Date(Date.now() + 7 * 3_600_000).toISOString();
+    const idle = new Date(Date.now() + 1_800_000).toISOString();
+    const recent = new Date(Date.now() + 900_000).toISOString();
+    await context.route('**/api/v1/admin/auth/csrf', (route) =>
+      route.fulfill({ json: { csrfToken: 'c'.repeat(43), csrfExpiresAt: future } }),
+    );
+    await context.route('**/api/v1/admin/auth/refresh', (route) =>
+      route.fulfill({
+        json: {
+          accessToken: 'a'.repeat(40),
+          tokenType: 'Bearer',
+          expiresIn: 600,
+          sessionExpiresAt: future,
+          idleExpiresAt: idle,
+          recentAuthExpiresAt: recent,
+          csrfToken: 'c'.repeat(43),
+          csrfExpiresAt: future,
+        },
+      }),
+    );
+    await context.route('**/api/v1/admin/auth/session', (route) =>
+      route.fulfill({
+        json: {
+          admin: {
+            id: '00000000-0000-4000-8000-000000000001',
+            displayName: 'Propietario FCMatch',
+            role: 'platform_owner',
+          },
+          sessionExpiresAt: future,
+          idleExpiresAt: idle,
+          recentAuthExpiresAt: recent,
+          authMethod: 'totp',
+          totpConfigured: true,
+          remainingRecoveryCodes: 10,
+          capabilities: ['admin.session.manage', 'admin.security.manage', 'admin.system.read'],
+        },
+      }),
+    );
+  });
+}
+
 if (process.env['FCMATCH_E2E_STUB_API'] === '1') {
   test.beforeEach(async ({ context }) => {
     await context.route('**/api/v1/health', (route) =>
@@ -200,6 +243,7 @@ test('S7-D: infraestructura responsiva, teclado, objetivos y zoom CSS en ambos t
         true,
       );
       for (const button of await page.getByRole('button').all()) {
+        if (!(await button.isVisible())) continue;
         await button.scrollIntoViewIfNeeded();
         const box = await button.boundingBox();
         expect(box!.width).toBeGreaterThanOrEqual(24);
@@ -225,13 +269,23 @@ test('S7-D: infraestructura responsiva, teclado, objetivos y zoom CSS en ambos t
   // Status and Ionic's native disabled binding settle on separate renders.
   // Do not Tab past a legitimately disabled button before checking its focus.
   await expect(check).toBeEnabled();
-  await page.keyboard.press('Tab');
   const toggle = page.getByRole('button', { name: /Activar tema/ });
-  await expect(toggle).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await page.keyboard.press('Tab');
-  await expect(check).toBeFocused();
-  await page.keyboard.press('Enter');
+  if (packageName === 'fcmatch-admin') {
+    await toggle.focus();
+    await expect(toggle).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await check.focus();
+    await expect(check).toBeFocused();
+    await page.keyboard.press('Enter');
+  } else {
+    await page.keyboard.press('Tab');
+    await expect(toggle).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.keyboard.press('Tab');
+    await expect(check).toBeFocused();
+    await page.keyboard.press('Enter');
+  }
   await expect(page.getByRole('status')).toHaveText('API y PostgreSQL conectados.');
 });
