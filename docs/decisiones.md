@@ -531,3 +531,8 @@ El propietario autorizó publicar y cerrar técnicamente las fases 5, 6 y 7 en W
 
 - **Alcance (`chore/adminweb-etapa-1-contrato`):** sincroniza exclusivamente `web/src/app/core/api/types.gen.ts` y `mobile/src/app/core/api/types.gen.ts` con el contrato OpenAPI actualizado de `FCMatch-Backend` (`POST /admin/auth/totp/setup/cancel`, SHA-256 `cc52126f338132fae2ac254c29f6e5811da8b47058fce5f058406df9aa823bab`), sin cambios funcionales ni visuales en Web Cliente o app móvil.
 - **Verificación:** `node tooling/sync-api.mjs`, `lint` y `build` en verde en `web/` y `mobile/`. Referencias cruzadas: `FCMatch-Backend/docs/decisiones.md`, `FCMatch-AdminWeb/docs/decisiones.md` y Engram `#237`. Commit exclusivamente local; sin push ni merge.
+
+### Sincronización de contrato OpenAPI para AdminWeb Etapa 2 (26/12/2026)
+
+- **Alcance (`chore/adminweb-etapa-2-contrato` desde `develop` `15e3230`):** sincroniza exclusivamente `web/src/app/core/api/types.gen.ts` y `mobile/src/app/core/api/types.gen.ts` con el contrato OpenAPI aditivo de Etapa 2 de `FCMatch-Backend` (25 operaciones `/admin/*`, SHA-256 `534be08a4ebd029ceb771eacfbb4c59b7ee5bfb606d99f5230fd0d4a1533a555`), manteniendo intactas las rutas, pantallas, navegación, permisos, `themes.scss` (SHA-256 `453e2431…`) y reglas deportivas de Web Cliente y app móvil.
+- **Verificación:** paridad SHA-256 de `types.gen.ts` (4 copias) y `themes.scss` (3 copias), `sync-design.mjs --check --target FCMatch-AdminWeb`, `sync-tournaments.mjs --check`, `format:check`, `lint` y `build` en verde en `web/` y `mobile/`. Referencias cruzadas: `FCMatch-Backend/docs/decisiones.md`, `FCMatch-AdminWeb/docs/decisiones.md` y `docs/decisiones.md` del espacio de trabajo. Commit exclusivamente local; sin push, PR ni merge.
