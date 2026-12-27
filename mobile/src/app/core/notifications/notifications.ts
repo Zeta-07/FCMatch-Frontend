@@ -23,6 +23,9 @@ export function notificationLabel(type: Notification['type']): string {
     friend_request_accepted: 'Aceptaron tu solicitud de amistad',
     tournament_invitation: 'Tienes una invitación a un torneo',
     tournament_invitation_accepted: 'Aceptaron tu invitación a un torneo',
+    account_restricted: 'Restricción temporal en tu cuenta',
+    account_restriction_lifted: 'Se levantó una restricción en tu cuenta',
+    content_moderated: 'Moderación aplicada en un contenido',
   };
   return labels[type] ?? 'Nueva notificación';
 }
@@ -343,6 +346,10 @@ export class Notifications {
       await this.router.navigate(['/torneos'], {
         queryParams: { vista: 'invitaciones', detalle: target.id },
       });
+      return;
+    }
+    if (target.kind === 'account') {
+      await this.router.navigate(['/perfil']);
       return;
     }
     return undefined;

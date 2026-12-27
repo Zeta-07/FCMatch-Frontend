@@ -169,8 +169,25 @@ export class Session {
       void this.router.navigateByUrl('/iniciar-sesion', { replaceUrl: true });
   }
 
+  suspended(message: string) {
+    this.notice.set(message);
+    this.invalidate(true);
+  }
+
   failed(error: unknown) {
-    if (error instanceof HttpErrorResponse && error.status === 401) this.invalidate(true);
-    if (error instanceof HttpErrorResponse && error.status === 403) this.csrf = undefined;
+    if (!(error instanceof HttpErrorResponse)) return;
+    if (error.status === 401) {
+      this.invalidate(true);
+      return;
+    }
+    if (error.status === 403) {
+      const body = error.error as { error?: { code?: unknown } } | null | undefined;
+      const code = typeof body?.error?.code === 'string' ? body.error.code.trim() : '';
+      if (code === 'CSRF_INVALID' || code === 'ORIGIN_NOT_ALLOWED') {
+        this.csrf = undefined;
+      } else if (code === 'ACCOUNT_SUSPENDED') {
+        this.invalidate(true);
+      }
+    }
   }
 }

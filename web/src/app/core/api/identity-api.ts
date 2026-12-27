@@ -71,7 +71,20 @@ export const identityInterceptor: HttpInterceptorFn = (req, next) => {
     catchError((error: unknown) => {
       // An old request must not invalidate a newly authenticated account.
       if (revision === session.revision()) {
-        if (error instanceof HttpErrorResponse && error.status === 403) session.forgetProof();
+        if (error instanceof HttpErrorResponse && error.status === 403) {
+          const code = extractApiCode(error);
+          if (code === 'CSRF_INVALID' || code === 'ORIGIN_NOT_ALLOWED') {
+            session.forgetProof();
+          } else if (code === 'ACCOUNT_SUSPENDED') {
+            const moderation = extractAccountModeration(error);
+            session.suspended(
+              moderation
+                ? formatAccountModerationMessage(moderation)
+                : 'Tu cuenta está suspendida temporalmente.',
+            );
+            return throwError(() => error);
+          }
+        }
         if (req.context.get(PROTECTED)) session.failed(error);
       }
       return throwError(() => error);
@@ -79,8 +92,80 @@ export const identityInterceptor: HttpInterceptorFn = (req, next) => {
   );
 };
 
+export interface AccountModerationDetails {
+  code: 'ACCOUNT_RESTRICTED' | 'ACCOUNT_SUSPENDED';
+  expiresAt: string | null;
+  supportContact: string | null;
+  message: string;
+}
+
+export function extractApiCode(error: unknown): string {
+  if (!(error instanceof HttpErrorResponse)) return '';
+  const body = error.error as { error?: { code?: unknown } } | null | undefined;
+  return typeof body?.error?.code === 'string' ? body.error.code.trim() : '';
+}
+
+export function extractAccountModeration(error: unknown): AccountModerationDetails | null {
+  if (!(error instanceof HttpErrorResponse)) return null;
+  const body = error.error as
+    | {
+        error?: { code?: unknown; message?: unknown; details?: unknown };
+      }
+    | null
+    | undefined;
+  const code = typeof body?.error?.code === 'string' ? body.error.code.trim() : '';
+  if (code !== 'ACCOUNT_RESTRICTED' && code !== 'ACCOUNT_SUSPENDED') return null;
+  const message = typeof body?.error?.message === 'string' ? body.error.message.trim() : '';
+  const details = Array.isArray(body?.error?.details) ? body.error.details : [];
+  let expiresAt: string | null = null;
+  let supportContact: string | null = null;
+  for (const entry of details) {
+    if (entry && typeof entry === 'object') {
+      const rec = entry as Record<string, unknown>;
+      if (typeof rec['expiresAt'] === 'string' && rec['expiresAt'].trim()) {
+        expiresAt = rec['expiresAt'].trim();
+      }
+      if (typeof rec['supportContact'] === 'string' && rec['supportContact'].trim()) {
+        supportContact = rec['supportContact'].trim();
+      }
+    }
+  }
+  return { code, expiresAt, supportContact, message };
+}
+
+export function formatModerationUntil(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const parsed = Date.parse(iso);
+  if (Number.isNaN(parsed)) return '';
+  return new Intl.DateTimeFormat('es', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(parsed));
+}
+
+export function formatAccountModerationMessage(details: AccountModerationDetails): string {
+  const until = formatModerationUntil(details.expiresAt);
+  const base =
+    details.code === 'ACCOUNT_SUSPENDED'
+      ? until
+        ? `Tu cuenta está suspendida temporalmente hasta el ${until}.`
+        : 'Tu cuenta está suspendida temporalmente.'
+      : until
+        ? `Tu cuenta tiene restricciones temporales hasta el ${until}. Puedes seguir completando tus torneos y partidos actuales.`
+        : 'Tu cuenta tiene restricciones temporales. Puedes seguir completando tus torneos y partidos actuales.';
+  return details.supportContact ? `${base} Contacto de soporte: ${details.supportContact}.` : base;
+}
+
 export function identityError(error: unknown): string {
   if (!(error instanceof HttpErrorResponse)) return 'Inicia sesión para continuar.';
+  const moderation = extractAccountModeration(error);
+  if (moderation) return formatAccountModerationMessage(moderation);
+  if (extractApiCode(error) === 'TARGET_USER_RESTRICTED') {
+    return 'Este usuario tiene una restricción temporal y no puede participar en esta acción ahora.';
+  }
   if (error.status === 0) return 'No se pudo conectar. Comprueba tu conexión.';
   if (error.status === 429) return 'Demasiados intentos. Inténtalo más tarde.';
   if (error.status === 401) return 'No se pudo autenticar la solicitud.';
