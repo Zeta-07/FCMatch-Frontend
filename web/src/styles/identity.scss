@@ -763,3 +763,14 @@ ion-alert .alert-button {
     max-width: none;
   }
 }
+@media (width <= 23rem) {
+  .profile-page-layout > h1 {
+    grid-column: 1 / -1;
+    margin-block: 0.75rem 0.5rem;
+  }
+  .profile-page-layout > .actions {
+    grid-column: 1 / -1;
+    justify-content: start;
+    margin-block: 0 1.25rem;
+  }
+}
