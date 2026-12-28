@@ -209,3 +209,37 @@ test('Etapa 3 cliente: 403 ACCOUNT_SUSPENDED en login muestra aviso neutro con s
   await expect(page.getByText(/Tu cuenta está suspendida temporalmente/)).toBeVisible();
   await expect(page.getByText(/soporte@fcmatch\.test/)).toBeVisible();
 });
+
+test('Etapa 3 cliente (AUD3-06): 403 ACCOUNT_SUSPENDED en /auth/refresh propaga aviso neutro en /iniciar-sesion', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/health', (route) =>
+    route.fulfill({ json: { status: 'ok', service: 'fcmatch-api', database: 'connected' } }),
+  );
+  await page.route('**/api/v1/auth/csrf', (route) =>
+    route.fulfill({ json: { csrfToken: 'c'.repeat(43), csrfExpiresAt: FUTURE } }),
+  );
+  await page.route('**/api/v1/auth/refresh', (route) =>
+    route.fulfill({
+      status: 403,
+      json: {
+        error: {
+          code: 'ACCOUNT_SUSPENDED',
+          message: 'Tu cuenta está suspendida temporalmente.',
+          details: [
+            {
+              mode: 'full_block',
+              expiresAt: FUTURE,
+              supportContact: 'soporte@fcmatch.test',
+            },
+          ],
+        },
+      },
+    }),
+  );
+
+  await page.goto('/perfil');
+  await expect(page).toHaveURL(/\/iniciar-sesion/);
+  await expect(page.getByText(/Tu cuenta está suspendida temporalmente/)).toBeVisible();
+  await expect(page.getByText(/soporte@fcmatch\.test/)).toBeVisible();
+});
