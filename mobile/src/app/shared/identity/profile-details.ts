@@ -2,7 +2,7 @@ import { Component, effect, input, signal } from '@angular/core';
 import { IonAvatar } from '@ionic/angular/ion-avatar';
 import { IonButton } from '@ionic/angular/ion-button';
 import { IonIcon } from '@ionic/angular/ion-icon';
-import { copyOutline } from 'ionicons/icons';
+import { copyOutline, personOutline } from 'ionicons/icons';
 import type { NumericPublicProfile } from '../../core/api/types.gen';
 import { safeAvatar } from './validators';
 
@@ -12,7 +12,9 @@ import { safeAvatar } from './validators';
   template: `@if (profile(); as p) {
     <section class="profile-summary" [class.editing]="editing()">
       <ion-avatar>
-        @if (avatar(p) && !failed()) {
+        @if (p.avatarSuppressed) {
+          <ion-icon [icon]="personIcon" aria-hidden="true" />
+        } @else if (avatar(p) && !failed()) {
           <img [src]="avatar(p)" alt="" referrerpolicy="no-referrer" (error)="failed.set(true)" />
         } @else {
           <span aria-hidden="true">{{ initials(p) }}</span>
@@ -46,6 +48,7 @@ import { safeAvatar } from './validators';
 })
 export class ProfileDetails {
   readonly copyIcon = copyOutline;
+  readonly personIcon = personOutline;
   readonly profile = input<NumericPublicProfile>();
   readonly email = input('');
   readonly editing = input(false);
@@ -58,7 +61,7 @@ export class ProfileDetails {
     });
   }
   avatar(p: NumericPublicProfile) {
-    return safeAvatar(p.avatar?.url);
+    return p.avatarSuppressed ? '' : safeAvatar(p.avatar?.url);
   }
   initials(p: NumericPublicProfile) {
     return [...p.username].slice(0, 2).join('').toUpperCase();
