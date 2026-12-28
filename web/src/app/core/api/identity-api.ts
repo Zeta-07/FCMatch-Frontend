@@ -8,7 +8,22 @@ import {
 } from '@angular/common/http';
 import { catchError, firstValueFrom, from, map, switchMap, throwError } from 'rxjs';
 import { API_BASE_URL } from './api-base-url';
-import { Session } from '../session/session';
+import {
+  Session,
+  extractAccountModeration,
+  extractApiCode,
+  formatAccountModerationMessage,
+  formatModerationUntil,
+  type AccountModerationDetails,
+} from '../session/session';
+
+export {
+  extractAccountModeration,
+  extractApiCode,
+  formatAccountModerationMessage,
+  formatModerationUntil,
+  type AccountModerationDetails,
+};
 import type {
   AcceptedRequest,
   Avatar,
@@ -71,7 +86,20 @@ export const identityInterceptor: HttpInterceptorFn = (req, next) => {
     catchError((error: unknown) => {
       // An old request must not invalidate a newly authenticated account.
       if (revision === session.revision()) {
-        if (error instanceof HttpErrorResponse && error.status === 403) session.forgetProof();
+        if (error instanceof HttpErrorResponse && error.status === 403) {
+          const code = extractApiCode(error);
+          if (code === 'CSRF_INVALID' || code === 'ORIGIN_NOT_ALLOWED') {
+            session.forgetProof();
+          } else if (code === 'ACCOUNT_SUSPENDED') {
+            const moderation = extractAccountModeration(error);
+            session.suspended(
+              moderation
+                ? formatAccountModerationMessage(moderation)
+                : 'Tu cuenta está suspendida temporalmente.',
+            );
+            return throwError(() => error);
+          }
+        }
         if (req.context.get(PROTECTED)) session.failed(error);
       }
       return throwError(() => error);
@@ -81,6 +109,11 @@ export const identityInterceptor: HttpInterceptorFn = (req, next) => {
 
 export function identityError(error: unknown): string {
   if (!(error instanceof HttpErrorResponse)) return 'Inicia sesión para continuar.';
+  const moderation = extractAccountModeration(error);
+  if (moderation) return formatAccountModerationMessage(moderation);
+  if (extractApiCode(error) === 'TARGET_USER_RESTRICTED') {
+    return 'Este usuario tiene una restricción temporal y no puede participar en esta acción ahora.';
+  }
   if (error.status === 0) return 'No se pudo conectar. Comprueba tu conexión.';
   if (error.status === 429) return 'Demasiados intentos. Inténtalo más tarde.';
   if (error.status === 401) return 'No se pudo autenticar la solicitud.';

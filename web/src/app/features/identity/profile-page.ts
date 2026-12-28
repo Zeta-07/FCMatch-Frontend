@@ -25,7 +25,7 @@ import { PageFrame } from '../../shared/identity/page-frame';
 import { AccessiblePage } from '../../shared/identity/accessible-page';
 import { ProfileDetails } from '../../shared/identity/profile-details';
 import { Feedback } from '../../shared/identity/feedback';
-import { IdentityApi, identityError } from '../../core/api/identity-api';
+import { IdentityApi, formatModerationUntil, identityError } from '../../core/api/identity-api';
 import { Session } from '../../core/session/session';
 import { FriendsApi } from '../../core/social/friends-api';
 import { BlocksApi } from '../../core/social/blocks-api';
@@ -72,6 +72,26 @@ import {
       <fc-feedback [busy]="busy()" [error]="error()" />
       @if (error()) {
         <ion-button fill="outline" (click)="load()" [disabled]="busy()">Reintentar</ion-button>
+      }
+
+      @if (!publicView && activeView() && session.profile()?.accountRestriction; as restriction) {
+        <section class="identity-card account-restriction-banner" role="status" aria-live="polite">
+          <div class="account-restriction-head">
+            <ion-icon [icon]="timeIcon" aria-hidden="true" />
+            <h2>Cuenta con restricciones temporales</h2>
+          </div>
+          <p>
+            Algunas acciones nuevas (crear o publicar torneos, inscribirte o enviar solicitudes e
+            invitaciones) están pausadas hasta el
+            <strong>{{ formatRestrictionUntil(restriction.expiresAt) }}</strong>.
+          </p>
+          <p class="muted">
+            Puedes seguir completando tus torneos, partidos y responsabilidades vigentes.
+            @if (restriction.supportContact) {
+              Si necesitas ayuda, escribe a {{ restriction.supportContact }}.
+            }
+          </p>
+        </section>
       }
 
       @if (publicView && unavailable()) {
@@ -292,6 +312,10 @@ export class ProfilePage extends AccessiblePage {
 
   formatCooldown(iso: string | null | undefined): string {
     return formatCooldownLabel(iso);
+  }
+
+  formatRestrictionUntil(iso: string | null | undefined): string {
+    return formatModerationUntil(iso) || 'el vencimiento de la medida';
   }
 
   goBack(): void {

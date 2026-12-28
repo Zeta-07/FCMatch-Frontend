@@ -2,7 +2,13 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../api/api-base-url';
-import { PROTECTED, identityError } from '../api/identity-api';
+import {
+  PROTECTED,
+  extractAccountModeration,
+  extractApiCode,
+  formatAccountModerationMessage,
+  identityError,
+} from '../api/identity-api';
 import type {
   TournamentConfigurationRequest,
   TournamentDetail,
@@ -26,6 +32,11 @@ import type {
 
 export function tournamentError(error: unknown): string {
   if (error instanceof HttpErrorResponse) {
+    const moderation = extractAccountModeration(error);
+    if (moderation) return formatAccountModerationMessage(moderation);
+    if (extractApiCode(error) === 'TARGET_USER_RESTRICTED') {
+      return 'Este usuario tiene una restricción temporal y no puede recibir esta asignación ahora.';
+    }
     switch (error.status) {
       case 400:
         return 'La solicitud o el código no son válidos. Revisa los datos.';
@@ -49,6 +60,8 @@ export function tournamentError(error: unknown): string {
 /** Errores de consulta: nunca se presentan como un fallo de guardado. */
 export function tournamentQueryError(error: unknown): string {
   if (error instanceof HttpErrorResponse) {
+    const moderation = extractAccountModeration(error);
+    if (moderation) return formatAccountModerationMessage(moderation);
     switch (error.status) {
       case 400:
         return 'El enlace del torneo no es válido. Vuelve a la lista y ábrelo de nuevo.';

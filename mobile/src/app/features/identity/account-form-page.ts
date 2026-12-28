@@ -98,7 +98,15 @@ import { Session } from '../../core/session/session';
               helper="3–30 caracteres: letras, números y _."
               [formField]="fields.username"
             />
-            <fc-text-field label="Liga (opcional)" [formField]="fields.league" />
+            <fc-text-field
+              label="Liga (opcional)"
+              [helper]="
+                own.profile.leagueNameModerated
+                  ? 'Tu liga anterior fue moderada. Puedes escribir una nueva o dejarla vacía.'
+                  : ''
+              "
+              [formField]="fields.league"
+            />
           } @else {
             @if (mode === 'email') {
               <dl class="account-current-email">
@@ -233,7 +241,7 @@ export class AccountFormPage extends AccessiblePage {
       this.session.profile.set(own);
       this.model.set({
         username: own.profile.username,
-        league: own.profile.leagueName ?? '',
+        league: own.profile.leagueNameModerated ? '' : (own.profile.leagueName ?? ''),
         email: '',
         current: '',
         password: '',

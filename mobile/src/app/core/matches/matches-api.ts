@@ -2,7 +2,13 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../api/api-base-url';
-import { PROTECTED, identityError } from '../api/identity-api';
+import {
+  PROTECTED,
+  extractAccountModeration,
+  extractApiCode,
+  formatAccountModerationMessage,
+  identityError,
+} from '../api/identity-api';
 import type {
   Bracket,
   MatchAuditPage,
@@ -39,6 +45,11 @@ export type DelegationResult = { disputeId: string; publicId: string };
  */
 export function matchError(error: unknown): string {
   if (error instanceof HttpErrorResponse) {
+    const moderation = extractAccountModeration(error);
+    if (moderation) return formatAccountModerationMessage(moderation);
+    if (extractApiCode(error) === 'TARGET_USER_RESTRICTED') {
+      return 'Este usuario tiene una restricción temporal y no puede ser designado como tercero de confianza ahora.';
+    }
     const failure = serverFailure(error);
     if (failure?.code === 'MATCH_BLOCKED') {
       return (

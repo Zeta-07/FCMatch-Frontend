@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { extractAccountModeration, formatAccountModerationMessage } from '../api/identity-api';
 
 export interface ParsedApiError {
   status: number;
@@ -20,7 +21,11 @@ export function isProfileUnavailableError(error: unknown): boolean {
   const { status, code } = extractApiError(error);
   return (
     code === 'PROFILE_UNAVAILABLE' ||
-    (status === 403 && code !== 'CSRF_INVALID' && code !== 'ORIGIN_NOT_ALLOWED') ||
+    (status === 403 &&
+      code !== 'CSRF_INVALID' &&
+      code !== 'ORIGIN_NOT_ALLOWED' &&
+      code !== 'ACCOUNT_RESTRICTED' &&
+      code !== 'ACCOUNT_SUSPENDED') ||
     status === 404
   );
 }
@@ -32,10 +37,18 @@ export function socialErrorMessage(error: unknown, fallback?: string): string {
     }
     return fallback ?? 'Inicia sesión para continuar.';
   }
+  const moderation = extractAccountModeration(error);
+  if (moderation) return formatAccountModerationMessage(moderation);
   const { status, code, message } = extractApiError(error);
   if (status === 0) return 'No se pudo conectar. Comprueba tu conexión.';
   if (status === 401) return 'Tu sesión venció. Inicia sesión para continuar.';
   if (code === 'PROFILE_UNAVAILABLE') return 'Este perfil no está disponible.';
+  if (code === 'TARGET_USER_RESTRICTED') {
+    return (
+      message ||
+      'Este usuario tiene una restricción temporal y no puede participar en esta acción ahora.'
+    );
+  }
   if (code === 'REPORT_ALREADY_SUBMITTED') {
     return 'Ya denunciaste este contenido. Tu denuncia ya fue registrada.';
   }
