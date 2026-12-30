@@ -21,7 +21,7 @@
   },
   "overrides": {
     "minimatch": "11.0.10",
-    "tar": "8.0.4"
+    "tar": "8.2.3"
   },
   "packageManager": "npm@12.2.3",
   "dependencies": {
